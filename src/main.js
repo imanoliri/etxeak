@@ -54,6 +54,8 @@ let lastSeasonSummary = null;
 let commerceMode = false;
 let commerceSelection = { giveResource: null, receiveResource: null, amount: 1 };
 let pendingEtxeOpening = null;
+let selectedFamilyEtxeId = null;
+let familyPanelOpen = false;
 
 const mapContext = createMap(handleMapClick);
 
@@ -61,10 +63,15 @@ bindStaticActions({
   onFamily: () => {
     if (!state) return;
     clearExternalFamilyMode();
-    openFamilyPanel(state, familyHandlers);
+    if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
+      selectedFamilyEtxeId = state.residences[0]?.id ?? null;
+    }
+    familyPanelOpen = true;
+    openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
   },
   onBuild: () => {
     if (!state) return;
+    familyPanelOpen = false;
     clearExternalFamilyMode();
     openBuildPanel(state, beginPlacement);
   },
@@ -73,7 +80,10 @@ bindStaticActions({
   onNextSeason: handleNextSeason,
   onToggleAutoplay: toggleAutoplay,
   onTimerSeconds: setAutoplaySeconds,
-  onCancelPlacement: cancelPlacement
+  onCancelPlacement: cancelPlacement,
+  onClosePanel: () => {
+    familyPanelOpen = false;
+  }
 });
 
 renderScenarioSelection(STARTING_SCENARIOS, startScenario);
@@ -88,6 +98,8 @@ function startScenario(scenarioId) {
   lastSeasonSummary = null;
   commerceMode = false;
   pendingEtxeOpening = null;
+  selectedFamilyEtxeId = state.residences[0]?.id ?? null;
+  familyPanelOpen = false;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
   clearScenarioPreviews(mapContext);
@@ -102,31 +114,58 @@ function refresh() {
   if (!state) return;
   renderHud(state, lastSeasonSummary);
   refreshMap();
+  if (familyPanelOpen) {
+    if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
+      selectedFamilyEtxeId = state.residences[0]?.id ?? null;
+    }
+    openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
+  }
 }
 
 function refreshMap() {
   if (!state) return;
   renderGameState(mapContext, state, {
-    onResidence: (residenceId) => openResidencePanel(state, residenceId, residenceHandlers),
-    onAsset: (assetId) => openAssetPanel(state, assetId),
+    onResidence: (residenceId) => {
+      familyPanelOpen = false;
+      openResidencePanel(state, residenceId, residenceHandlers);
+    },
+    onAsset: (assetId) => {
+      familyPanelOpen = false;
+      openAssetPanel(state, assetId);
+    },
     seasonSummary: lastSeasonSummary
   });
 }
 
 const familyHandlers = {
+  onSelectEtxe(residenceId) {
+    const residence = state?.residences?.find((entry) => entry.id === residenceId);
+    if (!residence) return;
+    selectedFamilyEtxeId = residence.id;
+    familyPanelOpen = true;
+    focusOn(mapContext, residence.coords, 13);
+    openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
+  },
+  onOpenResidence(residenceId) {
+    const residence = state?.residences?.find((entry) => entry.id === residenceId);
+    if (!residence) return;
+    familyPanelOpen = false;
+    focusOn(mapContext, residence.coords, 13);
+    openResidencePanel(state, residence.id, residenceHandlers);
+  },
   onOccupation(personId, occupation) {
     if (setOccupation(state, personId, occupation)) {
       refresh();
-      openFamilyPanel(state, familyHandlers);
+      openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     }
   },
   onMovePerson(personId, residenceId) {
     if (movePerson(state, personId, residenceId)) {
       refresh();
-      openFamilyPanel(state, familyHandlers);
+      openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     } else {
       showToast("That etxe is full or has not been opened yet.");
-      openFamilyPanel(state, familyHandlers);
+      openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     }
   }
 };

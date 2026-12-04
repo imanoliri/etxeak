@@ -1374,3 +1374,57 @@ select {
   color: #17261f;
   border-color: #17261f;
 }
+
+/* --- Family etxe household browser --- */
+
+.etxe-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.etxe-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px !important;
+  border-radius: 999px !important;
+  font-size: 0.74rem;
+}
+
+.etxe-tab span {
+  font-size: 0.66rem;
+  opacity: 0.72;
+}
+
+.etxe-tab.is-selected {
+  background: #17261f !important;
+  color: #f8f6ef !important;
+  border-color: #17261f !important;
+}
+
+.etxe-tab.is-selected span {
+  opacity: 0.85;
+}
+
+.etxe-roster-card {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(23, 38, 31, 0.14);
+  border-radius: 12px;
+  padding: 10px;
+  background: rgba(23, 38, 31, 0.055);
+}
+
+.etxe-roster-list {
+  display: grid;
+  gap: 2px;
+}
+
+.genealogy-branches {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
