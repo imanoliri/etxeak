@@ -344,7 +344,7 @@ and can naturally grow from one etxe into several family-controlled etxeak.
 ## UI principles
 
 - The map is the primary surface; HUD elements should occupy as little screen area as practical.
-- Family identity and season/timer controls use compact top HUD elements.
+- Family identity sits in the compact top-left badge, while the seasonal dial, date, and timer controls sit centered directly above the compact resource bar (keeping the top-right clear for map controls and side panels).
 - Resources use a single compact row rather than a tall panel.
 - Zoom and map-layer controls live together on the right edge.
 - Map entities use small pictographic markers rather than unexplained letter codes.

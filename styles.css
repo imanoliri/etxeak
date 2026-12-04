@@ -2004,3 +2004,92 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- Centered top HUD stack & Netlify badge suppression --- */
+
+.top-hud-stack {
+  position: absolute;
+  z-index: 980;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: min(640px, calc(100vw - 20px));
+  pointer-events: none;
+}
+
+.top-hud-stack > * {
+  pointer-events: auto;
+}
+
+.top-hud-stack .time-block {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  max-width: 100%;
+}
+
+.top-hud-stack .resource-bar,
+.top-hud-stack .season-feedback {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: 100%;
+}
+
+.top-hud-stack .placement-banner {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: auto;
+  max-width: 100%;
+}
+
+.leaflet-top.leaflet-right {
+  top: max(10px, env(safe-area-inset-top));
+}
+
+@media (max-width: 1120px) {
+  .top-hud-stack {
+    top: max(58px, calc(env(safe-area-inset-top) + 54px));
+  }
+}
+
+@media (max-width: 700px) {
+  .top-hud-stack {
+    top: max(54px, calc(env(safe-area-inset-top) + 50px));
+    gap: 4px;
+  }
+
+  .top-hud-stack .time-block {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+
+  .top-hud-stack .season-dial-wrap {
+    padding: 2px 6px;
+    border-right: 1px solid rgba(23, 38, 31, 0.12);
+    border-bottom: 0;
+  }
+
+  .top-hud-stack .season-clock {
+    padding: 3px 5px;
+  }
+
+  .leaflet-top.leaflet-right {
+    top: max(188px, calc(env(safe-area-inset-top) + 184px));
+  }
+}
+
+#nl-badge-frame,
+iframe[title="Powered by Netlify"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

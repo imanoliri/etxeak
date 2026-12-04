@@ -38,6 +38,7 @@ import { getMapPeoplePlacements } from "./map-people.js";
 
 const els = {
   title: document.querySelector("#game-title"),
+  timeBlock: document.querySelector("#time-block"),
   seasonDialWrap: document.querySelector("#season-dial-wrap"),
   seasonDial: document.querySelector("#season-dial"),
   seasonDialWheel: document.querySelector("#season-dial-wheel"),
@@ -130,6 +131,7 @@ export function renderScenarioSelection(scenarios, onChoose) {
 export function startGameUI(state) {
   els.setupOverlay.classList.add("is-hidden");
   els.actionDock.classList.remove("is-hidden");
+  els.timeBlock?.classList.remove("is-hidden");
   els.resourceBar.classList.remove("is-hidden");
   els.seasonDialWrap?.classList.remove("is-hidden");
   els.seasonClock.classList.remove("is-hidden");
