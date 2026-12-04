@@ -318,6 +318,7 @@ h2 {
 }
 
 .person-row,
+.person-status-card,
 .project-row,
 .asset-row,
 .etxe-row {
@@ -328,6 +329,10 @@ h2 {
   border-radius: 11px;
   padding: 10px;
   background: rgba(255, 255, 255, 0.56);
+}
+
+.person-status-card {
+  justify-items: start;
 }
 
 .person-head,
@@ -1012,25 +1017,92 @@ select {
   height: 30px;
 }
 
-.worker-marker {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  border: 1px solid rgba(23, 38, 31, 0.28);
-  border-radius: 999px;
-  background: rgba(248, 246, 239, 0.96);
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.25);
-  padding: 2px 5px 2px 4px;
-  color: #17261f;
-  font-size: 15px;
-  line-height: 1;
-  white-space: nowrap;
-  pointer-events: none;
+.map-person-icon {
+  background: transparent;
+  border: 0;
 }
 
-.worker-marker span {
-  font-size: 0.62rem;
-  font-weight: 900;
+.map-person {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  transition: transform 0.12s ease;
+}
+
+.map-person:hover,
+.map-person:focus-visible {
+  transform: translateY(-1px) scale(1.06);
+  outline: none;
+}
+
+.map-person-name {
+  max-width: 78px;
+  overflow: hidden;
+  border-radius: 999px;
+  padding: 1px 6px;
+  background: rgba(23, 30, 26, 0.88);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  color: #fbf8f1;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-person-badge {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fffdf8;
+  border-radius: 50%;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.3);
+  color: #fbf8f1;
+}
+
+.map-person-badge svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-person.is-worker .map-person-badge {
+  background: #2d5f3e;
+}
+
+.map-person.is-idle .map-person-badge {
+  background: #6e6559;
+}
+
+.map-person.is-child .map-person-badge {
+  width: 21px;
+  height: 21px;
+  background: #3b7a9e;
+}
+
+.map-person.is-child .map-person-badge svg {
+  width: 13px;
+  height: 13px;
+}
+
+.map-person.is-baby .map-person-badge {
+  width: 20px;
+  height: 20px;
+  background: #c87a5b;
+}
+
+.map-person.is-baby .map-person-badge svg {
+  width: 12px;
+  height: 12px;
 }
 
 .resource-label {
