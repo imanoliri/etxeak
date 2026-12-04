@@ -24,7 +24,9 @@ import {
   getBrideRequiredValue,
   getEligibleEtxeFounders,
   getMarriageCandidate,
-  getMarriagePaymentResources
+  getMarriagePaymentResources,
+  isEligibleFoundingSpouse,
+  validateEtxeFounder
 } from "./households.js";
 
 const els = {
@@ -607,8 +609,9 @@ export function openMarriagePanel(
 ) {
   const residence = state.residences.find((entry) => entry.id === residenceId);
   const man = getLivingPeople(state).find((person) => person.id === manId);
+  const founderCheck = validateEtxeFounder(man);
   const candidate = getMarriageCandidate(state, partnerScenario);
-  if (!residence || !man || !candidate) return;
+  if (!residence || !founderCheck.ok || !isEligibleFoundingSpouse(candidate)) return;
 
   const tradeYears = getTradeYearsWithFamily(state, partnerScenario.id);
   const requiredValue = getBrideRequiredValue(state, partnerScenario.id);

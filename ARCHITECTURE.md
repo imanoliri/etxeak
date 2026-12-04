@@ -517,7 +517,7 @@ A completed new etxe is created with:
 
 Ordinary movement into that residence is blocked until it is opened.
 
-To open it, `src/households.js` validates a founding man who is alive, working-age, unmarried, and not already an etxe head. The UI then reuses the external-family/commerce map zoom to select a static source family for a wife.
+To open it, `src/households.js` validates a founding man via `validateEtxeFounder` (alive, `sex === "M"`, working-age, unmarried, and not already an etxe head) and validates the incoming spouse via `isEligibleFoundingSpouse` (`sex === "F"`). The UI only lists eligible male founders and re-validates both founder and female spouse across `src/main.js` and `src/ui.js` so stale UI selections cannot bypass game rules. Newborn children in `src/simulation.js` also draw sex-matched given names without altering existing saves or existing etxe leadership.
 
 The wife payment uses the same resource-value system as commerce:
 

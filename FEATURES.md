@@ -167,10 +167,10 @@ The scenarios should encourage different economic openings without requiring dif
 A completed etxe is only a building until a household is established there.
 
 1. Select the unopened etxe.
-2. Choose a living **working-age man** from the player's family who is unmarried and is not already head of another etxe.
+2. Choose a living **working-age unmarried man** from the player's family who is not already head of another etxe (`validateEtxeFounder`). Female family members and existing heads cannot found a new etxe.
 3. The map uses the same regional zoom-out as Commerce mode to show the other static family locations.
-4. Select the family the wife will come from.
-5. Pay the marriage value and open the etxe. The man moves there, the woman joins the player's genealogy, and both become heads of the etxe.
+4. Select the family the eligible wife (`sex: "F"`) will come from (`isEligibleFoundingSpouse`).
+5. Pay the marriage value and open the etxe. The man moves there, the woman joins the player's genealogy, and both become heads of the etxe. Both UI selection and domain rules enforce this restriction without altering existing etxe headship or succession.
 
 Marriage payment:
 

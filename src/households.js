@@ -18,16 +18,35 @@ export const MIN_BRIDE_VALUE = 3;
 
 const DEFAULT_BRIDE_NAMES = ["Toda", "Oneka", "Maria", "Sancha", "Urraka", "Elbira"];
 
+export function validateEtxeFounder(person) {
+  if (!person || !person.alive) {
+    return { ok: false, message: "Selected founder is not available." };
+  }
+  if (person.sex !== "M") {
+    return { ok: false, message: "Only an eligible man can found a new etxe." };
+  }
+  if (!canWork(person)) {
+    return { ok: false, message: "Founder must be of working age." };
+  }
+  if (person.headOfResidenceId) {
+    return { ok: false, message: "An existing etxe head cannot found another etxe." };
+  }
+  if (person.spouseId) {
+    return { ok: false, message: "A married person cannot found a new etxe through marriage." };
+  }
+  return { ok: true };
+}
+
+export function isEligibleFoundingSpouse(candidate) {
+  return Boolean(
+    candidate &&
+    candidate.sex === "F" &&
+    (candidate.alive === undefined || candidate.alive === true)
+  );
+}
+
 export function getEligibleEtxeFounders(state) {
-  return getLivingPeople(state).filter((person) => {
-    return (
-      person.sex === "M" &&
-      person.age >= WORK_AGE &&
-      canWork(person) &&
-      !person.headOfResidenceId &&
-      !person.spouseId
-    );
-  });
+  return getLivingPeople(state).filter((person) => validateEtxeFounder(person).ok);
 }
 
 export function getBrideRequiredValue(state, partnerScenarioId) {
@@ -78,6 +97,7 @@ export function getMarriageCandidate(state, partnerScenario) {
   return {
     givenName,
     surname,
+    sex: "F",
     age: 18 + (existingFromFamily % 4),
     originScenarioId: partnerScenario.id
   };
@@ -88,28 +108,32 @@ export function establishEtxeWithMarriage(
   residenceId,
   manId,
   partnerScenario,
-  paymentResource
+  paymentResource,
+  options = {}
 ) {
   const residence = state.residences.find((entry) => entry.id === residenceId);
   if (!residence) return { ok: false, message: "Etxe not found." };
   if (residence.opened) return { ok: false, message: "That etxe is already open." };
 
   const man = getLivingPeople(state).find((person) => person.id === manId);
-  if (!man) return { ok: false, message: "Selected man not found." };
-  if (
-    man.sex !== "M" ||
-    !canWork(man) ||
-    man.headOfResidenceId ||
-    man.spouseId
-  ) {
+  const founderCheck = validateEtxeFounder(man);
+  if (!founderCheck.ok) {
     return {
       ok: false,
-      message: "Choose a working-age unmarried man who is not already head of an etxe."
+      message: founderCheck.message
     };
   }
 
   if (!partnerScenario || partnerScenario.id === state.scenarioId) {
     return { ok: false, message: "Choose another family for the marriage." };
+  }
+
+  const bride = options.spouseCandidate ?? getMarriageCandidate(state, partnerScenario);
+  if (!isEligibleFoundingSpouse(bride)) {
+    return {
+      ok: false,
+      message: "The founding spouse for a new etxe must be an eligible woman."
+    };
   }
 
   const quote = getBridePaymentQuote(state, partnerScenario.id, paymentResource);
@@ -127,9 +151,6 @@ export function establishEtxeWithMarriage(
         "."
     };
   }
-
-  const bride = getMarriageCandidate(state, partnerScenario);
-  if (!bride) return { ok: false, message: "No marriage candidate available." };
 
   if (paymentResource === "livestock") {
     const removed = removeLivestock(state, quote.amount);
