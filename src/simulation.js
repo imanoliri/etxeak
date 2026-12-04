@@ -6,6 +6,7 @@ import {
   addNewbornLivestock,
   ageLivestockOneYear,
   ensureLivestockState,
+  getLivingLivestock,
   getLivestockLifeStage,
   getLivestockSummary,
   getSlaughterFoodYield,
@@ -34,6 +35,23 @@ export const BUILD_TYPES = {
     placement: "near-etxe",
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "field"
+  },
+  pasture: {
+    label: "Establish pasture",
+    cost: { wood: 2 },
+    minLivestock: 2,
+    workRequired: 2,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "pasture"
+  },
+  forest: {
+    label: "Establish woodland",
+    cost: { food: 2 },
+    workRequired: 2,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "forest"
   },
   mine: {
     label: "Establish mine",
@@ -290,6 +308,15 @@ export function canAfford(state, cost) {
 export function startProject(state, type, coords) {
   const definition = BUILD_TYPES[type];
   if (!definition) return { ok: false, message: "Unknown project type." };
+  if (definition.minLivestock) {
+    const livingAnimals = getLivingLivestock(state).length;
+    if (livingAnimals < definition.minLivestock) {
+      return {
+        ok: false,
+        message: `Need at least ${definition.minLivestock} animals to establish a pasture.`
+      };
+    }
+  }
   if (!canAfford(state, definition.cost)) {
     return { ok: false, message: formatMissingResources(state, definition.cost) };
   }
@@ -340,13 +367,28 @@ export function startProject(state, type, coords) {
     state.stores[resource] -= amount;
   });
 
+  const depositName = type === "mine" ? site.geography?.mineralDeposit?.name ?? null : null;
+  const zoneName =
+    type === "forest"
+      ? site.geography?.forestZone?.name ?? null
+      : type === "pasture"
+        ? site.geography?.pastureZone?.name ?? null
+        : null;
+  const shortDeposit = depositName ? depositName.replace(/\s+mining district$/i, "") : null;
+
   const project = {
     id: `project-${state.counters.project++}`,
     type,
-    name: portSite ? `Port (${portSite.name})` : definition.label,
+    name: portSite
+      ? `Port (${portSite.name})`
+      : shortDeposit
+        ? `Mine (${shortDeposit})`
+        : definition.label,
     coords: [...coords],
     residenceId,
     ...(portSite ? { portSiteId: portSite.id, portSiteName: portSite.name } : {}),
+    ...(depositName ? { depositName } : {}),
+    ...(zoneName ? { zoneName } : {}),
     progress: 0,
     workRequired: definition.workRequired,
     startedYear: state.date.year,
@@ -415,6 +457,17 @@ function captureHudResources(state) {
     people: getPopulation(state),
     etxeak: state.residences.length
   };
+}
+
+function toTitleLabel(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+}
+
+function uniqueAssetName(state, baseName, seq) {
+  if (!state.assets.some((asset) => asset.name === baseName)) {
+    return baseName;
+  }
+  return `${baseName} #${seq - 1}`;
 }
 
 function resolveProduction(state, messages, activities) {
@@ -692,11 +745,49 @@ function completeProject(state, project, messages) {
     messages.push(`${asset.name} was cleared and is ready for the next sowing season.`);
   }
 
-  if (project.type === "mine") {
+  if (project.type === "pasture") {
+    const seq = state.counters.asset++;
+    const baseName = project.zoneName ? toTitleLabel(project.zoneName) : `Pasture ${seq - 1}`;
+    const name = uniqueAssetName(state, baseName, seq);
     const asset = {
-      id: `a${state.counters.asset++}`,
+      id: `a${seq}`,
+      type: "pasture",
+      name,
+      coords: [...project.coords],
+      residenceId: project.residenceId,
+      state: {}
+    };
+    state.assets.push(asset);
+    messages.push(`${asset.name} was enclosed and is ready for herders.`);
+  }
+
+  if (project.type === "forest") {
+    const seq = state.counters.asset++;
+    const baseName = project.zoneName ? toTitleLabel(project.zoneName) : `Woodland ${seq - 1}`;
+    const name = uniqueAssetName(state, baseName, seq);
+    const asset = {
+      id: `a${seq}`,
+      type: "forest",
+      name,
+      coords: [...project.coords],
+      residenceId: project.residenceId,
+      state: {}
+    };
+    state.assets.push(asset);
+    messages.push(`${asset.name} was established and is ready for foresters.`);
+  }
+
+  if (project.type === "mine") {
+    const seq = state.counters.asset++;
+    const shortDeposit = project.depositName
+      ? project.depositName.replace(/\s+mining district$/i, "")
+      : null;
+    const baseName = shortDeposit ? `${shortDeposit} Mine` : `Mine ${seq - 1}`;
+    const name = uniqueAssetName(state, baseName, seq);
+    const asset = {
+      id: `a${seq}`,
       type: "mine",
-      name: `Mine ${state.counters.asset - 1}`,
+      name,
       coords: [...project.coords],
       residenceId: project.residenceId,
       state: {}

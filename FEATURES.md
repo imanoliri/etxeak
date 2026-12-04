@@ -28,8 +28,8 @@ Implemented on the current MVP-0 branch:
 - explicit sheep records with age and sex, spring reproduction, yearly aging, age classes, and age-dependent slaughter yields;
 - deterministic annual aging, simple births, and deaths;
 - resource HUD, seasonal summaries, and a continuously rotating 360° seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
-- construction projects for new etxeak, fields, rocky-terrain mines, and predefined open-sea ports;
-- a deterministic campaign geography layer exposing prototype terrain, elevation, slope, drainage, and historically sourced mineral-deposit data for every map coordinate;
+- construction projects for new etxeak, alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports;
+- a deterministic campaign geography layer exposing prototype terrain, differentiated soil/land-use zones (`alluvial` vs `meadow` vs `woodland` vs `rocky`), elevation, slope, drainage, and historically grounded mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
 - moving people between completed etxeak;
 - value-based commerce with the unchosen family locations, including production-limited exports, distance food costs (waived when trading other resources to buy food or between completed ports), and trade-year relationship tracking;

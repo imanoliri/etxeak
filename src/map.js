@@ -284,7 +284,12 @@ export function showPlacementTerrain(mapContext, type, state) {
             interactive: true
           }
         );
-        rectangle.bindTooltip(`${site.valid ? "Suitable" : "Unsuitable"} · ${land.terrain} · ${land.elevationM ?? "?"} m · slope ${land.slopePercent ?? "?"}%<br>${site.reason}`);
+        const siteName =
+          land.forestZone?.name ?? land.pastureZone?.name ?? land.mineralDeposit?.name ?? land.portSite?.name ?? "";
+        const siteLabel = siteName ? ` · ${siteName}` : "";
+        rectangle.bindTooltip(
+          `${site.valid ? "Suitable" : "Unsuitable"} · ${land.terrain} (${land.soil})${siteLabel} · ${land.elevationM ?? "?"} m · slope ${land.slopePercent ?? "?"}%<br>${site.reason}`
+        );
         rectangle.addTo(mapContext.placementLayer);
       }
     }

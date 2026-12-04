@@ -46,7 +46,108 @@ export const MINERAL_DEPOSITS = [
       "https://www.irun.org/es/desarrollo-sostenible/espacios-naturales-protegidos/presentacion/coto-minero-de-irugurutzeta",
       "https://ironrouteinthepyrenees.com/re/the-irugurutzeta-mining-reserve/"
     ]
+  },
+  {
+    id: "buruntza-mining-district",
+    name: "Buruntza mining district",
+    center: [43.2469, -2.0114],
+    radiusKm: 0.38,
+    resources: ["stone", "iron"],
+    activeFromYear: 900,
+    activeToYear: 1500,
+    evidence: "Rocky limestone and iron-bearing massif overlooking the Oria–Urumea divide.",
+    confidence: "medium",
+    sources: []
+  },
+  {
+    id: "bizkotx-mining-district",
+    name: "Bizkotx mining district",
+    center: [43.1924, -1.9648],
+    radiusKm: 0.42,
+    resources: ["iron"],
+    activeFromYear: 900,
+    activeToYear: 1500,
+    evidence: "Historic Leitzaran valley iron workings supplying local ferrerías.",
+    confidence: "medium",
+    sources: []
+  },
+  {
+    id: "elama-artikutza-mining-district",
+    name: "Elama-Artikutza mining district",
+    center: [43.2118, -1.8025],
+    radiusKm: 0.42,
+    resources: ["iron"],
+    activeFromYear: 900,
+    activeToYear: 1500,
+    evidence: "Mountain iron-ore workings and historic ferrerías of Artikutza.",
+    confidence: "medium",
+    sources: []
+  },
+  {
+    id: "ernio-mining-district",
+    name: "Ernio mining district",
+    center: [43.1602, -2.1496],
+    radiusKm: 0.42,
+    resources: ["iron", "stone"],
+    activeFromYear: 900,
+    activeToYear: 1500,
+    evidence: "Rocky karst upland above Alkiza and Hernialde with traditional iron and stone extraction.",
+    confidence: "medium",
+    sources: []
+  },
+  {
+    id: "aizpea-mining-district",
+    name: "Aizpea mining district",
+    center: [43.0086, -2.2738],
+    radiusKm: 0.45,
+    resources: ["iron"],
+    activeFromYear: 900,
+    activeToYear: 1500,
+    evidence: "Historic Zerain–Aizpea mountain iron mines in Goierri.",
+    confidence: "high",
+    sources: []
+  },
+  {
+    id: "arritzaga-mining-district",
+    name: "Arritzaga mining district",
+    center: [43.0265, -2.0628],
+    radiusKm: 0.45,
+    resources: ["iron", "copper"],
+    activeFromYear: 900,
+    activeToYear: 1500,
+    evidence: "Rocky high-valley mineral workings in the Sierra de Aralar above Amezketa.",
+    confidence: "medium",
+    sources: []
   }
+];
+
+export const FOREST_ZONES = [
+  { id: "santa-barbara-woodland", name: "Santa Barbara woodland", center: [43.255, -1.985], radiusKm: 0.75 },
+  { id: "santiagomendi-woodland", name: "Santiagomendi woodland", center: [43.268, -1.946], radiusKm: 0.85 },
+  { id: "oindi-adarra-woodland", name: "Oindi-Adarra woodland", center: [43.235, -1.968], radiusKm: 1.3 },
+  { id: "oiartzun-upper-woodland", name: "Oiartzun upper woodland", center: [43.309, -1.871], radiusKm: 0.7 },
+  { id: "oiartzun-lower-woodland", name: "Oiartzun lower woodland", center: [43.289, -1.849], radiusKm: 0.65 },
+  { id: "goizueta-beech-woodland", name: "Goizueta beech woodland", center: [43.178, -1.878], radiusKm: 0.75 },
+  { id: "urumea-gorge-woodland", name: "Urumea gorge woodland", center: [43.162, -1.876], radiusKm: 0.65 },
+  { id: "artikutza-forest", name: "Artikutza forest", center: [43.218, -1.815], radiusKm: 1.5 },
+  { id: "leitzaran-beechwood", name: "Leitzaran beechwood", center: [43.188, -1.935], radiusKm: 1.5 },
+  { id: "uzturre-woodland", name: "Uzturre woodland", center: [43.146, -2.057], radiusKm: 0.95 },
+  { id: "amarotz-woodland", name: "Amarotz woodland", center: [43.122, -2.092], radiusKm: 0.8 },
+  { id: "ernio-woodland", name: "Ernio woodland", center: [43.168, -2.132], radiusKm: 1.1 },
+  { id: "aralar-beechwood", name: "Aralar beechwood", center: [43.045, -2.075], radiusKm: 1.6 }
+];
+
+export const PASTURE_ZONES = [
+  { id: "sagasti-hillside-pasture", name: "Sagasti hillside pasture", center: [43.274, -1.966], radiusKm: 0.65 },
+  { id: "muniskuegana-pasture", name: "Muniskuegaña pasture", center: [43.246, -1.958], radiusKm: 0.85 },
+  { id: "oiartzun-hillside-pasture", name: "Oiartzun hillside pasture", center: [43.306, -1.847], radiusKm: 0.65 },
+  { id: "sorondo-upland-pasture", name: "Sorondo upland pasture", center: [43.295, -1.825], radiusKm: 0.95 },
+  { id: "goizueta-upper-pasture", name: "Goizueta upper pasture", center: [43.182, -1.855], radiusKm: 0.65 },
+  { id: "mandoegi-upland-pasture", name: "Mandoegi upland pasture", center: [43.155, -1.895], radiusKm: 1.1 },
+  { id: "oria-meadow-pasture", name: "Oria meadow pasture", center: [43.143, -2.067], radiusKm: 0.55 },
+  { id: "hernialde-grazing-slopes", name: "Hernialde grazing slopes", center: [43.156, -2.095], radiusKm: 0.9 },
+  { id: "berastegi-upland-meadows", name: "Berastegi upland meadows", center: [43.125, -1.995], radiusKm: 1.1 },
+  { id: "aralar-upland-pastures", name: "Aralar upland pastures", center: [43.015, -2.095], radiusKm: 1.5 }
 ];
 
 // Predefined open-sea port sites modeled on real Gipuzkoan coastal harbors.
@@ -90,7 +191,20 @@ function nearestZone(coords) {
 }
 
 export function getGeographyAt(coords, year = 1100) {
-  if (!insideBounds(coords)) return { insideCampaign: false, terrain: "outside", slopePercent: null, elevationM: null, drainage: "unknown", mineralDeposit: null, portSite: null };
+  if (!insideBounds(coords)) {
+    return {
+      insideCampaign: false,
+      terrain: "outside",
+      soil: "unknown",
+      slopePercent: null,
+      elevationM: null,
+      drainage: "unknown",
+      mineralDeposit: null,
+      portSite: null,
+      forestZone: null,
+      pastureZone: null
+    };
+  }
 
   const nearest = nearestZone(coords);
   const deposit = MINERAL_DEPOSITS.find(
@@ -99,19 +213,36 @@ export function getGeographyAt(coords, year = 1100) {
       year <= entry.activeToYear &&
       haversineKm(coords, entry.center) <= entry.radiusKm
   ) ?? null;
+  const forestZone = FOREST_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
+  const pastureZone = PASTURE_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
   const portSite = getPortSiteAt(coords);
   const radialRise = Math.max(0, nearest.distanceKm - nearest.zone.radiusKm * 0.35);
-  const ripple = Math.abs(Math.sin(coords[0] * 173 + coords[1] * 97));
+  const ripple = Math.abs(Math.sin(coords[0] * 173 + coords[1] * 97 + 0.1));
   const slopePercent = Math.round(Math.min(48, radialRise * 5.2 + ripple * 5));
   const elevationM = Math.round(nearest.zone.elevationM + radialRise * 72 + ripple * 24);
   const terrain = deposit ? "exposed-rock" : nearest.distanceKm <= nearest.zone.radiusKm ? "valley" : slopePercent <= 18 ? "hillside" : "upland";
   const drainage = terrain === "valley" && ripple < 0.12 ? "wet" : "drained";
+
+  const soil = deposit
+    ? "rocky"
+    : forestZone
+      ? "woodland"
+      : pastureZone
+        ? "meadow"
+        : terrain === "valley" && drainage === "wet"
+          ? "meadow"
+          : terrain === "valley"
+            ? "alluvial"
+            : Math.sin(coords[0] * 110 + coords[1] * 95) >= 0
+              ? "meadow"
+              : "woodland";
 
   return {
     insideCampaign: true,
     zoneId: nearest.zone.id,
     zoneName: nearest.zone.name,
     terrain,
+    soil,
     slopePercent,
     elevationM,
     drainage,
@@ -126,7 +257,9 @@ export function getGeographyAt(coords, year = 1100) {
     portSite: portSite && {
       id: portSite.id,
       name: portSite.name
-    }
+    },
+    forestZone: forestZone && { id: forestZone.id, name: forestZone.name },
+    pastureZone: pastureZone && { id: pastureZone.id, name: pastureZone.name }
   };
 }
 
@@ -136,8 +269,37 @@ const RULES = {
     invalidReason: (land) => land.terrain === "exposed-rock" ? "A dwelling cannot be placed on the exposed mineral deposit." : land.drainage === "wet" ? "The ground is too wet for a dwelling." : "The slope is too steep for a dwelling."
   },
   field: {
-    valid: (land) => land.terrain === "valley" && land.drainage === "drained" && land.slopePercent <= 12,
-    invalidReason: (land) => land.drainage === "wet" ? "The ground is poorly drained for a field." : land.terrain !== "valley" ? "A field needs workable valley land." : "The slope is too steep to clear as a field."
+    valid: (land) => land.terrain === "valley" && land.drainage === "drained" && land.slopePercent <= 10 && land.soil === "alluvial",
+    invalidReason: (land) =>
+      land.drainage === "wet"
+        ? "The ground is too wet for a grain field."
+        : land.terrain !== "valley"
+          ? "A field needs arable valley land."
+          : land.soil !== "alluvial"
+            ? "This ground belongs to woodland or grazing meadow rather than crop fields."
+            : "The slope is too steep to clear as a field."
+  },
+  pasture: {
+    valid: (land) => land.terrain !== "exposed-rock" && land.soil === "meadow" && land.slopePercent <= 28,
+    invalidReason: (land) =>
+      land.terrain === "exposed-rock"
+        ? "A pasture cannot be placed on bare rock."
+        : land.slopePercent > 28
+          ? "The slope is too steep for grazing livestock."
+          : land.soil === "alluvial"
+            ? "Rich alluvial valley flats are reserved for grain fields rather than pasture."
+            : "Thick woodland here is suited to forestry rather than open pasture."
+  },
+  forest: {
+    valid: (land) => land.terrain !== "exposed-rock" && land.drainage !== "wet" && land.soil === "woodland" && land.slopePercent <= 34,
+    invalidReason: (land) =>
+      land.terrain === "exposed-rock"
+        ? "A woodland cannot be established on bare rock."
+        : land.drainage === "wet"
+          ? "The ground is too wet for timber woodland."
+          : land.slopePercent > 34
+            ? "The crag is too steep for forestry."
+            : "This open valley or meadow ground lacks established woodland soil."
   },
   mine: {
     valid: (land) => Boolean(land.mineralDeposit) && land.terrain === "exposed-rock",
@@ -155,7 +317,18 @@ export function evaluateBuildSite(type, coords, year = 1100) {
   const rule = RULES[type];
   if (!rule) return { valid: false, reason: "This project has no geographic placement rule.", geography };
   if (!rule.valid(geography)) return { valid: false, reason: rule.invalidReason(geography), geography };
-  return { valid: true, reason: `Suitable ${geography.terrain} terrain.`, geography };
+  const namedSite =
+    type === "forest"
+      ? geography.forestZone?.name
+      : type === "pasture"
+        ? geography.pastureZone?.name
+        : type === "mine"
+          ? geography.mineralDeposit?.name
+          : type === "port"
+            ? geography.portSite?.name
+            : null;
+  const suffix = namedSite ? ` (${namedSite})` : "";
+  return { valid: true, reason: `Suitable ${geography.soil} terrain${suffix}.`, geography };
 }
 
 export function getActiveMineralDeposits(year = 1100) {
