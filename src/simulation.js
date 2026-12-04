@@ -1,5 +1,6 @@
-import { OCCUPATIONS } from "./scenarios.js";
+import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
+import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
 import {
   addNewbornLivestock,
   ageLivestockOneYear,
@@ -60,7 +61,7 @@ const FEMALE_BABY_NAMES = ["Toda", "Oneka", "Maria", "Sancha"];
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-export function createGame(scenario) {
+export function createGame(scenario, options = {}) {
   const state = {
     version: 4,
     scenarioId: scenario.id,
@@ -121,6 +122,10 @@ export function createGame(scenario) {
       person.lastNonBuilderOccupation = person.occupation;
     }
   });
+
+  if (options.includeNeighbors !== false) {
+    state.neighbors = createNeighborStates(scenario, options.scenarios ?? STARTING_SCENARIOS);
+  }
 
   return state;
 }
@@ -357,7 +362,7 @@ export function isBuildTerrainEligible(type, coords) {
   return evaluateBuildSite(type, coords).valid;
 }
 
-export function advanceSeason(state) {
+export function advanceSeason(state, options = {}) {
   const completedSeason = getCurrentSeason(state);
   const completedYear = state.date.year;
   const messages = [];
@@ -375,6 +380,10 @@ export function advanceSeason(state) {
     resolveAnnualDemography(state, messages);
   } else {
     state.date.seasonIndex += 1;
+  }
+
+  if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
+    advanceNeighborsSeason(state, options.scenarios ?? STARTING_SCENARIOS);
   }
 
   const after = captureHudResources(state);

@@ -8,7 +8,7 @@ The first major expansion after MVP-0 is to populate the same map with independe
 
 Potential additions:
 
-- multiple simulated neighbouring families;
+- deterministic neighboring families (first pass implemented in `src/neighbors.js`; deeper diplomacy, era-specific AI, and trade rivalry remain deferred);
 - negotiated marriage between fully simulated families beyond MVP-0's static wife-sourcing mechanic;
 - kinship networks connecting households;
 - people leaving one family to join another through marriage or opportunity;
