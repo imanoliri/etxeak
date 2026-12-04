@@ -20,7 +20,7 @@ Implemented on the current MVP-0 branch:
 - interactive topographic/OSM map with scenario, etxe, asset, project, and clickable named individual person markers;
 - persistent individual people, parent/spouse links, and working-age restrictions;
 - a simple graphical family-tree view separating ancestry/kinship from current household membership, per-etxe household browsing (selecting any founding or newly built etxe by name displays its current living residents without forcing camera movement), plus a **Chronicle & Life Timeline** dialog recording household milestones and displaying every family member's occupations and life events together on an interactive timeline SVG graph with per-person and category filters (also directly reachable from any person's map card);
-- automatic occupation choice when a person becomes working-age, driven by highest free job demand in their etxe's `1.5 km` surroundings (continuing proportionally by least-crowded site ratio once sites are covered, independently of household resource stores), plus player occupation overrides;
+- automatic occupation choice when a person becomes working-age or is unemployed (`Unassigned`), driven by highest free job demand in their etxe's `1.5 km` surroundings (including remaining `Builder` slots on active construction projects, and continuing proportionally by least-crowded site ratio once sites are covered, independently of household resource stores), plus player occupation overrides;
 - automatic occupation-to-asset labour allocation;
 - seasonal field cycle: spring sowing, summer tending, autumn harvest (autumn harvests always set aside seed grain first for next spring's fields before adding remaining food to stores);
 - pasture, forestry, and mining production;
@@ -199,11 +199,12 @@ When an opened etxe's male head dies (`isEtxeInheritable`), the etxe shows an in
 ## Occupations and work
 
 - Eligible people have persistent occupations.
-- When a person reaches working age (or otherwise receives an automatic occupation without an explicit prior non-Builder occupation), they choose whichever occupation has the highest free demand in their etxe's `1.5 km` surroundings (`ETXE_WORK_RADIUS_KM`), regardless of household resource stores:
-  - each nearby productive asset (`field` → `Farmer`, `pasture` → `Herder`, `forest` → `Forestry`, `mine` → `Miner`) and each reachable active construction project (`Builder`, when allowed) counts as `1` local slot;
+- When a person reaches working age, or when a working-age resident is unemployed (`Unassigned`) while free local openings exist (`assignUnemployedWorkers`), they automatically take whichever occupation has the highest free demand in their etxe's `1.5 km` surroundings (`ETXE_WORK_RADIUS_KM`), regardless of household resource stores:
+  - each nearby productive asset (`field` → `Farmer`, `pasture` → `Herder`, `forest` → `Forestry`, `mine` → `Miner`) counts as `1` local slot, and each unblocked reachable active construction project contributes `Builder` slots equal to its remaining work (`workRequired - progress`);
   - competing workers within range of those local sites reduce remaining free slots;
   - if unfilled local slots remain, the occupation with the largest free gap is picked (breaking ties by lowest crowding ratio `occupied / demand`, then higher total local demand);
-  - once all local sites are covered, arrivals continue distributing proportionally by picking the lowest crowding ratio `occupied / demand` (then higher total local demand) rather than defaulting to `Farmer` — so in an etxe surrounded by 2 mines and 1 field, youths naturally pick `Miner` twice as often as `Farmer`.
+  - once all local sites are covered, new working-age youths continue distributing proportionally by picking the lowest crowding ratio `occupied / demand` (then higher total local demand) rather than defaulting to `Farmer` — while already-staffed surroundings leave explicitly `Unassigned` workers awaiting the next free productive site or construction project;
+  - when a Builder finishes the last construction project without a prior remembered non-Builder job (such as a formerly `Unassigned` worker or someone who came of age directly into `Builder`), they immediately move into the most free productive role if one is open or return to `Unassigned` if every nearby site is already staffed.
 - The player can override assignments.
 - Occupation is distinct from the task performed this season.
 - Children below the configured work age are not full workers.
