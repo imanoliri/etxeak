@@ -3,7 +3,10 @@ import {
   establishEtxeWithMarriage,
   getBridePaymentQuote,
   getEligibleEtxeFounders,
-  getMarriagePaymentResources
+  getEligibleEtxeHeirs,
+  getMarriagePaymentResources,
+  inheritEtxeWithMarriage,
+  isEtxeInheritable
 } from "./households.js";
 import {
   BUILD_TYPES,
@@ -72,6 +75,7 @@ export function decideNeighborSeason(neighborState, allScenarios = []) {
   neighborState.aiRngState ??= ((neighborState.rngState ^ 0x9e3779b9) >>> 0);
   neighborState.aiStats ??= { projectsStarted: 0, etxeakOpened: 0 };
 
+  tryInheritNeighborEtxe(neighborState, allScenarios);
   tryOpenCompletedEtxe(neighborState, allScenarios);
   syncNeighborWorkers(neighborState);
   tryStartModestProject(neighborState);
@@ -84,6 +88,50 @@ export function advanceNeighborsSeason(state, allScenarios = []) {
     decideNeighborSeason(neighbor, allScenarios);
     advanceSeason(neighbor, { advanceNeighbors: false });
   }
+}
+
+function tryInheritNeighborEtxe(neighborState, allScenarios) {
+  const inheritable = neighborState.residences.find((residence) =>
+    isEtxeInheritable(neighborState, residence)
+  );
+  if (!inheritable) return false;
+
+  const heirs = getEligibleEtxeHeirs(neighborState, inheritable.id);
+  if (heirs.length === 0) return false;
+
+  const partners = (allScenarios ?? [])
+    .filter((scenario) => scenario && scenario.id !== neighborState.scenarioId)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (partners.length === 0) return false;
+
+  const heir = heirs[0];
+  const partnerIndex = Math.floor(nextAiRandom(neighborState) * partners.length);
+  const partner = partners[partnerIndex];
+
+  const population = getPopulation(neighborState);
+  const requiredFood = Math.max(1, Math.ceil(population * 0.65));
+  const preferredOrder = ["stone", "wood", "food", "livestock"].filter((res) =>
+    getMarriagePaymentResources().includes(res)
+  );
+
+  for (const resource of preferredOrder) {
+    const quote = getBridePaymentQuote(neighborState, partner.id, resource);
+    if (!quote.ok || !quote.affordable) continue;
+    if (resource === "food" && neighborState.stores.food - quote.amount < requiredFood * 2 + 2) continue;
+    if (resource === "livestock" && neighborState.stores.livestock - quote.amount < 3) continue;
+
+    const result = inheritEtxeWithMarriage(
+      neighborState,
+      inheritable.id,
+      heir.id,
+      partner,
+      resource
+    );
+    if (result.ok) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function tryOpenCompletedEtxe(neighborState, allScenarios) {

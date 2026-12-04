@@ -2,6 +2,7 @@ import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } fro
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
 import { getMapPeoplePlacements } from "./map-people.js";
+import { isEtxeInheritable } from "./households.js";
 import { getBuildAnchors } from "./roads.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
@@ -500,11 +501,13 @@ export function renderGameState(mapContext, state, handlers = {}) {
       interactive: false
     }).addTo(mapContext.gameLayer);
 
+    const needsHeir = residence.opened && isEtxeInheritable(state, residence);
+    const homeClass = residence.opened ? (needsHeir ? "needs-heir" : "") : "unopened";
     const marker = window.L.marker(residence.coords, {
-      icon: divIcon("home", residence.opened ? "" : "unopened", residence.opened ? `${residents}/${capacity}` : "new")
+      icon: divIcon("home", homeClass, residence.opened ? `${residents}/${capacity}` : "new")
     });
     marker.bindPopup(
-      `<strong>${residence.name}</strong><br><span>${residence.opened ? `${residents}/${capacity} residents` : "Built · not yet opened"}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
+      `<strong>${residence.name}</strong><br><span>${residence.opened ? `${residents}/${capacity} residents` : "Built · not yet opened"}${needsHeir ? " · Needs heir" : ""}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
     );
     marker.on("click", () => handlers.onResidence?.(residence.id));
     marker.addTo(mapContext.gameLayer);

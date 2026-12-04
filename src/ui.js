@@ -24,12 +24,14 @@ import {
   getBridePaymentQuote,
   getBrideRequiredValue,
   getEligibleEtxeFounders,
+  getEligibleEtxeHeirs,
   getEtxeHouseholdSummary,
   getFamilyEtxeSummaries,
   getMarriageCandidate,
   getMarriageOptions,
   getMarriagePaymentResources,
   isEligibleFoundingSpouse,
+  isEtxeInheritable,
   validateEtxeFounder
 } from "./households.js";
 import { computeSeasonDialState } from "./season-dial.js";
@@ -273,17 +275,17 @@ export function openFamilyPanel(state, handlers, options = {}) {
   const selectedSummary = etxeSummaries.find((entry) => entry.residence.id === selectedId) ?? null;
 
   const etxeTabsHtml = etxeSummaries
-    .map(({ residence, population, capacity, opened }) => {
+    .map(({ residence, population, capacity, opened, inheritable }) => {
       const selected = residence.id === selectedId;
       return `
         <button
           type="button"
-          class="etxe-tab ${selected ? "is-selected" : ""}"
+          class="etxe-tab ${selected ? "is-selected" : ""}${inheritable ? " is-inheritable" : ""}"
           data-select-etxe="${residence.id}"
           aria-pressed="${selected ? "true" : "false"}"
         >
           <strong>${residence.name}</strong>
-          <span>${opened ? `${population}/${capacity}` : "unopened"}</span>
+          <span>${opened ? `${population}/${capacity}${inheritable ? " · Needs heir" : ""}` : "unopened"}</span>
         </button>
       `;
     })
@@ -291,20 +293,22 @@ export function openFamilyPanel(state, handlers, options = {}) {
 
   let selectedRosterHtml = '<p class="muted">No etxeak recorded.</p>';
   if (selectedSummary) {
-    const { residence, residents, capacity, population, opened } = selectedSummary;
+    const { residence, residents, capacity, population, opened, inheritable } = selectedSummary;
     const rosterRows = residents.length
       ? residents.map((person) => personRow(state, person)).join("")
       : `<p class="muted">${opened ? "No current living residents in this etxe." : "Built, not yet opened. Open this etxe with a founding couple so people can live here."}</p>`;
     const openAction = !opened
       ? `<button type="button" class="primary wide" data-open-etxe="${residence.id}">Open ${residence.name}</button>`
-      : "";
+      : inheritable
+        ? `<button type="button" class="primary wide" data-inherit-etxe="${residence.id}">Arrange inheritance</button>`
+        : "";
     selectedRosterHtml = `
       <div class="etxe-roster-card">
         <div class="etxe-head">
           <strong>${residence.name}</strong>
           <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
         </div>
-        <span class="muted">Founded ${residence.foundedYear} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
+        <span class="muted">Founded ${residence.foundedYear}${inheritable ? " · Male head passed away" : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
         ${openAction}
       </div>
       <div class="etxe-roster-list">${rosterRows}</div>
@@ -332,6 +336,12 @@ export function openFamilyPanel(state, handlers, options = {}) {
   els.panelContent.querySelectorAll("[data-open-etxe]").forEach((button) => {
     button.addEventListener("click", () => {
       handlers.onOpenResidence?.(button.dataset.openEtxe);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-inherit-etxe]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onStartInheritance?.(button.dataset.inheritEtxe);
     });
   });
 
@@ -364,30 +374,59 @@ function genealogyHtml(state) {
     </span>
   `;
 
+  const renderSuccessionBranches = (residence) => {
+    const pastCount = (residence.pastHeadCouples ?? []).length;
+    if (!pastCount) return "";
+    const successors = (residence.headPersonIds ?? [])
+      .map((id) => state.people.find((person) => person.id === id))
+      .filter(Boolean);
+    if (!successors.length) return "";
+    const successorIds = new Set(successors.map((person) => person.id));
+    const successorChildren = state.people
+      .filter((person) => person.parentIds?.some((parentId) => successorIds.has(parentId)))
+      .sort((a, b) => b.age - a.age);
+    return `
+      <div class="genealogy-tree">
+        <span class="muted">${residence.name} · Gen ${residence.generation ?? pastCount + 1}${residence.inheritedYear ? ` (inherited ${residence.inheritedYear})` : ""}</span>
+        <div class="genealogy-couple">
+          ${successors.map(personLabel).join('<span class="genealogy-link">×</span>')}
+        </div>
+        ${successorChildren.length ? `<div class="genealogy-stem" aria-hidden="true"></div><div class="genealogy-children">${successorChildren.map(personLabel).join("")}</div>` : ""}
+      </div>
+    `;
+  };
+
+  const mainEtxe = state.residences.find((entry) => entry.id === "etxe-1");
+  const mainSuccessionHtml = mainEtxe ? renderSuccessionBranches(mainEtxe) : "";
+
   const branchResidences = state.residences.filter(
     (residence) => residence.id !== "etxe-1" && residence.opened && (residence.headPersonIds?.length ?? 0) > 0
   );
-  const branchHtml = branchResidences.length
-    ? `<div class="genealogy-branches">${branchResidences
-        .map((residence) => {
-          const branchHeads = residence.headPersonIds
-            .map((id) => state.people.find((person) => person.id === id))
-            .filter(Boolean);
-          const branchHeadIds = new Set(branchHeads.map((person) => person.id));
-          const branchChildren = state.people
-            .filter((person) => person.parentIds?.some((parentId) => branchHeadIds.has(parentId)))
-            .sort((a, b) => b.age - a.age);
-          return `
-            <div class="genealogy-tree">
-              <span class="muted">${residence.name} (est. ${residence.openedYear ?? residence.foundedYear})</span>
-              <div class="genealogy-couple">
-                ${branchHeads.map(personLabel).join('<span class="genealogy-link">×</span>')}
-              </div>
-              ${branchChildren.length ? `<div class="genealogy-stem" aria-hidden="true"></div><div class="genealogy-children">${branchChildren.map(personLabel).join("")}</div>` : ""}
-            </div>
-          `;
-        })
-        .join("")}</div>`
+  const allBranches = [
+    ...(mainSuccessionHtml ? [mainSuccessionHtml] : []),
+    ...branchResidences.map((residence) => {
+      const branchHeads = (residence.pastHeadCouples?.[0]?.headPersonIds ?? residence.headPersonIds)
+        .map((id) => state.people.find((person) => person.id === id))
+        .filter(Boolean);
+      const branchHeadIds = new Set(branchHeads.map((person) => person.id));
+      const branchChildren = state.people
+        .filter((person) => person.parentIds?.some((parentId) => branchHeadIds.has(parentId)))
+        .sort((a, b) => b.age - a.age);
+      return `
+        <div class="genealogy-tree">
+          <span class="muted">${residence.name} (est. ${residence.openedYear ?? residence.foundedYear})</span>
+          <div class="genealogy-couple">
+            ${branchHeads.map(personLabel).join('<span class="genealogy-link">×</span>')}
+          </div>
+          ${branchChildren.length ? `<div class="genealogy-stem" aria-hidden="true"></div><div class="genealogy-children">${branchChildren.map(personLabel).join("")}</div>` : ""}
+        </div>
+        ${renderSuccessionBranches(residence)}
+      `;
+    })
+  ];
+
+  const branchHtml = allBranches.length
+    ? `<div class="genealogy-branches">${allBranches.join("")}</div>`
     : "";
 
   return `
@@ -722,24 +761,29 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     .map((personId) => state.people.find((person) => person.id === personId && person.alive))
     .filter(Boolean);
 
-  els.panelKicker.textContent = residence.opened ? "ETXE" : "OPEN ETXE";
+  const isInheritFlow = Boolean(residence.opened && options.inheritanceFlow && isEtxeInheritable(state, residence));
+  els.panelKicker.textContent = isInheritFlow ? "INHERIT ETXE" : residence.opened ? "ETXE" : "OPEN ETXE";
   els.panelTitle.textContent = residence.name;
 
-  if (!residence.opened) {
-    const eligible = getEligibleEtxeFounders(state);
+  if (!residence.opened || isInheritFlow) {
+    const eligible = isInheritFlow ? getEligibleEtxeHeirs(state, residence.id) : getEligibleEtxeFounders(state);
     if (!eligible.length) {
       els.panelContent.innerHTML = `
         <section class="panel-section">
           <div class="etxe-capacity-card is-stacked">
-            <strong>Built · not yet opened</strong>
-            <span>Choose a founding couple so people can move in.</span>
+            <strong>${isInheritFlow ? `${residence.name} · needs heir` : "Built · not yet opened"}</strong>
+            <span>${isInheritFlow ? "Choose an heir and wife so the household can continue." : "Choose a founding couple so people can move in."}</span>
             <small>Capacity: ${capacity} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
           </div>
         </section>
         <section class="panel-section">
           <p class="muted">No eligible unmarried working-age man is available yet.</p>
+          ${isInheritFlow ? `<button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to etxe</button>` : ""}
         </section>
       `;
+      els.panelContent.querySelector("[data-cancel-inheritance]")?.addEventListener("click", () => {
+        handlers.onCancelInheritance?.(residence.id);
+      });
       els.sidePanel.classList.remove("is-hidden");
       return;
     }
@@ -749,6 +793,7 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       : eligible[0].id;
     const selectedMan = eligible.find((person) => person.id === selectedManId) ?? eligible[0];
     const marriageOptions = getMarriageOptions(state, options.partnerScenarios ?? []);
+    const nextGen = (residence.generation ?? 1) + 1;
 
     const founderHtml =
       eligible.length === 1
@@ -772,27 +817,31 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
             ? `${tradeYears} trade yr${tradeYears === 1 ? "" : "s"} (−${10 - requiredValue})`
             : "0 trade yrs";
         const newEtxeName = `${selectedMan.surname} ${candidate.surname}`;
+        const previewLine = isInheritFlow
+          ? `Inherits <strong>${residence.name}</strong> (Gen ${nextGen}) · ${discountText}${affordable ? "" : " · Need more stores"}`
+          : `New etxe: <strong>${newEtxeName}</strong> · ${discountText}${affordable ? "" : " · Need more stores"}`;
         return `<button type="button" class="wife-option-card${affordable ? "" : " is-unaffordable"}" data-wife-partner="${partner.id}">
           <div class="wife-option-top">
             <div><strong>${candidate.givenName} ${candidate.surname}</strong> <span class="wife-age">${candidate.age} yrs</span></div>
             <span class="marriage-value-badge${tradeYears > 0 ? " is-discounted" : ""}">Value ${requiredValue}</span>
           </div>
           <span class="wife-family-meta">${partner.familyName} · ${partner.placeName} · ${distanceKm.toFixed(1)} km</span>
-          <span class="wife-etxe-preview">New etxe: <strong>${newEtxeName}</strong> · ${discountText}${affordable ? "" : " · Need more stores"}</span>
+          <span class="wife-etxe-preview">${previewLine}</span>
         </button>`;
       })
       .join("");
 
     els.panelContent.innerHTML = `
+      ${isInheritFlow ? `<div class="marriage-back-row"><button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to etxe</button><span class="muted">Gen ${nextGen} succession</span></div>` : ""}
       <section class="panel-section">
         <div class="etxe-capacity-card is-stacked">
-          <strong>Built · not yet opened</strong>
-          <span>Choose a founding couple so people can move in.</span>
-          <small>Capacity: ${capacity} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+          <strong>${isInheritFlow ? `${residence.name} · Needs heir` : "Built · not yet opened"}</strong>
+          <span>${isInheritFlow ? "Select an inheriting man and a wife to continue this etxe." : "Choose a founding couple so people can move in."}</span>
+          <small>Capacity: ${sortedResidentsForCap(residents.length, capacity)} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
         </div>
       </section>
       <section class="panel-section">
-        <h3>1. Founding man</h3>
+        <h3>${isInheritFlow ? "1. Inheriting heir" : "1. Founding man"}</h3>
         ${founderHtml}
       </section>
       <section class="panel-section">
@@ -802,6 +851,9 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       </section>
     `;
 
+    els.panelContent.querySelector("[data-cancel-inheritance]")?.addEventListener("click", () => {
+      handlers.onCancelInheritance?.(residence.id);
+    });
     els.panelContent.querySelectorAll("[data-founder-id]").forEach((button) => {
       button.addEventListener("click", () =>
         handlers.onSelectFounder?.(button.dataset.founderId)
@@ -821,6 +873,16 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
 
   const summary = getEtxeHouseholdSummary(state, residence.id);
   const sortedResidents = summary?.residents ?? residents;
+  const heirsAvailable = summary?.inheritable ? getEligibleEtxeHeirs(state, residence.id).length : 0;
+  const inheritanceCalloutHtml = summary?.inheritable
+    ? `<section class="panel-section">
+        <div class="inheritance-callout">
+          <strong>Succession needed</strong>
+          <span class="muted">The male head of ${residence.name} has died. ${heirsAvailable > 0 ? "Arrange inheritance so an heir and wife can carry on the etxe." : "No eligible unmarried working-age man is available yet."}</span>
+          ${heirsAvailable > 0 ? `<button type="button" class="primary wide" data-start-inheritance="${residence.id}">Arrange inheritance</button>` : ""}
+        </div>
+      </section>`
+    : "";
   const assetTypeLabels = {
     field: "Field",
     forest: "Forest",
@@ -854,9 +916,10 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       <div class="etxe-capacity-card">
         <strong>👥 ${sortedResidents.length}/${capacity}</strong>
         <span>${sortedResidents.length >= capacity ? "Full — no births or additional residents" : `${capacity - sortedResidents.length} spaces available`}</span>
-        <small>Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+        <small>Gen ${summary?.generation ?? 1} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
       </div>
     </section>
+    ${inheritanceCalloutHtml}
     <section class="panel-section">
       <h3>Residents</h3>
       <div class="etxe-roster-list">${residentsHtml}</div>
@@ -867,6 +930,10 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       ${landHtml}
     </section>
   `;
+
+  els.panelContent.querySelector("[data-start-inheritance]")?.addEventListener("click", () => {
+    handlers.onStartInheritance?.(residence.id);
+  });
 
   els.panelContent.querySelectorAll("[data-occupation]").forEach((select) => {
     select.addEventListener("change", (event) => {
@@ -1163,6 +1230,10 @@ export function closeChronicleModal() {
   els.chronicleOverlay?.classList.add("is-hidden");
 }
 
+function sortedResidentsForCap(count, capacity) {
+  return `${count}/${capacity}`;
+}
+
 function setMarriagePanelMode(active) {
   els.sidePanel.classList.toggle("is-marriage", Boolean(active));
 }
@@ -1211,8 +1282,10 @@ export function openMarriagePanel(
     paymentQuotes[0]?.resource ??
     "food";
 
+  const isInheritMode = options.mode === "inherit";
+  const nextGen = (residence.generation ?? 1) + 1;
   const newEtxeName = `${man.surname} ${candidate.surname}`;
-  els.panelKicker.textContent = "OPEN ETXE";
+  els.panelKicker.textContent = isInheritMode ? "INHERIT ETXE" : "OPEN ETXE";
   els.panelTitle.textContent = residence.name;
 
   const paymentCardsHtml = paymentQuotes
@@ -1241,8 +1314,8 @@ export function openMarriagePanel(
     </div>
     <section class="panel-section">
       <div class="marriage-couple-card">
-        <span class="marriage-etxe-kicker">NEW ETXE NAME</span>
-        <strong>${newEtxeName}</strong>
+        <span class="marriage-etxe-kicker">${isInheritMode ? `INHERITING ETXE (GEN ${nextGen})` : "NEW ETXE NAME"}</span>
+        <strong>${isInheritMode ? residence.name : newEtxeName}</strong>
         <span class="marriage-couple-pair">${man.givenName} ${man.surname} (${man.age} · ${man.occupation}) + ${candidate.givenName} ${candidate.surname} (${candidate.age})</span>
         <span class="marriage-couple-origin">From ${partnerScenario.familyName} · ${partnerScenario.placeName} · ${distanceKm.toFixed(1)} km</span>
         <span class="marriage-discount-line">Required value ${requiredValue} · Base 10 − ${tradeYears} trade yr${tradeYears === 1 ? "" : "s"} (min 3)</span>
@@ -1267,7 +1340,9 @@ export function openMarriagePanel(
     });
     if (activeQuote && activeQuote.ok && activeQuote.affordable) {
       confirm.disabled = false;
-      confirm.textContent = `Open ${newEtxeName} · Pay ${activeQuote.amount} ${activeQuote.label.toLowerCase()}`;
+      confirm.textContent = isInheritMode
+        ? `Inherit ${residence.name} · Pay ${activeQuote.amount} ${activeQuote.label.toLowerCase()}`
+        : `Open ${newEtxeName} · Pay ${activeQuote.amount} ${activeQuote.label.toLowerCase()}`;
     } else {
       confirm.disabled = true;
       confirm.textContent = `Not enough stores for value ${requiredValue}`;

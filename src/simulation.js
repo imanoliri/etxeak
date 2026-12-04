@@ -1004,6 +1004,16 @@ function resolveAnnualDemography(state, messages) {
         personIds: [person.id],
         text: `${person.givenName} ${person.surname} died at age ${person.age}.`
       });
+      if (person.sex === "M" && person.headOfResidenceId) {
+        const headedEtxe = state.residences.find(
+          (entry) => entry.id === person.headOfResidenceId && entry.opened
+        );
+        if (headedEtxe) {
+          messages.push(
+            `${headedEtxe.name} needs an heir — arrange inheritance to continue the household.`
+          );
+        }
+      }
     }
   }
 

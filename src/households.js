@@ -3,7 +3,9 @@ import {
   WORK_AGE,
   canWork,
   chooseAutomaticOccupation,
-  getLivingPeople
+  getLivingPeople,
+  getResidenceCapacity,
+  getResidencePopulation
 } from "./simulation.js";
 import {
   RESOURCE_VALUES,
@@ -49,6 +51,39 @@ export function isEligibleFoundingSpouse(candidate) {
 
 export function getEligibleEtxeFounders(state) {
   return getLivingPeople(state).filter((person) => validateEtxeFounder(person).ok);
+}
+
+export function isEtxeInheritable(state, residenceOrId) {
+  const residence =
+    typeof residenceOrId === "string"
+      ? (state?.residences ?? []).find((entry) => entry.id === residenceOrId)
+      : residenceOrId;
+  if (!residence || !residence.opened) return false;
+  const heads = (residence.headPersonIds ?? [])
+    .map((id) => (state?.people ?? []).find((person) => person.id === id))
+    .filter(Boolean);
+  return !heads.some((person) => person.alive && person.sex === "M");
+}
+
+export function getEligibleEtxeHeirs(state, residenceId) {
+  const residence = (state?.residences ?? []).find((entry) => entry.id === residenceId);
+  const eligible = getEligibleEtxeFounders(state);
+  if (!residence) return eligible;
+
+  const headAndPastIds = new Set([
+    ...(residence.headPersonIds ?? []),
+    ...(residence.pastHeadCouples ?? []).flatMap((couple) => couple.headPersonIds ?? [])
+  ]);
+
+  const tierOf = (person) => {
+    if (person.parentIds?.some((parentId) => headAndPastIds.has(parentId))) return 0;
+    if (person.residenceId === residenceId) return 1;
+    return 2;
+  };
+
+  return eligible.sort(
+    (a, b) => tierOf(a) - tierOf(b) || b.age - a.age || a.id.localeCompare(b.id)
+  );
 }
 
 export function getBrideRequiredValue(state, partnerScenarioId) {
@@ -230,6 +265,164 @@ export function establishEtxeWithMarriage(
   };
 }
 
+export function inheritEtxeWithMarriage(
+  state,
+  residenceId,
+  manId,
+  partnerScenario,
+  paymentResource,
+  options = {}
+) {
+  const residence = state.residences.find((entry) => entry.id === residenceId);
+  if (!residence) return { ok: false, message: "Etxe not found." };
+  if (!residence.opened) return { ok: false, message: "That etxe has not been opened yet." };
+  if (!isEtxeInheritable(state, residence)) {
+    return { ok: false, message: `${residence.name} already has a living male head.` };
+  }
+
+  const man = getLivingPeople(state).find((person) => person.id === manId);
+  const founderCheck = validateEtxeFounder(man);
+  if (!founderCheck.ok) {
+    return {
+      ok: false,
+      message: founderCheck.message
+    };
+  }
+
+  if (!partnerScenario || partnerScenario.id === state.scenarioId) {
+    return { ok: false, message: "Choose another family for the marriage." };
+  }
+
+  const bride = options.spouseCandidate ?? getMarriageCandidate(state, partnerScenario);
+  if (!isEligibleFoundingSpouse(bride)) {
+    return {
+      ok: false,
+      message: "The spouse for inheriting an etxe must be an eligible woman."
+    };
+  }
+
+  const slotsNeeded = man.residenceId === residence.id ? 1 : 2;
+  const currentResidents = getResidencePopulation(state, residence.id);
+  const capacity = getResidenceCapacity(residence);
+  if (currentResidents + slotsNeeded > capacity) {
+    return {
+      ok: false,
+      message: `No room in ${residence.name} (${currentResidents}/${capacity}) for the inheriting couple.`
+    };
+  }
+
+  const quote = getBridePaymentQuote(state, partnerScenario.id, paymentResource);
+  if (!quote.ok) return quote;
+  if (!quote.affordable) {
+    return {
+      ok: false,
+      message:
+        "Need " +
+        quote.amount +
+        " " +
+        getResourceLabel(paymentResource).toLowerCase() +
+        " to meet the required value of " +
+        quote.requiredValue +
+        "."
+    };
+  }
+
+  if (paymentResource === "livestock") {
+    const removed = removeLivestock(state, quote.amount);
+    if (removed.length !== quote.amount) {
+      return { ok: false, message: "Not enough livestock to make the marriage payment." };
+    }
+  } else {
+    state.stores[paymentResource] -= quote.amount;
+  }
+
+  if (Array.isArray(residence.headPersonIds) && residence.headPersonIds.length > 0) {
+    residence.pastHeadCouples ??= [];
+    residence.pastHeadCouples.push({
+      headPersonIds: [...residence.headPersonIds],
+      endedYear: state.date.year
+    });
+  }
+
+  for (const person of state.people) {
+    if (person.headOfResidenceId === residence.id) {
+      person.headOfResidenceId = null;
+    }
+  }
+
+  man.residenceId = residence.id;
+  man.headOfResidenceId = residence.id;
+
+  const woman = {
+    id: "p" + state.counters.person++,
+    givenName: bride.givenName,
+    surname: bride.surname,
+    sex: "F",
+    age: bride.age,
+    bornYear: Math.max(1000, state.date.year - bride.age),
+    role: "family",
+    occupation: "Unassigned",
+    alive: true,
+    residenceId: residence.id,
+    headOfResidenceId: residence.id,
+    spouseId: man.id,
+    originScenarioId: partnerScenario.id
+  };
+
+  man.spouseId = woman.id;
+  state.people.push(woman);
+  woman.occupation = chooseAutomaticOccupation(state, woman);
+  recordOccupationSpell(state, woman, woman.occupation);
+
+  residence.headPersonIds = [man.id, woman.id];
+  residence.generation = (residence.generation ?? 1) + 1;
+  residence.inheritedYear = state.date.year;
+
+  const overpayText =
+    quote.overpayValue > 0
+      ? " " + quote.paidValue + " value was paid because the exact value could not be matched."
+      : "";
+
+  const message =
+    man.givenName +
+    " " +
+    man.surname +
+    " inherited " +
+    residence.name +
+    " and married " +
+    woman.givenName +
+    " " +
+    woman.surname +
+    ". Paid " +
+    quote.amount +
+    " " +
+    getResourceLabel(paymentResource).toLowerCase() +
+    " for a required marriage value of " +
+    quote.requiredValue +
+    "." +
+    overpayText;
+
+  state.history.push({
+    year: state.date.year,
+    season: state.date.seasonIndex,
+    text: message
+  });
+  recordChronicleEvent(state, {
+    category: "marriage",
+    personIds: [man.id, woman.id],
+    text: message
+  });
+
+  return {
+    ok: true,
+    message,
+    residence,
+    man,
+    woman,
+    quote
+  };
+}
+
 export function getMarriagePaymentResources() {
   return TRADEABLE_RESOURCES.filter((resource) => RESOURCE_VALUES[resource]);
 }
@@ -314,7 +507,9 @@ export function getEtxeHouseholdSummary(state, residenceId) {
     heads,
     capacity: residence.capacity ?? ETXE_CAPACITY,
     population: residents.length,
-    opened: Boolean(residence.opened)
+    opened: Boolean(residence.opened),
+    inheritable: isEtxeInheritable(state, residence),
+    generation: residence.generation ?? 1
   };
 }
 
