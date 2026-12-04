@@ -129,3 +129,51 @@ export function evaluateBuildSite(type, coords, year = 1100) {
   if (!rule.valid(geography)) return { valid: false, reason: rule.invalidReason(geography), geography };
   return { valid: true, reason: `Suitable ${geography.terrain} terrain.`, geography };
 }
+
+export function getActiveMineralDeposits(year = 1100) {
+  return MINERAL_DEPOSITS.filter(
+    (deposit) => year >= deposit.activeFromYear && year <= deposit.activeToYear
+  );
+}
+
+export function evaluateMineralDepositReach(deposit, residences = [], maxDistanceKm = 1.5) {
+  let nearestResidence = null;
+  let centerDistanceKm = Infinity;
+
+  for (const residence of residences) {
+    if (!residence?.coords) continue;
+    const distance = haversineKm(deposit.center, residence.coords);
+    if (distance < centerDistanceKm) {
+      centerDistanceKm = distance;
+      nearestResidence = residence;
+    }
+  }
+
+  const edgeDistanceKm = Number.isFinite(centerDistanceKm)
+    ? Math.max(0, centerDistanceKm - deposit.radiusKm)
+    : Infinity;
+  const eligible = Boolean(nearestResidence) && edgeDistanceKm <= maxDistanceKm;
+
+  const reason = eligible
+    ? `Eligible mine site — within ${maxDistanceKm} km of ${nearestResidence.name}.`
+    : nearestResidence
+      ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${nearestResidence.name}, ${centerDistanceKm.toFixed(1)} km away).`
+      : `Out of range — no etxe within ${maxDistanceKm} km.`;
+
+  return {
+    deposit,
+    eligible,
+    nearestResidence,
+    centerDistanceKm,
+    edgeDistanceKm,
+    reason
+  };
+}
+
+export function evaluateAllMineralDeposits(state, maxDistanceKm = 1.5) {
+  const year = state?.date?.year ?? 1100;
+  const residences = state?.residences ?? [];
+  return getActiveMineralDeposits(year).map((deposit) =>
+    evaluateMineralDepositReach(deposit, residences, maxDistanceKm)
+  );
+}

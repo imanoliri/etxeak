@@ -31,6 +31,7 @@ import {
   validateEtxeFounder
 } from "./households.js";
 import { computeSeasonDialState } from "./season-dial.js";
+import { evaluateAllMineralDeposits } from "./geography.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -595,11 +596,24 @@ function buildButton(type, state) {
     .map(([resource, amount]) => `${amount} ${resource}`)
     .join(" · ");
 
+  let depositNote = "";
+  if (type === "mine") {
+    const evaluations = evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM);
+    const eligible = evaluations.filter((entry) => entry.eligible);
+    if (eligible.length > 0) {
+      depositNote = `<span class="muted">Reachable: ${eligible.map((entry) => entry.deposit.name).join(", ")}.</span>`;
+    } else if (evaluations.length > 0) {
+      const nearest = [...evaluations].sort((a, b) => a.centerDistanceKm - b.centerDistanceKm)[0];
+      depositNote = `<span class="muted">No deposit within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.deposit.name}, ${nearest.centerDistanceKm.toFixed(1)} km).</span>`;
+    }
+  }
+
   return `
     <div class="asset-row">
       <div class="asset-head"><strong>${definition.label}</strong><span>${definition.workRequired} work</span></div>
       <span class="muted">Cost: ${cost}</span>
       <span class="muted">${type === "field" ? "Needs drained, gently sloped valley land." : type === "mine" ? "Needs an exposed mineral deposit." : "Needs stable, drained ground with a manageable slope."}</span>
+      ${depositNote}
       <button type="button" data-build="${type}">Choose location</button>
     </div>
   `;
@@ -792,14 +806,23 @@ export function closePanel() {
   els.sidePanel.classList.add("is-hidden");
 }
 
-export function showPlacement(type) {
-  const definition = BUILD_TYPES[type];
-  els.placementText.textContent =
-    type === "field"
-      ? `Tap within ${ETXE_WORK_RADIUS_KM} km of one of your etxeak to clear a field.`
-      : type === "mine"
-        ? `Tap inside a highlighted rocky area within ${ETXE_WORK_RADIUS_KM} km of an etxe.`
-        : `Tap within ${ETXE_WORK_RADIUS_KM} km of an existing etxe so builders can reach the site.`;
+export function showPlacement(type, state = null) {
+  if (type === "field") {
+    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of one of your etxeak to clear a field.`;
+  } else if (type === "mine") {
+    const evaluations = state ? evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM) : [];
+    const eligible = evaluations.filter((entry) => entry.eligible);
+    if (state && eligible.length === 0) {
+      const nearest = [...evaluations].sort((a, b) => a.centerDistanceKm - b.centerDistanceKm)[0];
+      els.placementText.textContent = nearest
+        ? `No mineral deposit within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.deposit.name}, ${nearest.centerDistanceKm.toFixed(1)} km away). Expand an etxe closer.`
+        : `No active mineral deposit within ${ETXE_WORK_RADIUS_KM} km of your etxeak.`;
+    } else {
+      els.placementText.textContent = `Tap inside a highlighted green mineral deposit within ${ETXE_WORK_RADIUS_KM} km of an etxe.`;
+    }
+  } else {
+    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an existing etxe so builders can reach the site.`;
+  }
   els.placementBanner.classList.remove("is-hidden");
   closePanel();
 }

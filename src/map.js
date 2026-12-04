@@ -1,6 +1,6 @@
 import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } from "./simulation.js";
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
-import { CAMPAIGN_BOUNDS, MINERAL_DEPOSITS, evaluateBuildSite, getGeographyAt } from "./geography.js";
+import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateBuildSite, getGeographyAt } from "./geography.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
   [42.88, -2.42],
@@ -65,14 +65,20 @@ export function createMap(onMapClick) {
       '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   });
 
-  topo.addTo(map);
+  const gameLayer = window.L.layerGroup().addTo(map);
+  const depositsLayer = window.L.layerGroup().addTo(map);
+  const previewLayer = window.L.layerGroup().addTo(map);
+  const commerceLayer = window.L.layerGroup().addTo(map);
+  const placementLayer = window.L.layerGroup().addTo(map);
 
   window.L.control.layers(
     {
       "Topographic": topo,
       "OpenStreetMap": street
     },
-    null,
+    {
+      "Mineral deposits": depositsLayer
+    },
     { collapsed: true, position: "topright" }
   ).addTo(map);
 
@@ -95,12 +101,46 @@ export function createMap(onMapClick) {
 
   map.on("click", (event) => onMapClick?.([event.latlng.lat, event.latlng.lng]));
 
-  const gameLayer = window.L.layerGroup().addTo(map);
-  const previewLayer = window.L.layerGroup().addTo(map);
-  const commerceLayer = window.L.layerGroup().addTo(map);
-  const placementLayer = window.L.layerGroup().addTo(map);
+  return { map, gameLayer, depositsLayer, previewLayer, commerceLayer, placementLayer };
+}
 
-  return { map, gameLayer, previewLayer, commerceLayer, placementLayer };
+export function renderMineralDeposits(mapContext, state) {
+  mapContext.depositsLayer.clearLayers();
+  if (!state) return;
+
+  for (const evaluation of evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM)) {
+    const { deposit, eligible, reason } = evaluation;
+    const circle = window.L.circle(deposit.center, {
+      radius: deposit.radiusKm * 1000,
+      color: eligible ? "#2f7441" : "#6c767c",
+      weight: 2,
+      opacity: 0.9,
+      fillColor: eligible ? "#4b9b5d" : "#7e8a91",
+      fillOpacity: eligible ? 0.25 : 0.16,
+      dashArray: eligible ? undefined : "5 5",
+      interactive: true
+    });
+    const detailHtml = `<strong>${deposit.name}</strong><br><span>Resources: ${deposit.resources.join(", ")}</span><br><span>${reason}</span>`;
+    circle.bindPopup(detailHtml);
+    circle.bindTooltip(`${deposit.name} · ${eligible ? "Eligible" : "Out of range"}<br>${reason}`, { direction: "top" });
+    circle.addTo(mapContext.depositsLayer);
+
+    const shortName = deposit.name.replace(/\s+mining district$/i, "");
+    const labelIcon = window.L.divIcon({
+      className: "",
+      html: `<div class="deposit-pill ${eligible ? "is-eligible" : "is-out-of-range"}"><span>⛏ ${shortName}</span><small>${eligible ? "Eligible" : "Out of range"}</small></div>`,
+      iconSize: [120, 32],
+      iconAnchor: [60, 16]
+    });
+    const labelMarker = window.L.marker(deposit.center, { icon: labelIcon });
+    labelMarker.bindPopup(detailHtml);
+    labelMarker.bindTooltip(reason, { direction: "top" });
+    labelMarker.addTo(mapContext.depositsLayer);
+  }
+}
+
+export function clearMineralDeposits(mapContext) {
+  mapContext.depositsLayer.clearLayers();
 }
 
 export function showPlacementTerrain(mapContext, type, state) {
@@ -143,23 +183,20 @@ export function showPlacementTerrain(mapContext, type, state) {
   }
 
   if (type === "mine") {
-    for (const deposit of MINERAL_DEPOSITS) {
-      if (state.date.year < deposit.activeFromYear || state.date.year > deposit.activeToYear) continue;
-      const inReach = state.residences.some(
-        (residence) => window.L.latLng(deposit.center).distanceTo(window.L.latLng(residence.coords)) <= ETXE_WORK_RADIUS_KM * 1000
-      );
+    for (const evaluation of evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM)) {
+      const { deposit, eligible, reason } = evaluation;
       const circle = window.L.circle(deposit.center, {
         radius: deposit.radiusKm * 1000,
-        color: inReach ? "#2f7441" : "#8b5e20",
+        color: eligible ? "#2f7441" : "#8b5e20",
         weight: 2,
         opacity: 0.95,
-        fillColor: inReach ? "#4b9b5d" : "#b5433f",
-        fillOpacity: inReach ? 0.34 : 0.25,
+        fillColor: eligible ? "#4b9b5d" : "#b5433f",
+        fillOpacity: eligible ? 0.34 : 0.25,
         dashArray: "6 5",
         interactive: true
       });
       circle.bindTooltip(
-        `<strong>${deposit.name}</strong> · ${deposit.confidence} confidence<br>${deposit.evidence}<br>${inReach ? "Within working range." : `Outside the ${ETXE_WORK_RADIUS_KM} km work radius; expand toward this site.`}`
+        `<strong>${deposit.name}</strong> · ${deposit.confidence} confidence<br>${deposit.evidence}<br>${reason}`
       );
       circle.addTo(mapContext.placementLayer);
     }

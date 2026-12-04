@@ -16,6 +16,7 @@ import {
   createMap,
   focusOn,
   renderGameState,
+  renderMineralDeposits,
   showCommercePartners,
   showPlacementTerrain,
   showScenarioPreviews
@@ -125,6 +126,7 @@ function refresh() {
 
 function refreshMap() {
   if (!state) return;
+  renderMineralDeposits(mapContext, state);
   renderGameState(mapContext, state, {
     onResidence: (residenceId) => {
       familyPanelOpen = false;
@@ -273,7 +275,7 @@ function beginPlacement(type) {
   clearExternalFamilyMode();
   placementType = type;
   showPlacementTerrain(mapContext, type, state);
-  showPlacement(type);
+  showPlacement(type, state);
 }
 
 function cancelPlacement() {
