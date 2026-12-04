@@ -1028,7 +1028,7 @@ select {
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(-50%, -68%);
+  transform: translate(-50%, -56%);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -1041,7 +1041,7 @@ select {
 
 .map-person:hover,
 .map-person:focus-visible {
-  transform: translate(-50%, -74%) scale(1.08);
+  transform: translate(-50%, -62%) scale(1.08);
   outline: none;
 }
 
