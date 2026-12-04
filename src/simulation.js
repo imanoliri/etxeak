@@ -205,48 +205,119 @@ export function canWork(person) {
   return person.alive && person.age >= WORK_AGE;
 }
 
+const ASSET_DEMAND_OCCUPATIONS = [
+  ["Farmer", "field"],
+  ["Herder", "pasture"],
+  ["Forestry", "forest"],
+  ["Miner", "mine"]
+];
+
+function buildDemandEntry(occupation, targets, workingPeople, residenceId, residenceById, canReachTarget) {
+  const demand = targets.length;
+  let occupied = 0;
+
+  for (const other of workingPeople) {
+    if (other.occupation !== occupation) continue;
+    if (other.residenceId === residenceId) {
+      occupied += 1;
+      continue;
+    }
+    const otherResidence = residenceById.get(other.residenceId);
+    if (otherResidence && targets.some((target) => canReachTarget(otherResidence, target))) {
+      occupied += 1;
+    }
+  }
+
+  return {
+    occupation,
+    demand,
+    occupied,
+    free: Math.max(0, demand - occupied),
+    ratio: demand > 0 ? occupied / demand : Infinity
+  };
+}
+
+export function getLocalOccupationDemand(state, residenceId, options = {}) {
+  const allowBuilder = options.allowBuilder !== false;
+  const excludePersonId = options.excludePersonId ?? null;
+  const residence = (state.residences ?? []).find((entry) => entry.id === residenceId);
+  if (!residence) return [];
+
+  const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
+  const workingPeople = getLivingPeople(state).filter(
+    (other) => canWork(other) && other.id !== excludePersonId
+  );
+  const assets = state.assets ?? [];
+  const projects = state.projects ?? [];
+  const entries = [];
+
+  for (const [occupation, assetType] of ASSET_DEMAND_OCCUPATIONS) {
+    const matchingAssets = assets.filter(
+      (asset) =>
+        asset.type === assetType &&
+        haversineKm(residence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM
+    );
+    entries.push(
+      buildDemandEntry(
+        occupation,
+        matchingAssets,
+        workingPeople,
+        residenceId,
+        residenceById,
+        (otherResidence, asset) => haversineKm(otherResidence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM
+      )
+    );
+  }
+
+  if (allowBuilder) {
+    const reachableProjects = projects.filter((project) =>
+      isResidenceConnectedToCoords(state, residence, project.coords, ETXE_WORK_RADIUS_KM)
+    );
+    entries.push(
+      buildDemandEntry(
+        "Builder",
+        reachableProjects,
+        workingPeople,
+        residenceId,
+        residenceById,
+        (otherResidence, project) =>
+          isResidenceConnectedToCoords(state, otherResidence, project.coords, ETXE_WORK_RADIUS_KM)
+      )
+    );
+  }
+
+  return entries;
+}
+
 export function chooseAutomaticOccupation(state, person, options = {}) {
   if (!person || !canWork(person)) return "Unassigned";
 
   const allowBuilder = options.allowBuilder !== false;
-  const residenceId = person.residenceId;
-  const residence = state.residences.find((entry) => entry.id === residenceId);
-  const nearbyAssets = residence
-    ? state.assets.filter((asset) => haversineKm(residence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM)
-    : [];
-  const nearbyProjects = residence
-    ? state.projects.filter((project) => haversineKm(residence.coords, project.coords) <= ETXE_WORK_RADIUS_KM)
-    : [];
+  const entries = getLocalOccupationDemand(state, person.residenceId, {
+    allowBuilder,
+    excludePersonId: person.id
+  });
+  const available = entries.filter((entry) => entry.demand > 0);
 
-  const demand = new Map([
-    ["Farmer", nearbyAssets.filter((asset) => asset.type === "field").length],
-    ["Herder", nearbyAssets.filter((asset) => asset.type === "pasture").length],
-    ["Forestry", nearbyAssets.filter((asset) => asset.type === "forest").length],
-    ["Miner", nearbyAssets.filter((asset) => asset.type === "mine").length],
-    ["Builder", allowBuilder && nearbyProjects.length > 0 ? 1 : 0]
-  ]);
-
-  const occupied = new Map();
-  for (const other of getLivingPeople(state)) {
-    if (other.id === person.id || !canWork(other) || other.residenceId !== residenceId) continue;
-    occupied.set(other.occupation, (occupied.get(other.occupation) ?? 0) + 1);
-  }
-
-  const priority = allowBuilder
-    ? ["Farmer", "Herder", "Forestry", "Miner", "Builder"]
-    : ["Farmer", "Herder", "Forestry", "Miner"];
-  let best = "Unassigned";
-  let bestGap = 0;
-
-  for (const occupation of priority) {
-    const gap = (demand.get(occupation) ?? 0) - (occupied.get(occupation) ?? 0);
-    if (gap > bestGap) {
-      best = occupation;
-      bestGap = gap;
+  if (available.length > 0) {
+    const unfilled = available.filter((entry) => entry.free > 0);
+    if (unfilled.length > 0) {
+      const sortedUnfilled = [...unfilled].sort((a, b) => {
+        if (b.free !== a.free) return b.free - a.free;
+        if (a.ratio !== b.ratio) return a.ratio - b.ratio;
+        if (b.demand !== a.demand) return b.demand - a.demand;
+        return 0;
+      });
+      return sortedUnfilled[0].occupation;
     }
-  }
 
-  if (best !== "Unassigned") return best;
+    const sortedCovered = [...available].sort((a, b) => {
+      if (a.ratio !== b.ratio) return a.ratio - b.ratio;
+      if (b.demand !== a.demand) return b.demand - a.demand;
+      return 0;
+    });
+    return sortedCovered[0].occupation;
+  }
 
   if (
     person.lastNonBuilderOccupation &&
@@ -256,11 +327,6 @@ export function chooseAutomaticOccupation(state, person, options = {}) {
     return person.lastNonBuilderOccupation;
   }
 
-  const nearbyFallback = ["Farmer", "Herder", "Forestry", "Miner"].find(
-    (occupation) => (demand.get(occupation) ?? 0) > 0
-  );
-  if (nearbyFallback) return nearbyFallback;
-  if (allowBuilder && nearbyProjects.length > 0) return "Builder";
   return "Farmer";
 }
 
@@ -980,6 +1046,9 @@ function resolveAnnualDemography(state, messages) {
     person.age += 1;
     if (person.age === WORK_AGE && person.occupation === "Unassigned") {
       person.occupation = chooseAutomaticOccupation(state, person);
+      if (person.occupation !== "Builder" && person.occupation !== "Unassigned") {
+        person.lastNonBuilderOccupation = person.occupation;
+      }
       const text = `${person.givenName} reached working age and became a ${person.occupation}.`;
       messages.push(text);
       recordOccupationSpell(state, person, person.occupation);
