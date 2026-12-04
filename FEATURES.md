@@ -28,7 +28,7 @@ Implemented on the current MVP-0 branch:
 - explicit sheep records with age and sex, spring reproduction, yearly aging, age classes, and age-dependent slaughter yields;
 - deterministic annual aging, simple births, and deaths;
 - resource HUD, seasonal summaries, and a rotating seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
-- construction projects for new etxeak, fields, and rocky-terrain mines;
+- construction projects for new etxeak, fields, rocky-terrain mines, and predefined open-sea ports;
 - a deterministic campaign geography layer exposing prototype terrain, elevation, slope, drainage, and historically sourced mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
 - moving people between completed etxeak;
@@ -249,7 +249,7 @@ If seasonal food is insufficient, the missing amount is recorded as a **food-sho
 - Rounding is performed once for the **whole requested quantity**, not once per received unit.
 - The commerce panel has separate **Give** and **Receive** resource selectors plus an **8-square amount selector**. Pressing square N selects N trade units; squares 1 through N fill with the color associated with the resource being given.
 - Selecting an amount only prepares the exchange. Nothing moves until the player presses **Trade**, and the quote shows the resulting total payment, received amount, and transport cost before confirmation.
-- Every trade also consumes **1 food per started 50 km** between that family and the player's nearest etxe. This transport food is a separate sunk cost and never contributes to barter value.
+- Every trade also consumes **1 food per started 50 km** between that family and the player's nearest etxe — except when **both families have a completed open-sea port**, in which case transport food cost drops to **0** while barter exchange prices and quantities remain unchanged. This transport food is a separate sunk cost and never contributes to barter value.
 - A successful trade records that family as traded-with for the current calendar year; multiple trades in the same year still count as one relationship year for marriage discounts.
 - Distance uses the same geographic coordinates as the map, but trade calculations are simulation/domain logic rather than Leaflet state.
 - Static trade contacts have no finite stock in MVP-0. Dynamic inventories, prices, bargaining, markets, and autonomous trade belong to later systems.
@@ -274,6 +274,7 @@ All three current construction types query the campaign geography layer before r
 - etxeak require stable, drained ground with a manageable slope and cannot occupy an exposed deposit;
 - fields require drained, gently sloped valley land;
 - mines require rocky terrain within a historically documented mining district enabled for the campaign year;
+- ports can only be built at predefined named open-sea port sites (`PORT_SITES` such as San Sebastián and Getaria, kept geographically distinct from future era-unlock rules), costing **12 wood and 8 stone** with **6 Builder work**; unlisted coastal, river, or inland sites are rejected;
 - all projects must also be within the normal 1.5 km etxe work radius;
 - placement shows a translucent green/red suitability grid, and hovering a cell reports its terrain, prototype elevation, slope, and rejection reason;
 - active mineral deposits (`Arditurri`, `Irugurutzeta`) are rendered directly on a toggleable **Mineral deposits** map layer during normal play as well as during mine placement, labeled with eligibility status (`Eligible` vs `Out of range`) and plain reasons (e.g. `no etxe within 1.5 km`), using the same reach evaluation as `Establish mine` without changing mine costs or rules.
