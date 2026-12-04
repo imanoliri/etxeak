@@ -34,6 +34,7 @@ import {
 } from "./households.js";
 import { computeSeasonDialState } from "./season-dial.js";
 import { evaluateAllMineralDeposits, evaluateAllPortSites } from "./geography.js";
+import { getMapPeoplePlacements } from "./map-people.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -856,6 +857,69 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   });
 
   els.sidePanel.classList.remove("is-hidden");
+}
+
+export function openPersonPanel(state, personId, handlers = {}, seasonSummary = null) {
+  setMarriagePanelMode(false);
+  const person = getLivingPeople(state).find((entry) => entry.id === personId);
+  if (!person) return false;
+
+  const placement =
+    getMapPeoplePlacements(state, seasonSummary).find((entry) => entry.person.id === person.id) ?? null;
+  const residence =
+    placement?.residence ?? state.residences.find((entry) => entry.id === person.residenceId) ?? null;
+  const kind = placement?.kind ?? (person.age < 3 ? "baby" : person.age < WORK_AGE ? "child" : "idle");
+  const statusText = placement?.statusText ?? (residence ? `At ${residence.name}` : "In household");
+
+  els.panelKicker.textContent = kind === "baby" ? "BABY" : kind === "child" ? "CHILD" : "PERSON";
+  els.panelTitle.textContent = `${person.givenName} ${person.surname}`;
+
+  const roleHint =
+    kind === "baby"
+      ? "Infant · gathered around the etxe until old enough to work."
+      : kind === "child"
+        ? `Child · begins working at age ${WORK_AGE}.`
+        : kind === "worker"
+          ? `Active occupation: ${person.occupation}`
+          : person.occupation === "Unassigned"
+            ? "Unassigned · waiting around the etxe."
+            : `${person.occupation} · currently at the etxe.`;
+
+  const residenceButtonHtml = residence
+    ? `<button type="button" class="ghost-btn" data-open-residence="${residence.id}">View ${residence.name}</button>`
+    : "";
+
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <div class="person-status-card">
+        <strong>${statusText}</strong>
+        <span class="muted">${roleHint}</span>
+        ${residenceButtonHtml}
+      </div>
+    </section>
+    <section class="panel-section">
+      ${personRow(state, person)}
+    </section>
+  `;
+
+  els.panelContent.querySelectorAll("[data-occupation]").forEach((select) => {
+    select.addEventListener("change", (event) => {
+      handlers.onOccupation?.(event.target.dataset.occupation, event.target.value);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-residence]").forEach((select) => {
+    select.addEventListener("change", (event) => {
+      handlers.onMovePerson?.(event.target.dataset.residence, event.target.value);
+    });
+  });
+
+  els.panelContent.querySelector("[data-open-residence]")?.addEventListener("click", (event) => {
+    handlers.onOpenResidence?.(event.currentTarget.dataset.openResidence);
+  });
+
+  els.sidePanel.classList.remove("is-hidden");
+  return true;
 }
 
 function setMarriagePanelMode(active) {

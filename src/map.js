@@ -1,6 +1,7 @@
 import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } from "./simulation.js";
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
+import { getMapPeoplePlacements } from "./map-people.js";
 import { getBuildAnchors } from "./roads.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
@@ -32,6 +33,24 @@ function markerSvg(kind) {
   };
 
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[kind] ?? icons.project}</svg>`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function personMarkerSvg(kind) {
+  const icons = {
+    baby: '<circle cx="12" cy="7.5" r="3"/><path d="M8.5 11.2c0 4.6 1.4 8.3 3.5 8.3s3.5-3.7 3.5-8.3c-1.1.8-2.3 1.2-3.5 1.2s-2.4-.4-3.5-1.2Z"/><path d="m9.4 13.5 5.2 2.4M14.6 13.5l-2.6 1.2"/>',
+    child: '<circle cx="12" cy="6.8" r="2.6"/><path d="M9.8 5c.6-1 2.2-1.4 3.4-.7"/><path d="M8.5 12.2 12 10l3.5 2.2"/><path d="M10.2 10.6h3.6l1 5.2H9.2l1-5.2Z"/><path d="M10.4 15.8v3.7M13.6 15.8v3.7"/>',
+    worker: '<path d="M7.5 7.4c1.2-2.2 7.8-2.2 9 0H7.5Z"/><circle cx="12" cy="9.2" r="2.7"/><path d="M6.8 20v-3.8c0-2.1 2.3-3.5 5.2-3.5s5.2 1.4 5.2 3.5V20"/>',
+    idle: '<circle cx="12" cy="7.4" r="3"/><path d="M7 20v-4c0-2.3 2.2-3.8 5-3.8s5 1.5 5 3.8v4"/>'
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[kind] ?? icons.idle}</svg>`;
 }
 
 function divIcon(kind, className = "", badgeText = "") {
@@ -522,39 +541,32 @@ export function renderGameState(mapContext, state, handlers = {}) {
     marker.addTo(mapContext.gameLayer);
   });
 
-  const workedLocations = new Map();
-  for (const activity of seasonSummary?.activities ?? []) {
-    const key = activity.coords.join(",");
-    const existing = workedLocations.get(key);
-    if (existing) {
-      existing.workers += activity.workers;
-      existing.labels.push(activity.label);
-    } else {
-      workedLocations.set(key, {
-        coords: activity.coords,
-        workers: activity.workers,
-        labels: [activity.label]
-      });
-    }
-  }
-
-  for (const activity of workedLocations.values()) {
-    const count = activity.workers > 1 ? `×${activity.workers}` : "";
+  const placements = getMapPeoplePlacements(state, seasonSummary);
+  for (const placement of placements) {
+    const { person, kind, statusText, coords } = placement;
+    const givenName = escapeHtml(person.givenName);
+    const fullName = escapeHtml(`${person.givenName} ${person.surname}`);
+    const safeStatus = escapeHtml(statusText);
     const icon = window.L.divIcon({
-      className: "",
-      html: `<div class="worker-marker" aria-label="${activity.workers} worker${activity.workers === 1 ? "" : "s"}">👤<span>${count}</span></div>`,
-      iconSize: [34, 26],
-      iconAnchor: [2, 28]
+      className: "map-person-icon",
+      html: `<div class="map-person is-${kind}" data-person-id="${escapeHtml(person.id)}" data-person-kind="${kind}" role="button" tabindex="0" aria-label="${fullName}, ${safeStatus}"><span class="map-person-name">${givenName}</span><span class="map-person-badge">${personMarkerSvg(kind)}</span></div>`,
+      iconSize: [72, 42],
+      iconAnchor: [36, 30]
     });
-    const marker = window.L.marker(activity.coords, {
+    const marker = window.L.marker(coords, {
       icon,
-      interactive: false,
-      keyboard: false
+      interactive: true,
+      keyboard: true,
+      zIndexOffset: 650
     });
-    marker.bindTooltip(
-      `${activity.workers} worker${activity.workers === 1 ? "" : "s"} · ${activity.labels.join(", ")}`,
-      { direction: "right", offset: [12, -8] }
-    );
+    marker.bindTooltip(`${fullName} (${person.age}) · ${safeStatus}`, {
+      direction: "top",
+      offset: [0, -24]
+    });
+    marker.on("click", (event) => {
+      window.L.DomEvent.stopPropagation(event);
+      handlers.onPerson?.(person.id);
+    });
     marker.addTo(mapContext.gameLayer);
   }
 }

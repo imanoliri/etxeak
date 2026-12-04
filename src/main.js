@@ -45,6 +45,7 @@ import {
   openBuildPanel,
   openFamilyPanel,
   openMarriagePanel,
+  openPersonPanel,
   openResidencePanel,
   openSavePanel,
   renderHud,
@@ -76,6 +77,7 @@ let pendingEtxeOpening = null;
 let selectedFamilyEtxeId = null;
 let familyPanelOpen = false;
 let openResidencePanelId = null;
+let openPersonPanelId = null;
 let hasUnsavedChanges = false;
 
 const mapContext = createMap(handleMapClick);
@@ -84,6 +86,7 @@ bindStaticActions({
   onFamily: () => {
     if (!state) return;
     openResidencePanelId = null;
+    openPersonPanelId = null;
     clearExternalFamilyMode();
     if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
       selectedFamilyEtxeId = state.residences[0]?.id ?? null;
@@ -95,6 +98,7 @@ bindStaticActions({
     if (!state) return;
     familyPanelOpen = false;
     openResidencePanelId = null;
+    openPersonPanelId = null;
     clearExternalFamilyMode();
     openBuildPanel(state, beginPlacement);
   },
@@ -109,6 +113,7 @@ bindStaticActions({
   onClosePanel: () => {
     familyPanelOpen = false;
     openResidencePanelId = null;
+    openPersonPanelId = null;
     if (pendingEtxeOpening) {
       clearExternalFamilyMode();
     }
@@ -134,6 +139,7 @@ function startScenario(scenarioId) {
   selectedFamilyEtxeId = state.residences[0]?.id ?? null;
   familyPanelOpen = false;
   openResidencePanelId = null;
+  openPersonPanelId = null;
   hasUnsavedChanges = true;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
@@ -170,6 +176,12 @@ function refresh() {
     } else {
       openResidencePanel(state, residence.id, residenceHandlers);
     }
+  } else if (openPersonPanelId) {
+    const keptOpen = openPersonPanel(state, openPersonPanelId, personHandlers, lastSeasonSummary);
+    if (!keptOpen) {
+      openPersonPanelId = null;
+      closePanel();
+    }
   }
 }
 
@@ -185,6 +197,7 @@ function refreshMap() {
   renderGameState(mapContext, state, {
     onResidence: (residenceId) => {
       familyPanelOpen = false;
+      openPersonPanelId = null;
       const residence = state.residences.find((entry) => entry.id === residenceId);
       if (!residence) return;
       if (!residence.opened) {
@@ -200,10 +213,22 @@ function refreshMap() {
     onAsset: (assetId) => {
       familyPanelOpen = false;
       openResidencePanelId = null;
+      openPersonPanelId = null;
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
       openAssetPanel(state, assetId);
+    },
+    onPerson: (personId) => {
+      familyPanelOpen = false;
+      openResidencePanelId = null;
+      if (pendingEtxeOpening) {
+        clearExternalFamilyMode();
+      }
+      openPersonPanelId = personId;
+      if (!openPersonPanel(state, personId, personHandlers, lastSeasonSummary)) {
+        openPersonPanelId = null;
+      }
     },
     seasonSummary: lastSeasonSummary
   });
@@ -221,6 +246,7 @@ const familyHandlers = {
     const residence = state?.residences?.find((entry) => entry.id === residenceId);
     if (!residence) return;
     familyPanelOpen = false;
+    openPersonPanelId = null;
     if (!residence.opened) {
       openUnopenedEtxeFlow(residence.id);
       return;
@@ -282,12 +308,38 @@ const residenceHandlers = {
   }
 };
 
+const personHandlers = {
+  onOccupation(personId, occupation) {
+    if (!state) return;
+    if (setOccupation(state, personId, occupation)) {
+      hasUnsavedChanges = true;
+      refresh();
+    }
+  },
+  onMovePerson(personId, residenceId) {
+    if (!state) return;
+    if (movePerson(state, personId, residenceId)) {
+      hasUnsavedChanges = true;
+      refresh();
+    } else {
+      showToast("That etxe is full or has not been opened yet.");
+      if (openPersonPanelId) {
+        openPersonPanel(state, openPersonPanelId, personHandlers, lastSeasonSummary);
+      }
+    }
+  },
+  onOpenResidence(residenceId) {
+    familyHandlers.onOpenResidence(residenceId);
+  }
+};
+
 function openUnopenedEtxeFlow(residenceId, { preserveSelection = false } = {}) {
   if (!state) return;
   const residence = state.residences.find((entry) => entry.id === residenceId);
   if (!residence || residence.opened) return;
 
   openResidencePanelId = null;
+  openPersonPanelId = null;
 
   closeMapPopups(mapContext);
   cancelPlacement();
@@ -428,6 +480,7 @@ function handleConfirmMarriage(
   commerceMode = false;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
+  openPersonPanelId = null;
   openResidencePanelId = residenceId;
   refresh();
   openResidencePanel(state, residenceId, residenceHandlers);
@@ -469,6 +522,7 @@ function handleMapClick(coords) {
 function toggleCommerce() {
   if (!state) return;
   openResidencePanelId = null;
+  openPersonPanelId = null;
   if (commerceMode) {
     clearExternalFamilyMode();
     return;
@@ -556,6 +610,7 @@ function handleOpenSave() {
   if (!state) return;
   familyPanelOpen = false;
   openResidencePanelId = null;
+  openPersonPanelId = null;
   clearExternalFamilyMode();
   openSavePanel(
     state,
@@ -621,6 +676,7 @@ async function handleLoadSaveFile(file) {
   pendingEtxeOpening = null;
   familyPanelOpen = false;
   openResidencePanelId = null;
+  openPersonPanelId = null;
   selectedFamilyEtxeId = state.residences[0]?.id ?? null;
   hasUnsavedChanges = false;
 

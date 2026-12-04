@@ -17,7 +17,7 @@ Only the chosen family is directly controlled by the player during play. The oth
 Implemented on the current MVP-0 branch:
 
 - four data-driven starting-family scenarios;
-- interactive topographic/OSM map with scenario, etxe, asset, and project markers;
+- interactive topographic/OSM map with scenario, etxe, asset, project, and clickable named individual person markers;
 - persistent individual people, parent/spouse links, and working-age restrictions;
 - a simple graphical family-tree view separating ancestry/kinship from current household membership, plus per-etxe household browsing (selecting any founding or newly built etxe by name displays its current living residents without forcing camera movement);
 - automatic occupation choice when a person becomes working-age, plus player occupation overrides;
@@ -312,7 +312,7 @@ When a season resolves, its results are shown directly in the main game UI rathe
 - resource changes appear as signed deltas such as **+9** or **-4** beside the current total;
 - map locations use compact **color-coded pictograms** rather than emoji overlays; fields use a wheat pictogram and pastures use a sheep pictogram;
 - a field that could not be sown in spring specifically because **no seed food was available** receives a visible **red warning ring** until the next spring sowing attempt; if no Farmer is available for field work, the field simply remains unworked and **no failure notification is shown**;
-- every location worked during the completed season receives a visible **👤** worker marker (with a count when multiple workers were applied);
+- every living family member is drawn directly on the map with their given name above a role/age-distinct SVG icon (workers at their worked site; unassigned/idle adults, children, and distinct swaddled baby icons gathered around their etxe), and clicking any person opens their interactive occupation and residence card without changing camera zoom or center;
 - the non-blocking season notification strip only shows **notable events and warnings**; routine production, consumption, sowing/tending/harvest, and construction-work progress are intentionally omitted because those outcomes are already represented by resource deltas and map activity markers.
 
 Livestock births and age-stage transitions are notable lifecycle events and therefore remain visible in seasonal feedback/history.
