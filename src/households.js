@@ -1,4 +1,5 @@
 import {
+  ETXE_CAPACITY,
   WORK_AGE,
   canWork,
   chooseAutomaticOccupation,
@@ -231,4 +232,42 @@ export function establishEtxeWithMarriage(
 
 export function getMarriagePaymentResources() {
   return TRADEABLE_RESOURCES.filter((resource) => RESOURCE_VALUES[resource]);
+}
+
+export function getEtxeHouseholdSummary(state, residenceId) {
+  const residence = state.residences.find((entry) => entry.id === residenceId);
+  if (!residence) return null;
+
+  const living = getLivingPeople(state);
+  const headOrder = new Map((residence.headPersonIds ?? []).map((id, index) => [id, index]));
+  const residents = living
+    .filter((person) => person.residenceId === residence.id)
+    .sort((a, b) => {
+      const aHead = a.headOfResidenceId === residence.id ? 0 : 1;
+      const bHead = b.headOfResidenceId === residence.id ? 0 : 1;
+      if (aHead !== bHead) return aHead - bHead;
+      const aIdx = headOrder.get(a.id) ?? 999;
+      const bIdx = headOrder.get(b.id) ?? 999;
+      if (aIdx !== bIdx) return aIdx - bIdx;
+      return b.age - a.age || a.id.localeCompare(b.id);
+    });
+
+  const heads = (residence.headPersonIds ?? [])
+    .map((personId) => living.find((person) => person.id === personId))
+    .filter(Boolean);
+
+  return {
+    residence,
+    residents,
+    heads,
+    capacity: residence.capacity ?? ETXE_CAPACITY,
+    population: residents.length,
+    opened: Boolean(residence.opened)
+  };
+}
+
+export function getFamilyEtxeSummaries(state) {
+  return (state?.residences ?? [])
+    .map((residence) => getEtxeHouseholdSummary(state, residence.id))
+    .filter(Boolean);
 }

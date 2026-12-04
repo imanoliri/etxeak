@@ -23,6 +23,8 @@ import {
   getBridePaymentQuote,
   getBrideRequiredValue,
   getEligibleEtxeFounders,
+  getEtxeHouseholdSummary,
+  getFamilyEtxeSummaries,
   getMarriageCandidate,
   getMarriagePaymentResources,
   isEligibleFoundingSpouse,
@@ -71,7 +73,10 @@ export function bindStaticActions(handlers) {
   els.nextSeasonButton.addEventListener("click", handlers.onNextSeason);
   els.timerToggle.addEventListener("click", handlers.onToggleAutoplay);
   els.timerSeconds.addEventListener("change", (event) => handlers.onTimerSeconds(event.target.value));
-  els.closePanel.addEventListener("click", closePanel);
+  els.closePanel.addEventListener("click", () => {
+    closePanel();
+    handlers.onClosePanel?.();
+  });
   els.closeSummary.addEventListener("click", () => {
     els.summaryOverlay.classList.add("is-hidden");
     handlers.onCloseSummary?.();
@@ -194,43 +199,79 @@ function isRoutineEconomicMessage(message) {
   );
 }
 
-export function openFamilyPanel(state, handlers) {
+export function openFamilyPanel(state, handlers, options = {}) {
   els.panelKicker.textContent = "FAMILY";
   els.panelTitle.textContent = state.familyName;
 
   const genealogy = genealogyHtml(state);
-  const peopleHtml = getLivingPeople(state)
-    .sort((a, b) => b.age - a.age)
-    .map((person) => personRow(state, person))
-    .join("");
+  const etxeSummaries = getFamilyEtxeSummaries(state);
+  const selectedId = etxeSummaries.some((entry) => entry.residence.id === options.selectedResidenceId)
+    ? options.selectedResidenceId
+    : etxeSummaries[0]?.residence.id;
+  const selectedSummary = etxeSummaries.find((entry) => entry.residence.id === selectedId) ?? null;
 
-  const residencesHtml = state.residences
-    .map((residence) => {
-      const residents = getResidencePopulation(state, residence.id);
-      const capacity = getResidenceCapacity(residence);
+  const etxeTabsHtml = etxeSummaries
+    .map(({ residence, population, capacity, opened }) => {
+      const selected = residence.id === selectedId;
       return `
-        <div class="etxe-row">
-          <div class="etxe-head"><strong>${residence.name}</strong><span>${residents}/${capacity} people</span></div>
-          <span class="muted">Founded ${residence.foundedYear} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
-        </div>
+        <button
+          type="button"
+          class="etxe-tab ${selected ? "is-selected" : ""}"
+          data-select-etxe="${residence.id}"
+          aria-pressed="${selected ? "true" : "false"}"
+        >
+          <strong>${residence.name}</strong>
+          <span>${opened ? `${population}/${capacity}` : "unopened"}</span>
+        </button>
       `;
     })
     .join("");
 
+  let selectedRosterHtml = '<p class="muted">No etxeak recorded.</p>';
+  if (selectedSummary) {
+    const { residence, residents, capacity, population, opened } = selectedSummary;
+    const rosterRows = residents.length
+      ? residents.map((person) => personRow(state, person)).join("")
+      : `<p class="muted">${opened ? "No current living residents in this etxe." : "Built, not yet opened. Open this etxe with a founding couple so people can live here."}</p>`;
+    const openAction = !opened
+      ? `<button type="button" class="primary wide" data-open-etxe="${residence.id}">Open ${residence.name}</button>`
+      : "";
+    selectedRosterHtml = `
+      <div class="etxe-roster-card">
+        <div class="etxe-head">
+          <strong>${residence.name}</strong>
+          <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
+        </div>
+        <span class="muted">Founded ${residence.foundedYear} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
+        ${openAction}
+      </div>
+      <div class="etxe-roster-list">${rosterRows}</div>
+    `;
+  }
+
   els.panelContent.innerHTML = `
     <section class="panel-section">
-      <h3>Family tree</h3>
+      <h3>Etxeak &amp; current households</h3>
+      <div class="etxe-picker" role="tablist" aria-label="Family etxeak">${etxeTabsHtml}</div>
+      ${selectedRosterHtml}
+    </section>
+    <section class="panel-section">
+      <h3>Family tree &amp; kinship</h3>
       ${genealogy}
     </section>
-    <section class="panel-section">
-      <h3>People</h3>
-      ${peopleHtml}
-    </section>
-    <section class="panel-section">
-      <h3>Etxeak</h3>
-      ${residencesHtml}
-    </section>
   `;
+
+  els.panelContent.querySelectorAll("[data-select-etxe]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onSelectEtxe?.(button.dataset.selectEtxe);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-open-etxe]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onOpenResidence?.(button.dataset.openEtxe);
+    });
+  });
 
   els.panelContent.querySelectorAll("[data-occupation]").forEach((select) => {
     select.addEventListener("change", (event) => {
@@ -261,6 +302,32 @@ function genealogyHtml(state) {
     </span>
   `;
 
+  const branchResidences = state.residences.filter(
+    (residence) => residence.id !== "etxe-1" && residence.opened && (residence.headPersonIds?.length ?? 0) > 0
+  );
+  const branchHtml = branchResidences.length
+    ? `<div class="genealogy-branches">${branchResidences
+        .map((residence) => {
+          const branchHeads = residence.headPersonIds
+            .map((id) => state.people.find((person) => person.id === id))
+            .filter(Boolean);
+          const branchHeadIds = new Set(branchHeads.map((person) => person.id));
+          const branchChildren = state.people
+            .filter((person) => person.parentIds?.some((parentId) => branchHeadIds.has(parentId)))
+            .sort((a, b) => b.age - a.age);
+          return `
+            <div class="genealogy-tree">
+              <span class="muted">${residence.name} (est. ${residence.openedYear ?? residence.foundedYear})</span>
+              <div class="genealogy-couple">
+                ${branchHeads.map(personLabel).join('<span class="genealogy-link">×</span>')}
+              </div>
+              ${branchChildren.length ? `<div class="genealogy-stem" aria-hidden="true"></div><div class="genealogy-children">${branchChildren.map(personLabel).join("")}</div>` : ""}
+            </div>
+          `;
+        })
+        .join("")}</div>`
+    : "";
+
   return `
     <div class="genealogy-tree">
       <div class="genealogy-couple">
@@ -271,6 +338,7 @@ function genealogyHtml(state) {
         ${children.map(personLabel).join("") || '<span class="muted">No children recorded.</span>'}
       </div>
     </div>
+    ${branchHtml}
   `;
 }
 

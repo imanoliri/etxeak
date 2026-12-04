@@ -9,10 +9,12 @@ import {
   getBridePaymentQuote,
   getBrideRequiredValue,
   getEligibleEtxeFounders,
+  getEtxeHouseholdSummary,
+  getFamilyEtxeSummaries,
   isEligibleFoundingSpouse,
   validateEtxeFounder
 } from "../src/households.js";
-import { advanceSeason, createGame, ETXE_CAPACITY } from "../src/simulation.js";
+import { advanceSeason, createGame, ETXE_CAPACITY, movePerson } from "../src/simulation.js";
 
 function addClosedEtxe(state) {
   const residence = {
@@ -194,4 +196,38 @@ test("newborn children receive sex-appropriate given names and existing headship
     if (child.sex === "F") assert.ok(femaleNames.has(child.givenName), `Unexpected female name: ${child.givenName}`);
   }
   assert.deepEqual(state.residences[0].headPersonIds, initialHeadIds);
+});
+
+test("etxe household browser lists each etxe, tracks living residents across moves/births/deaths, and preserves kinship", () => {
+  const state = createGame(STARTING_SCENARIOS[1]); // Oiarbide Aranburu
+  const second = addClosedEtxe(state);
+  const founder = getEligibleEtxeFounders(state)[0]; // Eneko Oiarbide
+  const originalParents = [...founder.parentIds];
+  state.stores.stone = 20;
+
+  assert.equal(getFamilyEtxeSummaries(state).length, 2);
+  assert.equal(getEtxeHouseholdSummary(state, second.id).population, 0);
+
+  const opened = establishEtxeWithMarriage(state, second.id, founder.id, STARTING_SCENARIOS[0], "stone");
+  assert.equal(opened.ok, true);
+
+  const mover = state.people.find((p) => p.alive && !p.headOfResidenceId && p.residenceId === "etxe-1");
+  assert.ok(mover);
+  assert.equal(movePerson(state, mover.id, second.id), true);
+
+  let etxe1 = getEtxeHouseholdSummary(state, "etxe-1");
+  let etxe2 = getEtxeHouseholdSummary(state, second.id);
+  assert.equal(etxe2.population, 3);
+  assert.ok(etxe2.residents.some((p) => p.id === founder.id));
+  assert.ok(etxe2.residents.some((p) => p.id === mover.id));
+  assert.equal(etxe1.residents.some((p) => p.id === founder.id), false);
+  // Kinship stays intact even after moving to the new etxe
+  assert.deepEqual(founder.parentIds, originalParents);
+
+  // Deceased relative disappears from current household roster while staying in ancestry
+  mover.alive = false;
+  etxe2 = getEtxeHouseholdSummary(state, second.id);
+  assert.equal(etxe2.population, 2);
+  assert.equal(etxe2.residents.some((p) => p.id === mover.id), false);
+  assert.ok(state.people.some((p) => p.id === mover.id && !p.alive));
 });

@@ -378,7 +378,7 @@ The MVP-0 implementation is deliberately lightweight and framework-free:
 - `src/livestock.js` — explicit sheep records, age/life-stage derivation, breeding-pair checks, yearly aging, additions/removals, slaughter yields, and synchronization of the aggregate livestock count;
 - `src/simulation.js` — deterministic seasonal economy, livestock lifecycle orchestration, demography, food-shortage pressure, construction, occupation restoration, and movement;
 - `src/commerce.js` — deterministic resource values, value-based trade quotes, partner production capability, geographic distance, transport cost, distinct trade-year history, and livestock transfers through the livestock domain helpers;
-- `src/households.js` — eligible etxe founders, marriage-value calculation, static wife candidates, resource payment, livestock payment through domain helpers, and opening a completed etxe with a founding couple;
+- `src/households.js` — eligible etxe founders, marriage-value calculation, static wife candidates, resource payment, livestock payment through domain helpers, opening a completed etxe with a founding couple, and live per-etxe household roster queries (`getEtxeHouseholdSummary`, `getFamilyEtxeSummaries`) distinct from ancestry;
 - `src/map.js` — Leaflet-only rendering and map interaction;
 - `src/ui.js` — DOM rendering for setup, family, build, resources, and summaries;
 - `src/main.js` — application orchestration;
