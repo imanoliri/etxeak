@@ -65,6 +65,7 @@ const TIMER_TICK_MS = 50;
 
 let state = null;
 let placementType = null;
+let shiftHeld = false;
 let autoplaySeconds = DEFAULT_SEASON_SECONDS;
 let autoplayPaused = false;
 let remainingMs = autoplaySeconds * 1000;
@@ -81,6 +82,17 @@ let openPersonPanelId = null;
 let hasUnsavedChanges = false;
 
 const mapContext = createMap(handleMapClick);
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Shift") shiftHeld = true;
+  if (event.key === "Escape" && placementType) cancelPlacement();
+});
+window.addEventListener("keyup", (event) => {
+  if (event.key === "Shift") shiftHeld = false;
+});
+window.addEventListener("blur", () => {
+  shiftHeld = false;
+});
 
 bindStaticActions({
   onFamily: () => {
@@ -499,7 +511,7 @@ function cancelPlacement() {
   hidePlacement();
 }
 
-function handleMapClick(coords) {
+function handleMapClick(coords, options = {}) {
   if (!state || !placementType) return;
 
   const result = startProject(state, placementType, coords);
@@ -509,7 +521,16 @@ function handleMapClick(coords) {
   }
 
   const label = result.project.name;
+  const keepPlacing = Boolean(options.shiftKey || shiftHeld);
   hasUnsavedChanges = true;
+  if (keepPlacing) {
+    refresh();
+    showPlacementTerrain(mapContext, placementType, state);
+    showPlacement(placementType, state);
+    showToast(`${label} project started. Hold Shift to place another.`);
+    return;
+  }
+
   placementType = null;
   clearPlacementTerrain(mapContext);
   hidePlacement();

@@ -55,6 +55,7 @@ function divIcon(kind, className = "", badgeText = "") {
 export function createMap(onMapClick) {
   const map = window.L.map("map", {
     zoomControl: false,
+    boxZoom: false,
     attributionControl: true,
     minZoom: 9,
     maxZoom: 19,
@@ -130,7 +131,11 @@ export function createMap(onMapClick) {
   map.on("moveend zoomend", syncCameraAttrs);
   syncCameraAttrs();
 
-  map.on("click", (event) => onMapClick?.([event.latlng.lat, event.latlng.lng]));
+  map.on("click", (event) =>
+    onMapClick?.([event.latlng.lat, event.latlng.lng], {
+      shiftKey: Boolean(event.originalEvent?.shiftKey)
+    })
+  );
 
   return { map, otherFamiliesLayer, gameLayer, depositsLayer, portsLayer, previewLayer, commerceLayer, placementLayer };
 }

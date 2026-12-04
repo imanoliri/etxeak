@@ -1169,6 +1169,7 @@ export function showPlacement(type, state = null) {
   } else {
     els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an existing etxe so builders can reach the site.`;
   }
+  els.placementText.textContent = `${els.placementText.textContent} Hold Shift to place multiple.`;
   els.placementBanner.classList.remove("is-hidden");
   closePanel();
 }
