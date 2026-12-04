@@ -28,7 +28,7 @@ Implemented on the current MVP-0 branch:
 - explicit sheep records with age and sex, spring reproduction, yearly aging, age classes, and age-dependent slaughter yields;
 - deterministic annual aging, simple births, and deaths;
 - resource HUD, seasonal summaries, and a continuously rotating 360° seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
-- construction projects for new etxeak, roads (`14 wood`, expanding where you can build and letting Builders travel without extending productive worker reach), alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports;
+- construction projects for new etxeak, roads (`14 wood`, allowing players to chain multi-stage road projects directly from unbuilt planned road endpoints so Builders construct each stage in order and expand where you can build without extending productive worker reach), alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports;
 - a deterministic campaign geography layer exposing prototype terrain, differentiated soil/land-use zones (`alluvial` vs `meadow` vs `woodland` vs `rocky`), elevation, slope, drainage, and historically grounded mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
 - moving people between completed etxeak;
@@ -291,7 +291,7 @@ All three current construction types query the campaign geography layer before r
 - ports can only be built at predefined named open-sea port sites (`PORT_SITES` such as San Sebastián and Getaria, kept geographically distinct from future era-unlock rules), costing **12 wood and 8 stone** with **6 Builder work**; unlisted coastal, river, or inland sites are rejected;
 - all projects must also be within the normal 1.5 km etxe work radius;
 - placement shows a translucent green/red suitability grid, and hovering a cell reports its terrain, prototype elevation, slope, and rejection reason;
-- holding `Shift` while clicking during build placement starts the project and keeps the current build placement active so multiple projects of the same type can be queued consecutively without re-opening the Build panel (pressing `Escape` or `Cancel` exits placement mode);
+- holding `Shift` while clicking during build placement starts the project and keeps the current build placement active so multiple projects of the same type can be queued consecutively without re-opening the Build panel (when building roads, planned unbuilt road endpoints also immediately expand the road-placement area so multi-stage routes can be queued straight across the map and built stage-by-stage automatically by Builders; pressing `Escape` or `Cancel` exits placement mode);
 - active mineral deposits (`Arditurri`, `Irugurutzeta`) are rendered directly on a toggleable **Mineral deposits** map layer during normal play as well as during mine placement, labeled with eligibility status (`Eligible` vs `Out of range`) and plain reasons (e.g. `no etxe within 1.5 km`), using the same reach evaluation as `Establish mine` without changing mine costs or rules.
 
 The implemented mine project is a provisional MVP-0 development option:

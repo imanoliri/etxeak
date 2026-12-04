@@ -2,7 +2,8 @@ import { haversineKm } from "./geography.js";
 
 export const ROAD_LINK_TOLERANCE_KM = 0.6;
 
-export function getBuildAnchors(state) {
+export function getBuildAnchors(state, options = {}) {
+  const { includePlannedRoads = false } = options;
   const anchors = [];
   for (const residence of state?.residences ?? []) {
     if (!Array.isArray(residence?.coords) || residence.coords.length < 2) continue;
@@ -34,16 +35,29 @@ export function getBuildAnchors(state) {
     }
   }
 
+  if (includePlannedRoads) {
+    for (const project of state?.projects ?? []) {
+      if (project?.type !== "road") continue;
+      if (!Array.isArray(project?.coords) || project.coords.length < 2) continue;
+      anchors.push({
+        kind: "road-project",
+        id: `${project.id}-to`,
+        projectId: project.id,
+        coords: project.coords
+      });
+    }
+  }
+
   return anchors;
 }
 
-export function findNearestBuildAnchor(state, coords) {
+export function findNearestBuildAnchor(state, coords, options = {}) {
   if (!Array.isArray(coords) || coords.length < 2) return null;
 
   let bestAnchor = null;
   let bestDistanceKm = Infinity;
 
-  for (const anchor of getBuildAnchors(state)) {
+  for (const anchor of getBuildAnchors(state, options)) {
     const distance = haversineKm(coords, anchor.coords);
     if (distance < bestDistanceKm) {
       bestDistanceKm = distance;

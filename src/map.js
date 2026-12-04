@@ -281,7 +281,7 @@ export function showPlacementTerrain(mapContext, type, state) {
   const longitudeStep = 0.0025;
   const renderedCells = new Set();
 
-  for (const anchor of getBuildAnchors(state)) {
+  for (const anchor of getBuildAnchors(state, { includePlannedRoads: type === "road" })) {
     const latitudeRange = ETXE_WORK_RADIUS_KM / 110.574;
     const longitudeRange = ETXE_WORK_RADIUS_KM / (111.32 * Math.cos((anchor.coords[0] * Math.PI) / 180));
     for (let latitude = anchor.coords[0] - latitudeRange; latitude <= anchor.coords[0] + latitudeRange; latitude += latitudeStep) {
@@ -533,14 +533,19 @@ export function renderGameState(mapContext, state, handlers = {}) {
     }).addTo(mapContext.gameLayer);
   }
 
+  const activeProjectIds = new Set((state.projects ?? []).map((entry) => entry.id));
+
   for (const project of state.projects ?? []) {
     if (project.type !== "road" || !Array.isArray(project.fromCoords)) continue;
+    const waitingOnStage = Boolean(
+      project.dependsOnProjectId && activeProjectIds.has(project.dependsOnProjectId)
+    );
     window.L.polyline([project.fromCoords, project.coords], {
       pane: "roadsPane",
       color: "#17261f",
       weight: 10,
-      opacity: 0.82,
-      dashArray: "10 8",
+      opacity: waitingOnStage ? 0.65 : 0.82,
+      dashArray: waitingOnStage ? "4 9" : "10 8",
       lineCap: "round",
       lineJoin: "round",
       interactive: false,
@@ -548,19 +553,32 @@ export function renderGameState(mapContext, state, handlers = {}) {
     }).addTo(mapContext.gameLayer);
     const track = window.L.polyline([project.fromCoords, project.coords], {
       pane: "roadsPane",
-      color: "#e05a33",
-      weight: 5.5,
+      color: waitingOnStage ? "#f08a5d" : "#e05a33",
+      weight: waitingOnStage ? 4.5 : 5.5,
       opacity: 1,
-      dashArray: "10 8",
+      dashArray: waitingOnStage ? "4 9" : "10 8",
       lineCap: "round",
       lineJoin: "round",
       interactive: true,
-      className: "road-project-track"
+      className: waitingOnStage ? "road-project-track is-queued" : "road-project-track"
     });
-    track.bindTooltip(`${project.name}: ${project.progress}/${project.workRequired} work`, {
+    const statusText = waitingOnStage
+      ? `queued behind previous road stage (${project.progress}/${project.workRequired} work)`
+      : `${project.progress}/${project.workRequired} work`;
+    track.bindTooltip(`${project.name}: ${statusText}`, {
       sticky: true
     });
     track.addTo(mapContext.gameLayer);
+    window.L.circleMarker(project.coords, {
+      pane: "roadsPane",
+      radius: 4.5,
+      color: "#17261f",
+      weight: 2,
+      fillColor: waitingOnStage ? "#f08a5d" : "#e05a33",
+      fillOpacity: 1,
+      interactive: false,
+      className: "road-project-node"
+    }).addTo(mapContext.gameLayer);
   }
 
   state.residences.forEach((residence) => {
@@ -606,11 +624,14 @@ export function renderGameState(mapContext, state, handlers = {}) {
   });
 
   state.projects.forEach((project) => {
+    const waitingOnStage = Boolean(
+      project.dependsOnProjectId && activeProjectIds.has(project.dependsOnProjectId)
+    );
     const marker = window.L.marker(project.coords, {
       icon: divIcon("project", "project")
     });
     marker.bindTooltip(
-      `${project.name}: ${project.progress}/${project.workRequired} work`,
+      `${project.name}: ${project.progress}/${project.workRequired} work${waitingOnStage ? " · queued behind previous stage" : ""}`,
       { direction: "top" }
     );
     marker.addTo(mapContext.gameLayer);

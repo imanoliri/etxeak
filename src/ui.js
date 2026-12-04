@@ -1656,7 +1656,7 @@ export function showPlacement(type, state = null) {
   } else if (type === "forest") {
     els.placementText.textContent = `Tap a green woodland or forested slope within ${ETXE_WORK_RADIUS_KM} km of an etxe or road.`;
   } else if (type === "road") {
-    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an etxe or road endpoint to extend a road (14 wood). Connect to another family's starting etxe for free commerce transport.`;
+    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an etxe or any built/planned road endpoint to extend a road (14 wood). Builders complete queued stages in order.`;
   } else if (type === "mine") {
     const evaluations = state ? evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM) : [];
     const eligible = evaluations.filter((entry) => entry.eligible);
