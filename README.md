@@ -134,6 +134,7 @@ The current MVP-0 branch already supports:
 - completing construction through Builder labour, with builders automatically returning to their remembered previous occupation when no construction projects remain;
 - moving family members between completed etxeak;
 - opening Commerce mode, automatically zooming out to the other family locations, and trading with them using equal-value barter (food 1, wood 2, stone 3, livestock 3), upward rounding of whole payment units, and a separate distance food cost;
+- exporting and loading portable versioned JSON save files (`Export save` / `Load save`) that preserve full family, neighbor, project, animal, and RNG state across devices;
 - opening a newly built etxe by choosing an eligible working-age unmarried man, selecting a wife family on the same regional zoom-out, paying the marriage value, and moving the founding couple into the new etxe.
 
 Livestock is still shown as a compact aggregate **Animals** resource in the main HUD, but that number now mirrors explicit living animal records. Giving livestock in commerce or an etxe-founding marriage payment removes real animals; receiving livestock creates real animals.

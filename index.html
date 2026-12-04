@@ -73,9 +73,12 @@
       <button id="commerce-button" class="commerce-action" type="button" aria-label="Commerce" title="Commerce" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13m0 0-3-3m3 3-3 3M20 17H7m0 0 3-3m-3 3 3 3"/></svg>
       </button>
+      <button id="export-save-button" type="button">Export save</button>
+      <button id="load-save-button" type="button">Load save</button>
       <button id="slaughter-button" class="is-hidden" type="button">Slaughter 1 animal</button>
       <button id="next-season-button" class="primary" type="button">Next season</button>
     </nav>
+    <input id="load-save-input" type="file" accept=".json,application/json" class="is-hidden" aria-label="Load Etxeak save file" />
 
     <aside id="side-panel" class="side-panel is-hidden" aria-live="polite">
       <div class="panel-head">
@@ -96,6 +99,9 @@
           Each option is a separate starting scenario. Only the family you choose is simulated; the others can appear as static commerce contacts.
         </p>
         <div id="scenario-list" class="scenario-list"></div>
+        <div class="setup-save-row">
+          <button id="setup-load-save-button" type="button">Load save</button>
+        </div>
         <p class="prototype-note">
           Scenario names and starting balances are prototype content and will be historically calibrated later.
         </p>

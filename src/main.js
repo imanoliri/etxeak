@@ -1,6 +1,7 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
+import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
 import { tradeWithFamily } from "./commerce.js";
 import { establishEtxeWithMarriage, isEligibleFoundingSpouse, getMarriageCandidate, validateEtxeFounder } from "./households.js";
 import {
@@ -27,6 +28,7 @@ import {
 } from "./map.js";
 import {
   bindStaticActions,
+  closePanel,
   hidePlacement,
   openAssetPanel,
   openCommercePanel,
@@ -61,6 +63,7 @@ let commerceSelection = { giveResource: null, receiveResource: null, amount: 1 }
 let pendingEtxeOpening = null;
 let selectedFamilyEtxeId = null;
 let familyPanelOpen = false;
+let hasUnsavedChanges = false;
 
 const mapContext = createMap(handleMapClick);
 
@@ -81,6 +84,8 @@ bindStaticActions({
     openBuildPanel(state, beginPlacement);
   },
   onCommerce: toggleCommerce,
+  onExportSave: handleExportSave,
+  onLoadSaveFile: handleLoadSaveFile,
   onSlaughter: handleSlaughter,
   onNextSeason: handleNextSeason,
   onToggleAutoplay: toggleAutoplay,
@@ -105,6 +110,7 @@ function startScenario(scenarioId) {
   pendingEtxeOpening = null;
   selectedFamilyEtxeId = state.residences[0]?.id ?? null;
   familyPanelOpen = false;
+  hasUnsavedChanges = true;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
   clearScenarioPreviews(mapContext);
@@ -164,12 +170,14 @@ const familyHandlers = {
   },
   onOccupation(personId, occupation) {
     if (setOccupation(state, personId, occupation)) {
+      hasUnsavedChanges = true;
       refresh();
       openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     }
   },
   onMovePerson(personId, residenceId) {
     if (movePerson(state, personId, residenceId)) {
+      hasUnsavedChanges = true;
       refresh();
       openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     } else {
@@ -262,6 +270,7 @@ function handleConfirmMarriage(
   showToast(result.message);
   if (!result.ok) return;
 
+  hasUnsavedChanges = true;
   pendingEtxeOpening = null;
   commerceMode = false;
   setCommerceActive(false);
@@ -294,6 +303,7 @@ function handleMapClick(coords) {
   }
 
   const label = result.project.name;
+  hasUnsavedChanges = true;
   placementType = null;
   clearPlacementTerrain(mapContext);
   hidePlacement();
@@ -362,6 +372,7 @@ function handleTrade(scenarioId, giveResource, receiveResource, amount = 1) {
   showToast(result.message);
   if (!result.ok) return;
 
+  hasUnsavedChanges = true;
   refresh();
   openCommercePanel(
     state,
@@ -378,7 +389,76 @@ function handleSlaughter() {
   if (!state) return;
   const result = slaughterAnimal(state);
   showToast(result.message);
-  if (result.ok) refresh();
+  if (result.ok) {
+    hasUnsavedChanges = true;
+    refresh();
+  }
+}
+
+function handleExportSave() {
+  if (!state) return;
+  const json = serializeSave(state);
+  const blob = new Blob([json], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = buildSaveFilename(state);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  hasUnsavedChanges = false;
+  showToast(`Exported save (${link.download}).`);
+}
+
+async function handleLoadSaveFile(file) {
+  let rawText = "";
+  try {
+    rawText = await file.text();
+  } catch {
+    showToast("Could not read the selected save file.");
+    return;
+  }
+
+  const parsed = parseAndValidateSave(rawText);
+  if (!parsed.ok) {
+    showToast(parsed.message);
+    return;
+  }
+
+  if (state && hasUnsavedChanges) {
+    const wasRunning = !autoplayPaused;
+    if (wasRunning) pauseAutoplay();
+    const confirmed = window.confirm(
+      "You have unsaved progress in the current game. Replace it with the loaded save?"
+    );
+    if (!confirmed) {
+      if (wasRunning) toggleAutoplay();
+      showToast("Kept current game intact.");
+      return;
+    }
+  }
+
+  state = parsed.state;
+  lastSeasonSummary = null;
+  placementType = null;
+  commerceMode = false;
+  pendingEtxeOpening = null;
+  familyPanelOpen = false;
+  selectedFamilyEtxeId = state.residences[0]?.id ?? null;
+  hasUnsavedChanges = false;
+
+  closePanel();
+  clearPlacementTerrain(mapContext);
+  hidePlacement();
+  setCommerceActive(false);
+  clearCommercePartners(mapContext);
+  clearScenarioPreviews(mapContext);
+  startGameUI(state);
+  focusOn(mapContext, state.residences[0].coords, 13);
+  refresh();
+  resetAutoplayCountdown();
+  showToast(`Loaded save: ${state.familyName}.`);
 }
 
 function handleNextSeason() {
@@ -393,6 +473,7 @@ function handleNextSeason() {
 
 function resolveSeason() {
   lastSeasonSummary = advanceSeason(state);
+  hasUnsavedChanges = true;
   refresh();
   return lastSeasonSummary;
 }

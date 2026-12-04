@@ -49,6 +49,10 @@ const els = {
   familyButton: document.querySelector("#family-button"),
   buildButton: document.querySelector("#build-button"),
   commerceButton: document.querySelector("#commerce-button"),
+  exportSaveButton: document.querySelector("#export-save-button"),
+  loadSaveButton: document.querySelector("#load-save-button"),
+  setupLoadSaveButton: document.querySelector("#setup-load-save-button"),
+  loadSaveInput: document.querySelector("#load-save-input"),
   slaughterButton: document.querySelector("#slaughter-button"),
   nextSeasonButton: document.querySelector("#next-season-button"),
   sidePanel: document.querySelector("#side-panel"),
@@ -74,6 +78,18 @@ export function bindStaticActions(handlers) {
   els.familyButton.addEventListener("click", handlers.onFamily);
   els.buildButton.addEventListener("click", handlers.onBuild);
   els.commerceButton.addEventListener("click", handlers.onCommerce);
+  els.exportSaveButton?.addEventListener("click", handlers.onExportSave);
+  const triggerLoad = () => {
+    if (!els.loadSaveInput) return;
+    els.loadSaveInput.value = "";
+    els.loadSaveInput.click();
+  };
+  els.loadSaveButton?.addEventListener("click", triggerLoad);
+  els.setupLoadSaveButton?.addEventListener("click", triggerLoad);
+  els.loadSaveInput?.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    if (file) handlers.onLoadSaveFile?.(file);
+  });
   els.slaughterButton.addEventListener("click", handlers.onSlaughter);
   els.nextSeasonButton.addEventListener("click", handlers.onNextSeason);
   els.timerToggle.addEventListener("click", handlers.onToggleAutoplay);
