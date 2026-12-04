@@ -48,7 +48,7 @@ export function createMap(onMapClick) {
     attributionControl: true,
     minZoom: 9,
     maxZoom: 19,
-    maxBounds: PLAYABLE_BOUNDS.pad(0.12),
+    maxBounds: PLAYABLE_BOUNDS.pad(0.65),
     maxBoundsViscosity: 0.82
   });
 
@@ -423,9 +423,9 @@ export function showMarriagePartners(
     mapContext.map.fitBounds(window.L.latLngBounds(points), {
       paddingTopLeft: isDesktop ? [48, 128] : [54, 132],
       paddingBottomRight: isDesktop
-        ? [500, 108]
-        : [54, Math.min(470, Math.round(window.innerHeight * 0.48) + 60)],
-      maxZoom: 11
+        ? [580, 112]
+        : [54, Math.min(500, Math.round(window.innerHeight * 0.46) + 92)],
+      maxZoom: isDesktop ? 11 : 10
     });
   }
 }
