@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
 import { advanceSeason, createGame, setOccupation } from "../src/simulation.js";
-import { BABY_MAX_AGE, getMapPeoplePlacements } from "../src/map-people.js";
+import { BABY_MAX_AGE, ETXE_REVOLVER_SLOTS, getMapPeoplePlacements } from "../src/map-people.js";
 
 function findScenario(id) {
   const scenario = STARTING_SCENARIOS.find((entry) => entry.id === id);
@@ -38,8 +38,10 @@ test("every living person appears on the map with accurate baby/child/idle class
   const babyPlacement = placements.find((entry) => entry.person.id === "test-baby");
   assert.equal(babyPlacement.kind, "baby");
   assert.equal(babyPlacement.anchorType, "etxe");
+  assert.deepEqual(babyPlacement.coords, state.residences[0].coords);
 
   for (const entry of placements) {
+    assert.deepEqual(entry.coords, state.residences[0].coords);
     if (entry.person.age < BABY_MAX_AGE) {
       assert.equal(entry.kind, "baby");
       assert.equal(entry.anchorType, "etxe");
@@ -53,7 +55,7 @@ test("every living person appears on the map with accurate baby/child/idle class
   }
 });
 
-test("workers move to worked sites after a season resolves while idle/unassigned adults and kids gather around their etxe", () => {
+test("workers attach to worked sites while idle/unassigned adults and kids gather tightly around their etxe", () => {
   const state = createGame(findScenario("irizar-etxezarreta"));
   const summary = advanceSeason(state);
   const placements = getMapPeoplePlacements(state, summary);
@@ -67,8 +69,10 @@ test("workers move to worked sites after a season resolves while idle/unassigned
     if (activeWorkerIds.has(entry.person.id)) {
       assert.equal(entry.kind, "worker");
       assert.ok(entry.anchorType === "asset" || entry.anchorType === "project");
+      assert.deepEqual(entry.offsetPx, [10, -17]);
     } else {
       assert.equal(entry.anchorType, "etxe");
+      assert.deepEqual(entry.coords, state.residences[0].coords);
     }
   }
 
@@ -79,18 +83,38 @@ test("workers move to worked sites after a season resolves while idle/unassigned
   const reassigned = updatedPlacements.find((entry) => entry.person.id === workedEntry.person.id);
   assert.equal(reassigned.kind, "idle");
   assert.equal(reassigned.anchorType, "etxe");
+  assert.deepEqual(reassigned.coords, state.residences[0].coords);
 });
 
-test("people gathered at the same etxe or worked site have distinct non-overlapping coordinates", () => {
+test("eight unoccupied people congregate in a unique 8-chamber revolver circle tight around the etxe", () => {
   const state = createGame(findScenario("irizar-etxezarreta"));
-  const etxeCoords = state.residences[0].coords.join(",");
-  const placements = getMapPeoplePlacements(state, null);
+  state.people.push({
+    id: "p8",
+    givenName: "Bortz",
+    surname: "Irizar",
+    sex: "F",
+    age: 2,
+    alive: true,
+    residenceId: state.residences[0].id,
+    occupation: "Unassigned",
+    parentIds: [],
+    spouseId: null,
+    headOfResidenceId: null
+  });
 
-  const seenCoords = new Set();
+  const placements = getMapPeoplePlacements(state, null);
+  assert.equal(placements.length, ETXE_REVOLVER_SLOTS);
+
+  const seenOffsets = new Set();
   for (const entry of placements) {
-    const coordKey = entry.coords.join(",");
-    assert.notEqual(coordKey, etxeCoords, "person marker should sit outside the etxe center icon");
-    assert.ok(!seenCoords.has(coordKey), `duplicate person coordinate ${coordKey}`);
-    seenCoords.add(coordKey);
+    assert.deepEqual(entry.coords, state.residences[0].coords);
+    const key = entry.offsetPx.join(",");
+    assert.ok(!seenOffsets.has(key), `duplicate revolver slot offset ${key}`);
+    seenOffsets.add(key);
+
+    const dx = entry.offsetPx[0] - -4;
+    const dy = entry.offsetPx[1] - -4;
+    const dist = Math.hypot(dx, dy);
+    assert.ok(dist >= 23 && dist <= 25.5, `expected tight ~24px revolver radius, got ${dist}`);
   }
 });
