@@ -301,7 +301,7 @@ The first map prototype is implemented as a full-screen interactive topographic 
 - Distance/location may affect where people can work and where new etxeak/assets can be established.
 - No neighbouring family simulation is required.
 - Starting scenarios are now defined and shown as selectable map locations before play.
-- After selection, only the chosen family's etxe, assets, and projects are rendered.
+- During play, the chosen family's etxe, assets, and projects render at full prominence while the other families remain visible on the map in a muted, desaturated read-only style for regional context (zero player control over other families).
 
 ## Direct seasonal feedback
 
