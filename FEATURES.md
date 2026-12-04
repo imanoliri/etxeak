@@ -355,7 +355,7 @@ and can naturally grow from one etxe into several family-controlled etxeak.
 
 - The map is the primary surface; HUD elements should occupy as little screen area as practical.
 - Family identity sits in the compact top-left badge, while the seasonal dial, date, and timer controls sit centered directly above the compact resource bar (keeping the top-right clear for map controls and side panels).
-- Resources use a single compact row rather than a tall panel.
+- Resources use a single compact interactive bar (`People` shows `living/capacity`, e.g. `7/8` or `13/16`), where clicking `Food`, `Wood`, `Stone`, `Animals`, or `Etxeak` opens a contextual breakdown of stores, related assets, connected etxeak, assigned workers, and status, and clicking `People` opens the per-etxe Family browser.
 - Zoom and map-layer controls live together on the right edge.
 - Map entities use small pictographic markers rather than unexplained letter codes.
 - Family and Build are secondary actions; **Next season** remains the primary bottom action.
