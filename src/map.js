@@ -550,18 +550,19 @@ export function renderGameState(mapContext, state, handlers = {}) {
     const icon = window.L.divIcon({
       className: "map-person-icon",
       html: `<div class="map-person is-${kind}" data-person-id="${escapeHtml(person.id)}" data-person-kind="${kind}" role="button" tabindex="0" aria-label="${fullName}, ${safeStatus}"><span class="map-person-name">${givenName}</span><span class="map-person-badge">${personMarkerSvg(kind)}</span></div>`,
-      iconSize: [72, 42],
-      iconAnchor: [36, 30]
+      iconSize: [0, 0],
+      iconAnchor: [0, 0]
     });
     const marker = window.L.marker(coords, {
       icon,
       interactive: true,
-      keyboard: true,
+      keyboard: false,
+      riseOnHover: true,
       zIndexOffset: 650
     });
     marker.bindTooltip(`${fullName} (${person.age}) · ${safeStatus}`, {
       direction: "top",
-      offset: [0, -24]
+      offset: [0, -28]
     });
     marker.on("click", (event) => {
       window.L.DomEvent.stopPropagation(event);
