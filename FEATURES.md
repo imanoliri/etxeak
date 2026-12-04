@@ -28,11 +28,11 @@ Implemented on the current MVP-0 branch:
 - explicit sheep records with age and sex, spring reproduction, yearly aging, age classes, and age-dependent slaughter yields;
 - deterministic annual aging, simple births, and deaths;
 - resource HUD, seasonal summaries, and a continuously rotating 360° seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
-- construction projects for new etxeak, alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports;
+- construction projects for new etxeak, roads (`14 wood`, expanding where you can build and letting Builders travel without extending productive worker reach), alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports;
 - a deterministic campaign geography layer exposing prototype terrain, differentiated soil/land-use zones (`alluvial` vs `meadow` vs `woodland` vs `rocky`), elevation, slope, drainage, and historically grounded mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
 - moving people between completed etxeak;
-- value-based commerce with the unchosen family locations, including production-limited exports, distance food costs (waived when trading other resources to buy food or between completed ports), and trade-year relationship tracking;
+- value-based commerce with the unchosen family locations, including production-limited exports, distance food costs (waived when connecting starting etxeak by road, between completed ports, or when trading other resources to buy food), and trade-year relationship tracking;
 - opening completed etxeak through a unified founding marriage flow: pick an eligible founding man and compare partner brides in the side panel or via synchronized ringed markers on the map, pay the discounted marriage value via an interactive resource card grid, and establish the couple as the etxe heads;
 - muted read-only map display and deterministic seasonal growth/decisions (`src/neighbors.js`) for neighboring families, reflected in Commerce and marriage contacts;
 - portable versioned JSON save export and local validated loading (`src/save.js`), preserving full player and neighbor state for exact deterministic continuation;
