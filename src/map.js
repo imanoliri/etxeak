@@ -463,32 +463,32 @@ export function renderGameState(mapContext, state, handlers = {}) {
     if (!Array.isArray(road?.from) || !Array.isArray(road?.to)) continue;
     const segments = [
       {
-        color: "#1a120b",
-        weight: 12,
-        opacity: 0.42,
+        color: "#0e1a14",
+        weight: 14,
+        opacity: 0.36,
         interactive: false,
         className: "road-shadow"
       },
       {
-        color: "#3d2614",
-        weight: 9,
-        opacity: 0.96,
+        color: "#17261f",
+        weight: 10.5,
+        opacity: 0.98,
         interactive: false,
         className: "road-casing"
       },
       {
-        color: "#f2c16b",
-        weight: 5,
+        color: "#fff8e6",
+        weight: 6,
         opacity: 1,
         interactive: true,
         className: "road-surface",
         tooltip: `Road · ${road.lengthKm ?? ""} km`
       },
       {
-        color: "#9e621f",
-        weight: 1.75,
-        opacity: 0.8,
-        dashArray: "6 8",
+        color: "#b53f2a",
+        weight: 2.2,
+        opacity: 0.9,
+        dashArray: "7 7",
         interactive: false,
         className: "road-centerline"
       }
@@ -514,13 +514,22 @@ export function renderGameState(mapContext, state, handlers = {}) {
   for (const coords of roadEndpoints.values()) {
     window.L.circleMarker(coords, {
       pane: "roadsPane",
-      radius: 4.5,
-      color: "#3d2614",
-      weight: 2,
-      fillColor: "#f2c16b",
+      radius: 5.5,
+      color: "#17261f",
+      weight: 2.5,
+      fillColor: "#fff8e6",
       fillOpacity: 1,
       interactive: false,
       className: "road-node"
+    }).addTo(mapContext.gameLayer);
+    window.L.circleMarker(coords, {
+      pane: "roadsPane",
+      radius: 2,
+      stroke: false,
+      fillColor: "#b53f2a",
+      fillOpacity: 1,
+      interactive: false,
+      className: "road-node-core"
     }).addTo(mapContext.gameLayer);
   }
 
@@ -528,9 +537,9 @@ export function renderGameState(mapContext, state, handlers = {}) {
     if (project.type !== "road" || !Array.isArray(project.fromCoords)) continue;
     window.L.polyline([project.fromCoords, project.coords], {
       pane: "roadsPane",
-      color: "#24160b",
-      weight: 9,
-      opacity: 0.7,
+      color: "#17261f",
+      weight: 10,
+      opacity: 0.82,
       dashArray: "10 8",
       lineCap: "round",
       lineJoin: "round",
@@ -539,9 +548,9 @@ export function renderGameState(mapContext, state, handlers = {}) {
     }).addTo(mapContext.gameLayer);
     const track = window.L.polyline([project.fromCoords, project.coords], {
       pane: "roadsPane",
-      color: "#f7b538",
-      weight: 5,
-      opacity: 0.98,
+      color: "#e05a33",
+      weight: 5.5,
+      opacity: 1,
       dashArray: "10 8",
       lineCap: "round",
       lineJoin: "round",
