@@ -19,7 +19,7 @@ Implemented on the current MVP-0 branch:
 - four data-driven starting-family scenarios;
 - interactive topographic/OSM map with scenario, etxe, asset, project, and clickable named individual person markers;
 - persistent individual people, parent/spouse links, and working-age restrictions;
-- a simple graphical family-tree view separating ancestry/kinship from current household membership, plus per-etxe household browsing (selecting any founding or newly built etxe by name displays its current living residents without forcing camera movement);
+- a simple graphical family-tree view separating ancestry/kinship from current household membership, per-etxe household browsing (selecting any founding or newly built etxe by name displays its current living residents without forcing camera movement), plus a **Chronicle & Life Timeline** dialog recording household milestones and displaying every family member's occupations and life events together on an interactive timeline SVG graph with per-person and category filters (also directly reachable from any person's map card);
 - automatic occupation choice when a person becomes working-age, plus player occupation overrides;
 - automatic occupation-to-asset labour allocation;
 - seasonal field cycle: spring sowing, summer tending, autumn harvest (autumn harvests always set aside seed grain first for next spring's fields before adding remaining food to stores);

@@ -38,9 +38,11 @@ import {
 } from "./map.js";
 import {
   bindStaticActions,
+  closeChronicleModal,
   closePanel,
   hidePlacement,
   openAssetPanel,
+  openChronicleModal,
   openCommercePanel,
   openBuildPanel,
   openFamilyPanel,
@@ -79,12 +81,19 @@ let selectedFamilyEtxeId = null;
 let familyPanelOpen = false;
 let openResidencePanelId = null;
 let openPersonPanelId = null;
+let chronicleOpen = false;
+let chronicleFilters = { personId: "all", categoryGroup: "all" };
 let hasUnsavedChanges = false;
 
 const mapContext = createMap(handleMapClick);
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Shift") shiftHeld = true;
+  if (event.key === "Escape" && chronicleOpen) {
+    chronicleOpen = false;
+    closeChronicleModal();
+    return;
+  }
   if (event.key === "Escape" && placementType) cancelPlacement();
 });
 window.addEventListener("keyup", (event) => {
@@ -115,6 +124,15 @@ bindStaticActions({
     openBuildPanel(state, beginPlacement);
   },
   onCommerce: toggleCommerce,
+  onOpenChronicle: () => {
+    if (!state) return;
+    chronicleFilters = { personId: "all", categoryGroup: "all" };
+    chronicleOpen = true;
+    openChronicleModal(state, chronicleHandlers, chronicleFilters);
+  },
+  onCloseChronicle: () => {
+    chronicleOpen = false;
+  },
   onOpenSave: handleOpenSave,
   onLoadSaveFile: handleLoadSaveFile,
   onSlaughter: handleSlaughter,
@@ -152,6 +170,9 @@ function startScenario(scenarioId) {
   familyPanelOpen = false;
   openResidencePanelId = null;
   openPersonPanelId = null;
+  chronicleOpen = false;
+  chronicleFilters = { personId: "all", categoryGroup: "all" };
+  closeChronicleModal();
   hasUnsavedChanges = true;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
@@ -194,6 +215,9 @@ function refresh() {
       openPersonPanelId = null;
       closePanel();
     }
+  }
+  if (chronicleOpen) {
+    openChronicleModal(state, chronicleHandlers, chronicleFilters);
   }
 }
 
@@ -342,6 +366,21 @@ const personHandlers = {
   },
   onOpenResidence(residenceId) {
     familyHandlers.onOpenResidence(residenceId);
+  },
+  onOpenChronicle(personId) {
+    if (!state) return;
+    chronicleFilters = { personId: personId ?? "all", categoryGroup: "all" };
+    chronicleOpen = true;
+    openChronicleModal(state, chronicleHandlers, chronicleFilters);
+  }
+};
+
+const chronicleHandlers = {
+  onChangeFilter(nextFilters) {
+    chronicleFilters = { ...chronicleFilters, ...nextFilters };
+    if (state && chronicleOpen) {
+      openChronicleModal(state, chronicleHandlers, chronicleFilters);
+    }
   }
 };
 
@@ -698,6 +737,9 @@ async function handleLoadSaveFile(file) {
   familyPanelOpen = false;
   openResidencePanelId = null;
   openPersonPanelId = null;
+  chronicleOpen = false;
+  chronicleFilters = { personId: "all", categoryGroup: "all" };
+  closeChronicleModal();
   selectedFamilyEtxeId = state.residences[0]?.id ?? null;
   hasUnsavedChanges = false;
 

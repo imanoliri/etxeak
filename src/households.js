@@ -15,6 +15,7 @@ import {
 } from "./commerce.js";
 import { ensureLivestockState, removeLivestock } from "./livestock.js";
 import { pickMarriageGivenName, pickMarriageSurname } from "./names.js";
+import { recordChronicleEvent, recordOccupationSpell } from "./chronicles.js";
 
 export const BASE_BRIDE_VALUE = 10;
 export const MIN_BRIDE_VALUE = 3;
@@ -173,8 +174,10 @@ export function establishEtxeWithMarriage(
   };
 
   man.spouseId = woman.id;
+  woman.bornYear = Math.max(1000, state.date.year - woman.age);
   state.people.push(woman);
   woman.occupation = chooseAutomaticOccupation(state, woman);
+  recordOccupationSpell(state, woman, woman.occupation);
 
   residence.opened = true;
   residence.openedYear = state.date.year;
@@ -209,6 +212,11 @@ export function establishEtxeWithMarriage(
   state.history.push({
     year: state.date.year,
     season: state.date.seasonIndex,
+    text: message
+  });
+  recordChronicleEvent(state, {
+    category: "marriage",
+    personIds: [man.id, woman.id],
     text: message
   });
 
