@@ -58,8 +58,9 @@ test("starting families see active mineral deposits as out of range with plain e
   for (const scenario of STARTING_SCENARIOS) {
     const state = createGame(scenario);
     const evaluations = evaluateAllMineralDeposits(state);
-    assert.equal(evaluations.length, 2);
+    assert.equal(evaluations.length, 8);
     for (const entry of evaluations) {
+      assert.match(entry.deposit.name, /mining district$/i);
       assert.equal(entry.eligible, false);
       assert.match(entry.reason, /no etxe within 1\.5 km/i);
     }
@@ -90,4 +91,44 @@ test("an etxe within 1.5 km of a deposit marks it eligible consistently with sta
   assert.equal(started.ok, true);
 
   assert.equal(getActiveMineralDeposits(1700).length, 0);
+});
+
+test("every starting field, pasture, and forest asset sits on valid land for its type", () => {
+  for (const scenario of STARTING_SCENARIOS) {
+    for (const asset of scenario.assets) {
+      if (!["field", "pasture", "forest"].includes(asset.type)) continue;
+      const result = evaluateBuildSite(asset.type, asset.coords);
+      assert.equal(result.valid, true, `${scenario.id} ${asset.name} (${asset.type}) invalid: ${result.reason}`);
+    }
+  }
+});
+
+test("field, pasture, and forest suitability zones are distinct and non-overlapping per valley", () => {
+  for (const scenario of STARTING_SCENARIOS) {
+    const [clat, clon] = scenario.center;
+    let fieldCount = 0;
+    let pastureCount = 0;
+    let forestCount = 0;
+
+    for (let dlat = -0.012; dlat <= 0.012; dlat += 0.002) {
+      for (let dlon = -0.015; dlon <= 0.015; dlon += 0.0025) {
+        const coords = [clat + dlat, clon + dlon];
+        const f = evaluateBuildSite("field", coords).valid;
+        const p = evaluateBuildSite("pasture", coords).valid;
+        const w = evaluateBuildSite("forest", coords).valid;
+
+        assert.equal(f && p, false, `Field and pasture overlap at ${coords}`);
+        assert.equal(f && w, false, `Field and forest overlap at ${coords}`);
+        assert.equal(p && w, false, `Pasture and forest overlap at ${coords}`);
+
+        if (f) fieldCount += 1;
+        if (p) pastureCount += 1;
+        if (w) forestCount += 1;
+      }
+    }
+
+    assert.ok(fieldCount >= 5, `${scenario.id} should have field cells (${fieldCount})`);
+    assert.ok(pastureCount >= 5, `${scenario.id} should have pasture cells (${pastureCount})`);
+    assert.ok(forestCount >= 5, `${scenario.id} should have forest cells (${forestCount})`);
+  }
 });

@@ -605,6 +605,8 @@ export function openBuildPanel(state, onStartPlacement) {
       <h3>New project</h3>
       ${buildButton("etxe", state)}
       ${buildButton("field", state)}
+      ${buildButton("pasture", state)}
+      ${buildButton("forest", state)}
       ${buildButton("mine", state)}
       ${buildButton("port", state)}
       <p class="muted">Projects only progress when at least one working-age family member has the Builder occupation.</p>
@@ -651,17 +653,25 @@ function buildButton(type, state) {
 
   const requirementText =
     type === "field"
-      ? "Needs drained, gently sloped valley land."
-      : type === "mine"
-        ? "Needs an exposed mineral deposit."
-        : type === "port"
-          ? "Needs a predefined open-sea port site (e.g. San Sebastián, Getaria)."
-          : "Needs stable, drained ground with a manageable slope.";
+      ? "Needs drained, gently sloped alluvial valley land."
+      : type === "pasture"
+        ? "Needs meadow or upland grazing slopes (distinct from crop fields)."
+        : type === "forest"
+          ? "Needs existing woodland soils or forested slopes."
+          : type === "mine"
+            ? "Needs a rocky exposed mineral deposit."
+            : type === "port"
+              ? "Needs a predefined open-sea port site (e.g. San Sebastián, Getaria)."
+              : "Needs stable, drained ground with a manageable slope.";
+  const livestockNote = definition.minLivestock
+    ? `<span class="muted">Requires: at least ${definition.minLivestock} animals (have ${state.stores.livestock ?? 0}).</span>`
+    : "";
 
   return `
     <div class="asset-row">
       <div class="asset-head"><strong>${definition.label}</strong><span>${definition.workRequired} work</span></div>
       <span class="muted">Cost: ${cost}</span>
+      ${livestockNote}
       <span class="muted">${requirementText}</span>
       ${depositNote}
       <button type="button" data-build="${type}">Choose location</button>
@@ -1056,7 +1066,11 @@ export function closePanel() {
 
 export function showPlacement(type, state = null) {
   if (type === "field") {
-    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of one of your etxeak to clear a field.`;
+    els.placementText.textContent = `Tap a green alluvial valley cell within ${ETXE_WORK_RADIUS_KM} km of an etxe to clear a field.`;
+  } else if (type === "pasture") {
+    els.placementText.textContent = `Tap a green meadow or upland grazing cell within ${ETXE_WORK_RADIUS_KM} km of an etxe (needs 2+ animals).`;
+  } else if (type === "forest") {
+    els.placementText.textContent = `Tap a green woodland or forested slope within ${ETXE_WORK_RADIUS_KM} km of an etxe.`;
   } else if (type === "mine") {
     const evaluations = state ? evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM) : [];
     const eligible = evaluations.filter((entry) => entry.eligible);

@@ -373,3 +373,64 @@ test("autumn harvest invests field seed reserve first so spring sowing still run
   assert.equal(fields.every((asset) => asset.state.sowingFailed === false), true);
   assert.equal(state.seedReserve, 0);
 });
+
+test("establishing a pasture requires at least two animals and completes without consuming them", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const pastureCoords = [43.274, -1.966]; // Sagasti hillside pasture within 1.5 km
+
+  // Remove animals below 2 -> blocked without spending wood
+  state.animals.forEach((a, idx) => {
+    a.alive = idx === 0;
+  });
+  state.stores.livestock = 1;
+  const beforeWood = state.stores.wood;
+  const blocked = startProject(state, "pasture", pastureCoords);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.message, /2 animals/i);
+  assert.equal(state.stores.wood, beforeWood);
+
+  // Restore 2 animals -> succeeds and keeps both animals
+  state.animals[1].alive = true;
+  state.stores.livestock = 2;
+  setOccupation(state, "p3", "Builder");
+  const started = startProject(state, "pasture", pastureCoords);
+  assert.equal(started.ok, true);
+  assert.equal(state.stores.livestock, 2);
+
+  started.project.workRequired = 1;
+  advanceSeason(state);
+  assert.ok(state.assets.some((asset) => asset.type === "pasture" && asset.name === "Sagasti hillside pasture"));
+});
+
+test("establishing a forest and completing a mine produce properly named assets", () => {
+  const state = createGame(STARTING_SCENARIOS[1]);
+  state.stores.wood = 20;
+  state.stores.stone = 20;
+  setOccupation(state, "p1", "Builder");
+  setOccupation(state, "p3", "Builder");
+
+  const forestCoords = [43.307, -1.867]; // Oiartzun upper woodland (1.13 km from etxe-1)
+  const forestStart = startProject(state, "forest", forestCoords);
+  assert.equal(forestStart.ok, true);
+  forestStart.project.workRequired = 1;
+
+  state.residences.push({
+    id: "etxe-2",
+    name: "Oiarbide East",
+    coords: [43.279, -1.81],
+    foundedYear: 1100,
+    opened: true,
+    openedYear: 1100,
+    headPersonIds: [],
+    capacity: 8
+  });
+  assert.equal(movePerson(state, "p3", "etxe-2"), true);
+  const mineStart = startProject(state, "mine", [43.2788083, -1.8077961]);
+  assert.equal(mineStart.ok, true);
+  assert.equal(mineStart.project.name, "Mine (Arditurri)");
+  mineStart.project.workRequired = 1;
+
+  advanceSeason(state);
+  assert.ok(state.assets.some((asset) => asset.type === "forest" && asset.name === "Oiartzun upper woodland"));
+  assert.ok(state.assets.some((asset) => asset.type === "mine" && asset.name === "Arditurri Mine"));
+});
