@@ -229,6 +229,7 @@ function isRoutineEconomicMessage(message) {
 }
 
 export function openFamilyPanel(state, handlers, options = {}) {
+  setMarriagePanelMode(false);
   els.panelKicker.textContent = "FAMILY";
   els.panelTitle.textContent = state.familyName;
 
@@ -415,6 +416,7 @@ function personRow(state, person) {
 
 
 export function openCommercePanel(state, partnerScenario, handlers, selection = {}) {
+  setMarriagePanelMode(false);
   const produced = getScenarioProducedResources(partnerScenario);
   const distanceKm = getTradeDistanceKm(state, partnerScenario);
   const transportFoodCost = getTransportFoodCost(distanceKm);
@@ -570,6 +572,7 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
 }
 
 export function openBuildPanel(state, onStartPlacement) {
+  setMarriagePanelMode(false);
   els.panelKicker.textContent = "BUILD";
   els.panelTitle.textContent = "Develop the family";
 
@@ -760,9 +763,12 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
         handlers.onSelectWife?.(button.dataset.wifePartner)
       );
     });
+    setMarriagePanelMode(true);
     els.sidePanel.classList.remove("is-hidden");
     return;
   }
+
+  setMarriagePanelMode(false);
 
   els.panelContent.innerHTML = `
     <section class="panel-section">
@@ -788,6 +794,20 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   els.sidePanel.classList.remove("is-hidden");
 }
 
+function setMarriagePanelMode(active) {
+  els.sidePanel.classList.toggle("is-marriage", Boolean(active));
+}
+
+function marriageResourceIcon(resource) {
+  const paths = {
+    food: '<path d="M12 21V5"/><path d="M12 9c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 13c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/>',
+    wood: '<path d="M12 3 7 10h3l-5 7h5v4h4v-4h5l-5-7h3z"/>',
+    stone: '<path d="M4 18 8 8l5-2 7 6-3 6H4Z"/>',
+    livestock: '<path d="M7 11.5c0-2.5 2-4.5 4.5-4.5H15c2.8 0 5 2.2 5 5v2.5h-2v4h-2v-4H9v4H7v-4H5.5A1.5 1.5 0 0 1 4 13v-1.5h3Z"/><path d="M7 11.5V8.8A2.8 2.8 0 0 0 4.2 6H3"/>'
+  };
+  return `<svg class="payment-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[resource] ?? paths.stone}</svg>`;
+}
+
 export function openMarriagePanel(
   state,
   residenceId,
@@ -805,11 +825,10 @@ export function openMarriagePanel(
   const tradeYears = getTradeYearsWithFamily(state, partnerScenario.id);
   const requiredValue = getBrideRequiredValue(state, partnerScenario.id);
   const distanceKm = getTradeDistanceKm(state, partnerScenario);
-  const resourceIcons = { food: "🌾", wood: "🪵", stone: "🪨", livestock: "🐑" };
 
   const paymentQuotes = getMarriagePaymentResources().map((resource) => ({
     resource,
-    icon: resourceIcons[resource] ?? "",
+    icon: marriageResourceIcon(resource),
     label: getResourceLabel(resource),
     available: state.stores?.[resource] ?? 0,
     ...getBridePaymentQuote(state, partnerScenario.id, resource)
@@ -902,6 +921,7 @@ export function openMarriagePanel(
   );
 
   syncSelection();
+  setMarriagePanelMode(true);
   els.sidePanel.classList.remove("is-hidden");
 }
 
@@ -912,6 +932,7 @@ export function triggerLoadSavePicker() {
 }
 
 export function openSavePanel(state, handlers = {}, options = {}) {
+  setMarriagePanelMode(false);
   els.panelKicker.textContent = "SAVE GAME";
   els.panelTitle.textContent = "Export or load";
 
@@ -953,6 +974,7 @@ export function openSavePanel(state, handlers = {}, options = {}) {
 }
 
 export function openAssetPanel(state, assetId) {
+  setMarriagePanelMode(false);
   const asset = state.assets.find((entry) => entry.id === assetId);
   if (!asset) return;
 
@@ -978,6 +1000,7 @@ export function openAssetPanel(state, assetId) {
 }
 
 export function closePanel() {
+  setMarriagePanelMode(false);
   els.sidePanel.classList.add("is-hidden");
 }
 

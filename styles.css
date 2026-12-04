@@ -1949,6 +1949,24 @@ select {
   color: #7c4f1d;
 }
 
+.payment-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .side-panel.is-marriage {
+    height: min(46vh, 390px);
+  }
+}
+
 @media (max-width: 360px) {
   .payment-option-grid {
     grid-template-columns: 1fr;

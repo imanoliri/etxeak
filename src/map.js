@@ -419,9 +419,12 @@ export function showMarriagePartners(
   }
 
   if (fit && points.length > 1) {
+    const isDesktop = window.innerWidth > 760;
     mapContext.map.fitBounds(window.L.latLngBounds(points), {
-      paddingTopLeft: [28, 120],
-      paddingBottomRight: window.innerWidth > 760 ? [420, 96] : [28, 360],
+      paddingTopLeft: isDesktop ? [48, 128] : [54, 132],
+      paddingBottomRight: isDesktop
+        ? [500, 108]
+        : [54, Math.min(470, Math.round(window.innerHeight * 0.48) + 60)],
       maxZoom: 11
     });
   }
