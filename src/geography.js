@@ -305,6 +305,10 @@ const RULES = {
     valid: (land) => Boolean(land.mineralDeposit) && land.terrain === "exposed-rock",
     invalidReason: () => "A mine requires rocky terrain with a configured exposed mineral deposit."
   },
+  road: {
+    valid: (land) => land.slopePercent <= 34,
+    invalidReason: () => "The cliff is too steep for a road."
+  },
   port: {
     valid: (land) => Boolean(land.portSite),
     invalidReason: () => "A port can only be built at a predefined open-sea port site (such as San Sebastián or Getaria)."
@@ -337,34 +341,48 @@ export function getActiveMineralDeposits(year = 1100) {
   );
 }
 
-export function evaluateMineralDepositReach(deposit, residences = [], maxDistanceKm = 1.5) {
-  let nearestResidence = null;
+function collectReachAnchors(state) {
+  const anchors = [...(state?.residences ?? [])];
+  for (const road of state?.roads ?? []) {
+    if (Array.isArray(road?.from) && road.from.length >= 2) {
+      anchors.push({ kind: "road", name: "road network", coords: road.from });
+    }
+    if (Array.isArray(road?.to) && road.to.length >= 2) {
+      anchors.push({ kind: "road", name: "road network", coords: road.to });
+    }
+  }
+  return anchors;
+}
+
+export function evaluateMineralDepositReach(deposit, anchors = [], maxDistanceKm = 1.5) {
+  let nearestAnchor = null;
   let centerDistanceKm = Infinity;
 
-  for (const residence of residences) {
-    if (!residence?.coords) continue;
-    const distance = haversineKm(deposit.center, residence.coords);
+  for (const anchor of anchors) {
+    if (!anchor?.coords) continue;
+    const distance = haversineKm(deposit.center, anchor.coords);
     if (distance < centerDistanceKm) {
       centerDistanceKm = distance;
-      nearestResidence = residence;
+      nearestAnchor = anchor;
     }
   }
 
   const edgeDistanceKm = Number.isFinite(centerDistanceKm)
     ? Math.max(0, centerDistanceKm - deposit.radiusKm)
     : Infinity;
-  const eligible = Boolean(nearestResidence) && edgeDistanceKm <= maxDistanceKm;
+  const eligible = Boolean(nearestAnchor) && edgeDistanceKm <= maxDistanceKm;
+  const reachLabel = nearestAnchor?.kind === "road" ? "road network" : (nearestAnchor?.name ?? "etxe");
 
   const reason = eligible
-    ? `Eligible mine site — within ${maxDistanceKm} km of ${nearestResidence.name}.`
-    : nearestResidence
-      ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${nearestResidence.name}, ${centerDistanceKm.toFixed(1)} km away).`
+    ? `Eligible mine site — within ${maxDistanceKm} km of ${reachLabel}.`
+    : nearestAnchor
+      ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${reachLabel}, ${centerDistanceKm.toFixed(1)} km away).`
       : `Out of range — no etxe within ${maxDistanceKm} km.`;
 
   return {
     deposit,
     eligible,
-    nearestResidence,
+    nearestResidence: nearestAnchor,
     centerDistanceKm,
     edgeDistanceKm,
     reason
@@ -373,14 +391,14 @@ export function evaluateMineralDepositReach(deposit, residences = [], maxDistanc
 
 export function evaluateAllMineralDeposits(state, maxDistanceKm = 1.5) {
   const year = state?.date?.year ?? 1100;
-  const residences = state?.residences ?? [];
+  const anchors = collectReachAnchors(state);
   return getActiveMineralDeposits(year).map((deposit) =>
-    evaluateMineralDepositReach(deposit, residences, maxDistanceKm)
+    evaluateMineralDepositReach(deposit, anchors, maxDistanceKm)
   );
 }
 
 export function evaluateAllPortSites(state, maxDistanceKm = 1.5) {
-  const residences = state?.residences ?? [];
+  const anchors = collectReachAnchors(state);
   const builtSiteIds = new Set(
     (state?.assets ?? [])
       .filter((asset) => asset.type === "port" && asset.portSiteId)
@@ -393,14 +411,14 @@ export function evaluateAllPortSites(state, maxDistanceKm = 1.5) {
   );
 
   return PORT_SITES.map((site) => {
-    let nearestResidence = null;
+    let nearestAnchor = null;
     let centerDistanceKm = Infinity;
-    for (const residence of residences) {
-      if (!residence?.coords) continue;
-      const distance = haversineKm(site.center, residence.coords);
+    for (const anchor of anchors) {
+      if (!anchor?.coords) continue;
+      const distance = haversineKm(site.center, anchor.coords);
       if (distance < centerDistanceKm) {
         centerDistanceKm = distance;
-        nearestResidence = residence;
+        nearestAnchor = anchor;
       }
     }
 
@@ -409,17 +427,18 @@ export function evaluateAllPortSites(state, maxDistanceKm = 1.5) {
       : Infinity;
     const alreadyBuilt = builtSiteIds.has(site.id);
     const inProgress = activeSiteIds.has(site.id);
-    const inRange = Boolean(nearestResidence) && edgeDistanceKm <= maxDistanceKm;
+    const inRange = Boolean(nearestAnchor) && edgeDistanceKm <= maxDistanceKm;
     const eligible = !alreadyBuilt && !inProgress && inRange;
+    const reachLabel = nearestAnchor?.kind === "road" ? "road network" : (nearestAnchor?.name ?? "etxe");
 
     const reason = alreadyBuilt
       ? `${site.name} port is already built.`
       : inProgress
         ? `${site.name} port is currently under construction.`
         : eligible
-          ? `Eligible open-sea port site — within ${maxDistanceKm} km of ${nearestResidence.name}.`
-          : nearestResidence
-            ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${nearestResidence.name}, ${centerDistanceKm.toFixed(1)} km away).`
+          ? `Eligible open-sea port site — within ${maxDistanceKm} km of ${reachLabel}.`
+          : nearestAnchor
+            ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${reachLabel}, ${centerDistanceKm.toFixed(1)} km away).`
             : `Out of range — no etxe within ${maxDistanceKm} km.`;
 
     return {
@@ -427,7 +446,7 @@ export function evaluateAllPortSites(state, maxDistanceKm = 1.5) {
       eligible,
       alreadyBuilt,
       inProgress,
-      nearestResidence,
+      nearestResidence: nearestAnchor,
       centerDistanceKm,
       edgeDistanceKm,
       reason

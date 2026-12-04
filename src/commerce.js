@@ -1,5 +1,6 @@
 import { findNearestResidence, hasCompletedPort, haversineKm } from "./simulation.js";
 import { ensureLivestockState, receiveLivestock, removeLivestock } from "./livestock.js";
+import { areStartingEtxeakConnectedByRoad } from "./roads.js";
 
 export const TRADE_DISTANCE_STEP_KM = 50;
 export const TRADE_BATCH_MAX = 8;
@@ -125,8 +126,9 @@ export function getTradeQuote(
   const playerHasPort = hasCompletedPort(state);
   const partnerHasPort = hasCompletedPort(partnerScenario);
   const seaTradeFree = playerHasPort && partnerHasPort;
+  const roadTradeFree = areStartingEtxeakConnectedByRoad(state, partnerScenario);
   const foodTradeFree = receiveResource === "food";
-  const transportFoodCost = seaTradeFree || foodTradeFree ? 0 : normalTransportFoodCost;
+  const transportFoodCost = seaTradeFree || roadTradeFree || foodTradeFree ? 0 : normalTransportFoodCost;
   const requiredFood = transportFoodCost + (giveResource === "food" ? giveAmount : 0);
 
   return {
@@ -144,6 +146,7 @@ export function getTradeQuote(
     playerHasPort,
     partnerHasPort,
     seaTradeFree,
+    roadTradeFree,
     foodTradeFree,
     requiredFood,
     overpayValue: giveValuePaid - targetValue
@@ -229,9 +232,11 @@ export function tradeWithFamily(
 
   const transportText = quote.seaTradeFree
     ? "0 food spent on transport (free sea trade between ports)."
-    : quote.foodTradeFree
-      ? "0 food spent on transport (no food transport cost when trading for food)."
-      : quote.transportFoodCost + " food spent on " + roundedDistance + " km of transport.";
+    : quote.roadTradeFree
+      ? "0 food spent on transport (connected by road between starting etxeak)."
+      : quote.foodTradeFree
+        ? "0 food spent on transport (no food transport cost when trading for food)."
+        : quote.transportFoodCost + " food spent on " + roundedDistance + " km of transport.";
 
   const message =
     "Traded " +

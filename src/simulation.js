@@ -1,6 +1,11 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
+import {
+  findNearestBuildAnchor,
+  isResidenceConnectedToCoords,
+  ROAD_LINK_TOLERANCE_KM
+} from "./roads.js";
 import { pickNewbornGivenName } from "./names.js";
 import {
   addNewbornLivestock,
@@ -68,6 +73,14 @@ export const BUILD_TYPES = {
     placement: "near-etxe",
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "port"
+  },
+  road: {
+    label: "Build road",
+    cost: { wood: 14 },
+    workRequired: 3,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "road"
   }
 };
 
@@ -103,12 +116,14 @@ export function createGame(scenario, options = {}) {
       }
     ],
     assets: clone(scenario.assets),
+    roads: [],
     projects: [],
     history: [],
     counters: {
       person: scenario.people.length + 1,
       residence: 2,
       asset: scenario.assets.length + 1,
+      road: 1,
       project: 1
     }
   };
@@ -305,7 +320,7 @@ export function canAfford(state, cost) {
   return Object.entries(cost).every(([resource, amount]) => (state.stores[resource] ?? 0) >= amount);
 }
 
-export function startProject(state, type, coords) {
+export function startProject(state, type, coords, options = {}) {
   const definition = BUILD_TYPES[type];
   if (!definition) return { ok: false, message: "Unknown project type." };
   if (definition.minLivestock) {
@@ -321,7 +336,23 @@ export function startProject(state, type, coords) {
     return { ok: false, message: formatMissingResources(state, definition.cost) };
   }
 
-  const site = evaluateBuildSite(type, coords, state.date.year);
+  let targetCoords = [...coords];
+  if (type === "road") {
+    const partners = (options.scenarios ?? STARTING_SCENARIOS).filter(
+      (entry) => entry && entry.id !== state.scenarioId && Array.isArray(entry.center)
+    );
+    const nearbyPartner = partners.find(
+      (entry) => haversineKm(targetCoords, entry.center) <= ROAD_LINK_TOLERANCE_KM
+    );
+    if (nearbyPartner) {
+      const snappedNearest = findNearestBuildAnchor(state, nearbyPartner.center);
+      if (snappedNearest && snappedNearest.distanceKm <= definition.maxDistanceKm) {
+        targetCoords = [...nearbyPartner.center];
+      }
+    }
+  }
+
+  const site = evaluateBuildSite(type, targetCoords, state.date.year);
   if (!site.valid) {
     return {
       ok: false,
@@ -331,7 +362,7 @@ export function startProject(state, type, coords) {
 
   let portSite = null;
   if (type === "port") {
-    portSite = getPortSiteAt(coords);
+    portSite = getPortSiteAt(targetCoords);
     if (!portSite) {
       return {
         ok: false,
@@ -349,18 +380,24 @@ export function startProject(state, type, coords) {
   }
 
   let residenceId = null;
+  let fromCoords = null;
   if (definition.placement === "near-etxe") {
-    const nearest = findNearestResidence(state, coords);
-    if (!nearest || nearest.distanceKm > definition.maxDistanceKm) {
+    const nearestAnchor = findNearestBuildAnchor(state, targetCoords);
+    if (!nearestAnchor || nearestAnchor.distanceKm > definition.maxDistanceKm) {
       return {
         ok: false,
         message:
           type === "field"
-            ? `A field must be within ${definition.maxDistanceKm} km of one of your etxeak.`
-            : `${definition.label} must be within ${definition.maxDistanceKm} km of an existing etxe so builders can reach it.`
+            ? `A field must be within ${definition.maxDistanceKm} km of one of your etxeak or roads.`
+            : `${definition.label} must be within ${definition.maxDistanceKm} km of an existing etxe or road so builders can reach it.`
       };
     }
-    residenceId = nearest.residence.id;
+    fromCoords = [...nearestAnchor.anchor.coords];
+    residenceId =
+      nearestAnchor.anchor.residenceId ??
+      findNearestResidence(state, targetCoords)?.residence?.id ??
+      state.residences[0]?.id ??
+      null;
   }
 
   Object.entries(definition.cost).forEach(([resource, amount]) => {
@@ -384,7 +421,8 @@ export function startProject(state, type, coords) {
       : shortDeposit
         ? `Mine (${shortDeposit})`
         : definition.label,
-    coords: [...coords],
+    coords: targetCoords,
+    ...(fromCoords ? { fromCoords } : {}),
     residenceId,
     ...(portSite ? { portSiteId: portSite.id, portSiteName: portSite.name } : {}),
     ...(depositName ? { depositName } : {}),
@@ -645,6 +683,27 @@ function recordActivity(activities, target, worker) {
   });
 }
 
+function takeBuilderForProject(state, pools, coords) {
+  const available = pools.get("Builder") ?? [];
+  let bestIndex = -1;
+  let bestDistance = Infinity;
+
+  for (let index = 0; index < available.length; index += 1) {
+    const person = available[index];
+    const residence = state.residences.find((entry) => entry.id === person.residenceId);
+    if (!residence) continue;
+    if (!isResidenceConnectedToCoords(state, residence, coords, ETXE_WORK_RADIUS_KM)) continue;
+    const distance = haversineKm(residence.coords, coords);
+    if (distance < bestDistance) {
+      bestIndex = index;
+      bestDistance = distance;
+    }
+  }
+
+  if (bestIndex < 0) return null;
+  return available.splice(bestIndex, 1)[0];
+}
+
 function resolveProjects(state, messages, activities) {
   if (state.projects.length === 0) {
     restoreIdleBuilders(state, messages);
@@ -659,7 +718,7 @@ function resolveProjects(state, messages, activities) {
     const appliedBuilders = [];
 
     while (appliedBuilders.length < remaining) {
-      const builder = takeWorkerNear(state, builderPools, project.coords, "Builder");
+      const builder = takeBuilderForProject(state, builderPools, project.coords);
       if (!builder) break;
       appliedBuilders.push(builder);
     }
@@ -808,6 +867,19 @@ function completeProject(state, project, messages) {
     };
     state.assets.push(asset);
     messages.push(`${asset.name} was completed. Trade with other port families now has zero transport food cost.`);
+  }
+
+  if (project.type === "road") {
+    state.roads ??= [];
+    state.counters.road ??= state.roads.length + 1;
+    const fromCoords = project.fromCoords ?? state.residences[0]?.coords ?? project.coords;
+    state.roads.push({
+      id: `road-${state.counters.road++}`,
+      from: [...fromCoords],
+      to: [...project.coords],
+      lengthKm: Number(haversineKm(fromCoords, project.coords).toFixed(2))
+    });
+    messages.push("Road segment completed, expanding build reach.");
   }
 
   state.projects = state.projects.filter((entry) => entry.id !== project.id);

@@ -1,6 +1,7 @@
 import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } from "./simulation.js";
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
+import { getBuildAnchors } from "./roads.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
   [42.88, -2.42],
@@ -262,13 +263,13 @@ export function showPlacementTerrain(mapContext, type, state) {
   const longitudeStep = 0.0025;
   const renderedCells = new Set();
 
-  for (const residence of state?.residences ?? []) {
+  for (const anchor of getBuildAnchors(state)) {
     const latitudeRange = ETXE_WORK_RADIUS_KM / 110.574;
-    const longitudeRange = ETXE_WORK_RADIUS_KM / (111.32 * Math.cos((residence.coords[0] * Math.PI) / 180));
-    for (let latitude = residence.coords[0] - latitudeRange; latitude <= residence.coords[0] + latitudeRange; latitude += latitudeStep) {
-      for (let longitude = residence.coords[1] - longitudeRange; longitude <= residence.coords[1] + longitudeRange; longitude += longitudeStep) {
+    const longitudeRange = ETXE_WORK_RADIUS_KM / (111.32 * Math.cos((anchor.coords[0] * Math.PI) / 180));
+    for (let latitude = anchor.coords[0] - latitudeRange; latitude <= anchor.coords[0] + latitudeRange; latitude += latitudeStep) {
+      for (let longitude = anchor.coords[1] - longitudeRange; longitude <= anchor.coords[1] + longitudeRange; longitude += longitudeStep) {
         const coords = [latitude + latitudeStep / 2, longitude + longitudeStep / 2];
-        if (window.L.latLng(coords).distanceTo(window.L.latLng(residence.coords)) > ETXE_WORK_RADIUS_KM * 1000) continue;
+        if (window.L.latLng(coords).distanceTo(window.L.latLng(anchor.coords)) > ETXE_WORK_RADIUS_KM * 1000) continue;
         const cellKey = `${Math.round(latitude / latitudeStep)},${Math.round(longitude / longitudeStep)}`;
         if (renderedCells.has(cellKey)) continue;
         renderedCells.add(cellKey);
@@ -287,8 +288,17 @@ export function showPlacementTerrain(mapContext, type, state) {
         const siteName =
           land.forestZone?.name ?? land.pastureZone?.name ?? land.mineralDeposit?.name ?? land.portSite?.name ?? "";
         const siteLabel = siteName ? ` · ${siteName}` : "";
+        const needsLocalEtxeNote =
+          site.valid &&
+          ["field", "pasture", "forest", "mine"].includes(type) &&
+          !(state?.residences ?? []).some(
+            (residence) =>
+              window.L.latLng(coords).distanceTo(window.L.latLng(residence.coords)) <= ETXE_WORK_RADIUS_KM * 1000
+          )
+            ? `<br><em>Note: outside ${ETXE_WORK_RADIUS_KM} km of any etxe — build an etxe nearby so workers can work here.</em>`
+            : "";
         rectangle.bindTooltip(
-          `${site.valid ? "Suitable" : "Unsuitable"} · ${land.terrain} (${land.soil})${siteLabel} · ${land.elevationM ?? "?"} m · slope ${land.slopePercent ?? "?"}%<br>${site.reason}`
+          `${site.valid ? "Suitable" : "Unsuitable"} · ${land.terrain} (${land.soil})${siteLabel} · ${land.elevationM ?? "?"} m · slope ${land.slopePercent ?? "?"}%<br>${site.reason}${needsLocalEtxeNote}`
         );
         rectangle.addTo(mapContext.placementLayer);
       }
@@ -428,6 +438,38 @@ export function clearCommercePartners(mapContext) {
 export function renderGameState(mapContext, state, handlers = {}) {
   mapContext.gameLayer.clearLayers();
   const seasonSummary = handlers.seasonSummary ?? null;
+
+  for (const road of state.roads ?? []) {
+    if (!Array.isArray(road?.from) || !Array.isArray(road?.to)) continue;
+    window.L.polyline([road.from, road.to], {
+      color: "#4a3728",
+      weight: 6,
+      opacity: 0.72,
+      lineCap: "round",
+      interactive: false
+    }).addTo(mapContext.gameLayer);
+    const track = window.L.polyline([road.from, road.to], {
+      color: "#dfc9a2",
+      weight: 3,
+      opacity: 0.95,
+      lineCap: "round",
+      interactive: true
+    });
+    track.bindTooltip(`Road · ${road.lengthKm ?? ""} km`, { sticky: true });
+    track.addTo(mapContext.gameLayer);
+  }
+
+  for (const project of state.projects ?? []) {
+    if (project.type !== "road" || !Array.isArray(project.fromCoords)) continue;
+    window.L.polyline([project.fromCoords, project.coords], {
+      color: "#8a6d43",
+      weight: 4,
+      opacity: 0.85,
+      dashArray: "6 6",
+      lineCap: "round",
+      interactive: false
+    }).addTo(mapContext.gameLayer);
+  }
 
   state.residences.forEach((residence) => {
     const residents = getResidencePopulation(state, residence.id);

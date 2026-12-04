@@ -475,7 +475,7 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
     </section>
     <section class="panel-section">
       <h3>Trade</h3>
-      <p class="muted">Resource values: food 1 · wood 2 · stone 3 · livestock 3. Barter is equal-value: the received amount sets the target value, then payment is rounded up to a whole unit of the resource you give, so any rounding loss is yours. Transport costs ${transportFoodCost} food here (1 per started 50 km), waived for port-to-port sea trade and when trading other resources to buy food.</p>
+      <p class="muted">Resource values: food 1 · wood 2 · stone 3 · livestock 3. Barter is equal-value: the received amount sets the target value, then payment is rounded up to a whole unit of the resource you give, so any rounding loss is yours. Transport costs ${transportFoodCost} food here (1 per started 50 km), waived for port-to-port sea trade, connected starting-etxe roads, and when trading other resources to buy food.</p>
       <div class="trade-controls">
         <label>Give<select id="trade-give">${giveOptions}</select></label>
         <label>Receive<select id="trade-receive">${receiveOptions}</select></label>
@@ -534,9 +534,11 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
 
     const transportDisplay = current.seaTradeFree
       ? `0 food (free sea trade — both families have ports; normally ${current.normalTransportFoodCost} food)`
-      : current.foodTradeFree
-        ? `0 food (no food transport cost when buying food; normally ${current.normalTransportFoodCost} food)`
-        : `${current.transportFoodCost} food · ${distanceKm.toFixed(1)} km`;
+      : current.roadTradeFree
+        ? `0 food (connected by road — starting etxeak linked; normally ${current.normalTransportFoodCost} food)`
+        : current.foodTradeFree
+          ? `0 food (no food transport cost when buying food; normally ${current.normalTransportFoodCost} food)`
+          : `${current.transportFoodCost} food · ${distanceKm.toFixed(1)} km`;
 
     quote.innerHTML = `
       <div><strong>Receive:</strong> ${current.receiveAmount} ${receiveLabel} · value ${current.targetValue}</div>
@@ -604,6 +606,7 @@ export function openBuildPanel(state, onStartPlacement) {
     <section class="panel-section">
       <h3>New project</h3>
       ${buildButton("etxe", state)}
+      ${buildButton("road", state)}
       ${buildButton("field", state)}
       ${buildButton("pasture", state)}
       ${buildButton("forest", state)}
@@ -662,7 +665,9 @@ function buildButton(type, state) {
             ? "Needs a rocky exposed mineral deposit."
             : type === "port"
               ? "Needs a predefined open-sea port site (e.g. San Sebastián, Getaria)."
-              : "Needs stable, drained ground with a manageable slope.";
+              : type === "road"
+                ? "Expands where you can build (not where workers work); linking starting etxeak removes commerce transport food."
+                : "Needs stable, drained ground with a manageable slope.";
   const livestockNote = definition.minLivestock
     ? `<span class="muted">Requires: at least ${definition.minLivestock} animals (have ${state.stores.livestock ?? 0}).</span>`
     : "";
@@ -1066,11 +1071,13 @@ export function closePanel() {
 
 export function showPlacement(type, state = null) {
   if (type === "field") {
-    els.placementText.textContent = `Tap a green alluvial valley cell within ${ETXE_WORK_RADIUS_KM} km of an etxe to clear a field.`;
+    els.placementText.textContent = `Tap a green alluvial valley cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road to clear a field.`;
   } else if (type === "pasture") {
-    els.placementText.textContent = `Tap a green meadow or upland grazing cell within ${ETXE_WORK_RADIUS_KM} km of an etxe (needs 2+ animals).`;
+    els.placementText.textContent = `Tap a green meadow or upland grazing cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road (needs 2+ animals).`;
   } else if (type === "forest") {
-    els.placementText.textContent = `Tap a green woodland or forested slope within ${ETXE_WORK_RADIUS_KM} km of an etxe.`;
+    els.placementText.textContent = `Tap a green woodland or forested slope within ${ETXE_WORK_RADIUS_KM} km of an etxe or road.`;
+  } else if (type === "road") {
+    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an etxe or road endpoint to extend a road (14 wood). Connect to another family's starting etxe for free commerce transport.`;
   } else if (type === "mine") {
     const evaluations = state ? evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM) : [];
     const eligible = evaluations.filter((entry) => entry.eligible);
