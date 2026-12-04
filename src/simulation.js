@@ -270,8 +270,13 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
   }
 
   if (allowBuilder) {
-    const reachableProjects = projects.filter((project) =>
-      isResidenceConnectedToCoords(state, residence, project.coords, ETXE_WORK_RADIUS_KM)
+    const reachableProjects = projects.filter(
+      (project) =>
+        !(
+          project.dependsOnProjectId &&
+          projects.some((other) => other.id === project.dependsOnProjectId)
+        ) &&
+        isResidenceConnectedToCoords(state, residence, project.coords, ETXE_WORK_RADIUS_KM)
     );
     entries.push(
       buildDemandEntry(
@@ -433,6 +438,7 @@ export function startProject(state, type, coords, options = {}) {
     return { ok: false, message: formatMissingResources(state, definition.cost) };
   }
 
+  const anchorOptions = { includePlannedRoads: type === "road" };
   let targetCoords = [...coords];
   if (type === "road") {
     const partners = (options.scenarios ?? STARTING_SCENARIOS).filter(
@@ -442,7 +448,7 @@ export function startProject(state, type, coords, options = {}) {
       (entry) => haversineKm(targetCoords, entry.center) <= ROAD_LINK_TOLERANCE_KM
     );
     if (nearbyPartner) {
-      const snappedNearest = findNearestBuildAnchor(state, nearbyPartner.center);
+      const snappedNearest = findNearestBuildAnchor(state, nearbyPartner.center, anchorOptions);
       if (snappedNearest && snappedNearest.distanceKm <= definition.maxDistanceKm) {
         targetCoords = [...nearbyPartner.center];
       }
@@ -478,8 +484,9 @@ export function startProject(state, type, coords, options = {}) {
 
   let residenceId = null;
   let fromCoords = null;
+  let dependsOnProjectId = null;
   if (definition.placement === "near-etxe") {
-    const nearestAnchor = findNearestBuildAnchor(state, targetCoords);
+    const nearestAnchor = findNearestBuildAnchor(state, targetCoords, anchorOptions);
     if (!nearestAnchor || nearestAnchor.distanceKm > definition.maxDistanceKm) {
       return {
         ok: false,
@@ -490,6 +497,9 @@ export function startProject(state, type, coords, options = {}) {
       };
     }
     fromCoords = [...nearestAnchor.anchor.coords];
+    if (type === "road" && nearestAnchor.anchor.kind === "road-project") {
+      dependsOnProjectId = nearestAnchor.anchor.projectId;
+    }
     residenceId =
       nearestAnchor.anchor.residenceId ??
       findNearestResidence(state, targetCoords)?.residence?.id ??
@@ -520,6 +530,7 @@ export function startProject(state, type, coords, options = {}) {
         : definition.label,
     coords: targetCoords,
     ...(fromCoords ? { fromCoords } : {}),
+    ...(dependsOnProjectId ? { dependsOnProjectId } : {}),
     residenceId,
     ...(portSite ? { portSiteId: portSite.id, portSiteName: portSite.name } : {}),
     ...(depositName ? { depositName } : {}),
@@ -820,6 +831,12 @@ function resolveProjects(state, messages, activities) {
   if ((builderPools.get("Builder")?.length ?? 0) <= 0) return;
 
   for (const project of [...state.projects]) {
+    if (
+      project.dependsOnProjectId &&
+      state.projects.some((other) => other.id === project.dependsOnProjectId)
+    ) {
+      continue;
+    }
     const remaining = project.workRequired - project.progress;
     const appliedBuilders = [];
 
