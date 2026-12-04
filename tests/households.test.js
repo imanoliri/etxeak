@@ -8,9 +8,11 @@ import {
   establishEtxeWithMarriage,
   getBridePaymentQuote,
   getBrideRequiredValue,
-  getEligibleEtxeFounders
+  getEligibleEtxeFounders,
+  isEligibleFoundingSpouse,
+  validateEtxeFounder
 } from "../src/households.js";
-import { createGame, ETXE_CAPACITY } from "../src/simulation.js";
+import { advanceSeason, createGame, ETXE_CAPACITY } from "../src/simulation.js";
 
 function addClosedEtxe(state) {
   const residence = {
@@ -136,4 +138,60 @@ test("an etxe head cannot be used to found another etxe", () => {
     "food"
   );
   assert.equal(result.ok, false);
+});
+
+test("female family members cannot found a new etxe and invalid spouse candidates are rejected", () => {
+  const state = createGame(STARTING_SCENARIOS[1]);
+  const residence = addClosedEtxe(state);
+  const woman = state.people.find((person) => person.sex === "F" && person.age >= 12 && !person.headOfResidenceId);
+  assert.ok(woman);
+  state.stores.stone = 20;
+
+  assert.equal(validateEtxeFounder(woman).ok, false);
+  const femaleFounderAttempt = establishEtxeWithMarriage(
+    state,
+    residence.id,
+    woman.id,
+    STARTING_SCENARIOS[0],
+    "stone"
+  );
+  assert.equal(femaleFounderAttempt.ok, false);
+  assert.match(femaleFounderAttempt.message, /man/i);
+  assert.equal(residence.opened, false);
+  assert.equal(state.stores.stone, 20);
+
+  const maleFounder = getEligibleEtxeFounders(state)[0];
+  assert.ok(maleFounder);
+  assert.equal(isEligibleFoundingSpouse({ givenName: "Eneko", surname: "Irizar", sex: "M", age: 20 }), false);
+  const invalidSpouseAttempt = establishEtxeWithMarriage(
+    state,
+    residence.id,
+    maleFounder.id,
+    STARTING_SCENARIOS[0],
+    "stone",
+    { spouseCandidate: { givenName: "Eneko", surname: "Irizar", sex: "M", age: 20, originScenarioId: STARTING_SCENARIOS[0].id } }
+  );
+  assert.equal(invalidSpouseAttempt.ok, false);
+  assert.match(invalidSpouseAttempt.message, /woman/i);
+  assert.equal(residence.opened, false);
+  assert.equal(state.stores.stone, 20);
+});
+
+test("newborn children receive sex-appropriate given names and existing headship is untouched", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const initialHeadIds = [...state.residences[0].headPersonIds];
+  const maleNames = new Set(["Eneko", "Gartzea", "Lope", "Martin"]);
+  const femaleNames = new Set(["Toda", "Oneka", "Maria", "Sancha"]);
+
+  for (let i = 0; i < 40; i += 1) {
+    state.stores.food = 100;
+    advanceSeason(state);
+  }
+
+  const newborns = state.people.filter((person) => person.id.startsWith("p") && Number(person.id.slice(1)) > 7);
+  for (const child of newborns) {
+    if (child.sex === "M") assert.ok(maleNames.has(child.givenName), `Unexpected male name: ${child.givenName}`);
+    if (child.sex === "F") assert.ok(femaleNames.has(child.givenName), `Unexpected female name: ${child.givenName}`);
+  }
+  assert.deepEqual(state.residences[0].headPersonIds, initialHeadIds);
 });

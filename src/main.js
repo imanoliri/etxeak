@@ -1,6 +1,6 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
 import { tradeWithFamily } from "./commerce.js";
-import { establishEtxeWithMarriage } from "./households.js";
+import { establishEtxeWithMarriage, isEligibleFoundingSpouse, getMarriageCandidate, validateEtxeFounder } from "./households.js";
 import {
   advanceSeason,
   createGame,
@@ -140,6 +140,14 @@ const residenceHandlers = {
 function beginEtxeOpening(residenceId, manId) {
   if (!state) return;
 
+  const man = state.people.find((person) => person.id === manId && person.alive);
+  const founderCheck = validateEtxeFounder(man);
+  if (!founderCheck.ok) {
+    showToast(founderCheck.message);
+    openResidencePanel(state, residenceId, residenceHandlers);
+    return;
+  }
+
   cancelPlacement();
   commerceMode = false;
   pendingEtxeOpening = { residenceId, manId };
@@ -157,11 +165,27 @@ function beginEtxeOpening(residenceId, manId) {
 function openMarriagePartner(scenarioId) {
   if (!state || !pendingEtxeOpening) return;
 
+  const man = state.people.find((person) => person.id === pendingEtxeOpening.manId && person.alive);
+  const founderCheck = validateEtxeFounder(man);
+  if (!founderCheck.ok) {
+    const residenceId = pendingEtxeOpening.residenceId;
+    showToast(founderCheck.message);
+    clearExternalFamilyMode();
+    openResidencePanel(state, residenceId, residenceHandlers);
+    return;
+  }
+
   const partner = STARTING_SCENARIOS.find(
     (scenario) =>
       scenario.id === scenarioId && scenario.id !== state.scenarioId
   );
   if (!partner) return;
+
+  const candidate = getMarriageCandidate(state, partner);
+  if (!isEligibleFoundingSpouse(candidate)) {
+    showToast("The founding spouse for a new etxe must be an eligible woman.");
+    return;
+  }
 
   openMarriagePanel(
     state,

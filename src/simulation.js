@@ -43,7 +43,8 @@ export const BUILD_TYPES = {
   }
 };
 
-const BABY_NAMES = ["Eneko", "Toda", "Gartzea", "Oneka", "Lope", "Maria", "Martin", "Sancha"];
+const MALE_BABY_NAMES = ["Eneko", "Gartzea", "Lope", "Martin"];
+const FEMALE_BABY_NAMES = ["Toda", "Oneka", "Maria", "Sancha"];
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -713,12 +714,14 @@ function resolveAnnualDemography(state, messages) {
     if (!hasResidenceCapacity(state, residence.id)) continue;
     if (random(state) >= annualBirthChance(shortageSeasons)) continue;
 
-    const givenName = BABY_NAMES[Math.floor(random(state) * BABY_NAMES.length)];
+    const sex = random(state) < 0.5 ? "F" : "M";
+    const namePool = sex === "F" ? FEMALE_BABY_NAMES : MALE_BABY_NAMES;
+    const givenName = namePool[Math.floor(random(state) * namePool.length)];
     const baby = {
       id: `p${state.counters.person++}`,
       givenName,
       surname: headFather.surname,
-      sex: random(state) < 0.5 ? "F" : "M",
+      sex,
       age: 0,
       role: "child",
       occupation: "Unassigned",
