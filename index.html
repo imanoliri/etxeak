@@ -19,7 +19,10 @@
         <p class="eyebrow">ETXEAK · MVP-0</p>
         <h1 id="game-title">One House</h1>
       </div>
-      <div class="time-block">
+    </header>
+
+    <div class="top-hud-stack">
+      <div id="time-block" class="time-block is-hidden">
         <div id="season-dial-wrap" class="season-dial-wrap is-hidden" aria-label="Season progress dial">
           <svg id="season-dial" class="season-dial" viewBox="0 0 120 64" role="img" aria-label="Spring · 1100">
             <defs>
@@ -70,14 +73,14 @@
           <span id="timer-countdown" class="timer-countdown" aria-live="off">7.0s</span>
         </div>
       </div>
-    </header>
 
-    <section id="resource-bar" class="resource-bar is-hidden" aria-label="Family resources"></section>
-    <section id="season-feedback" class="season-feedback is-hidden" aria-label="Last season results" aria-live="polite"></section>
+      <section id="resource-bar" class="resource-bar is-hidden" aria-label="Family resources"></section>
+      <section id="season-feedback" class="season-feedback is-hidden" aria-label="Last season results" aria-live="polite"></section>
 
-    <div id="placement-banner" class="placement-banner is-hidden">
-      <span id="placement-text">Choose a location on the map.</span>
-      <button id="cancel-placement" type="button">Cancel</button>
+      <div id="placement-banner" class="placement-banner is-hidden">
+        <span id="placement-text">Choose a location on the map.</span>
+        <button id="cancel-placement" type="button">Cancel</button>
+      </div>
     </div>
 
     <nav id="action-dock" class="action-dock is-hidden" aria-label="Game actions">
