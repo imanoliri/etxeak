@@ -125,7 +125,7 @@ The current MVP-0 branch already supports:
 - viewing the family's genealogy and parent/child relationships;
 - automatically assigning an occupation when children reach working age, with player overrides;
 - changing working-age family members' occupations;
-- advancing automatically through Spring, Summer, Autumn, and Winter on a configurable timer (7 seconds by default), with pause/play and manual advance controls;
+- advancing automatically through Spring, Summer, Autumn, and Winter on a configurable timer (7 seconds by default), with a rotating seasonal half-disc HUD dial, pause/play, and manual advance controls;
 - sowing, tending, harvesting, herding, forestry, mining, seasonal consumption, autumn slaughter, and visible failed-sowing warnings only for missing seed reserves; unavailable Farmers leave fields unworked without a failure notification;
 - explicit sheep with persistent age and sex, spring births requiring active herding and a breeding pair, yearly aging through newborn/juvenile/adult/old stages, and age-dependent autumn slaughter yields;
 - deterministic yearly aging, simple births, and deaths using placeholder prototype rates; yearly food shortages now raise mortality risk and reduce the chance of births;

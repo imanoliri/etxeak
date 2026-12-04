@@ -30,9 +30,13 @@ import {
   isEligibleFoundingSpouse,
   validateEtxeFounder
 } from "./households.js";
+import { computeSeasonDialState } from "./season-dial.js";
 
 const els = {
   title: document.querySelector("#game-title"),
+  seasonDialWrap: document.querySelector("#season-dial-wrap"),
+  seasonDial: document.querySelector("#season-dial"),
+  seasonDialWheel: document.querySelector("#season-dial-wheel"),
   dateChip: document.querySelector("#date-chip"),
   seasonClock: document.querySelector("#season-clock"),
   timerToggle: document.querySelector("#timer-toggle"),
@@ -111,6 +115,7 @@ export function startGameUI(state) {
   els.setupOverlay.classList.add("is-hidden");
   els.actionDock.classList.remove("is-hidden");
   els.resourceBar.classList.remove("is-hidden");
+  els.seasonDialWrap?.classList.remove("is-hidden");
   els.seasonClock.classList.remove("is-hidden");
   renderHud(state);
 }
@@ -120,11 +125,19 @@ export function setCommerceActive(active) {
   els.commerceButton.classList.toggle("is-active", active);
 }
 
-export function renderSeasonTimer({ paused, seconds, remainingSeconds }) {
+export function renderSeasonTimer({ paused, seconds, remainingSeconds, seasonIndex = 0, year = 1100 }) {
   els.timerSeconds.value = String(seconds);
   els.timerToggle.textContent = paused ? "Play" : "Pause";
   els.timerToggle.setAttribute("aria-pressed", paused ? "true" : "false");
   els.timerCountdown.textContent = paused ? "paused" : `${Math.max(0, remainingSeconds).toFixed(1)}s`;
+
+  const dial = computeSeasonDialState({ seasonIndex, year, seconds, remainingSeconds, paused });
+  if (els.seasonDialWheel) {
+    els.seasonDialWheel.setAttribute("transform", `rotate(${dial.wheelRotationDeg} 60 58)`);
+  }
+  if (els.seasonDial) {
+    els.seasonDial.setAttribute("aria-label", `${dial.label} (${Math.round(dial.seasonProgress * 100)}% elapsed)`);
+  }
 }
 
 export function renderHud(state, seasonSummary = null) {
