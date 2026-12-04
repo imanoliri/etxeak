@@ -5,7 +5,8 @@ import {
   getCurrentSeason,
   getLivingPeople,
   getResidenceCapacity,
-  getResidencePopulation
+  getResidencePopulation,
+  haversineKm
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
 import {
@@ -770,27 +771,67 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
 
   setMarriagePanelMode(false);
 
+  const summary = getEtxeHouseholdSummary(state, residence.id);
+  const sortedResidents = summary?.residents ?? residents;
+  const assetTypeLabels = {
+    field: "Field",
+    forest: "Forest",
+    pasture: "Pasture",
+    mine: "Mine",
+    port: "Port"
+  };
+  const workableLand = (state.assets ?? [])
+    .map((asset) => ({
+      asset,
+      distanceKm: haversineKm(residence.coords, asset.coords)
+    }))
+    .filter((entry) => entry.distanceKm <= ETXE_WORK_RADIUS_KM)
+    .sort((a, b) => a.distanceKm - b.distanceKm || a.asset.name.localeCompare(b.asset.name));
+
+  const residentsHtml = sortedResidents.length
+    ? sortedResidents.map((person) => personRow(state, person)).join("")
+    : '<p class="muted">No residents yet.</p>';
+  const landHtml = workableLand.length
+    ? workableLand
+        .map(
+          ({ asset, distanceKm }) =>
+            `<div class="asset-row"><strong>${asset.name}</strong><span class="muted">${assetTypeLabels[asset.type] ?? asset.type} · ${distanceKm.toFixed(1)} km</span></div>`
+        )
+        .join("")
+    : `<p class="muted">No fields, forests, pastures, mines, or ports within ${ETXE_WORK_RADIUS_KM} km yet.</p>`;
+
+  setMarriagePanelMode(false);
   els.panelContent.innerHTML = `
     <section class="panel-section">
       <div class="etxe-capacity-card">
-        <strong>👥 ${residents.length}/${capacity}</strong>
-        <span>${residents.length >= capacity ? "Full — no births or additional residents" : `${capacity - residents.length} spaces available`}</span>
+        <strong>👥 ${sortedResidents.length}/${capacity}</strong>
+        <span>${sortedResidents.length >= capacity ? "Full — no births or additional residents" : `${capacity - sortedResidents.length} spaces available`}</span>
         <small>Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
       </div>
     </section>
     <section class="panel-section">
-      <h3>Heads</h3>
-      ${heads.map((person) => `<div class="asset-row"><strong>${person.givenName} ${person.surname}</strong><span class="muted">${person.age} · ${person.occupation}</span></div>`).join("") || '<p class="muted">No heads recorded.</p>'}
-    </section>
-    <section class="panel-section">
       <h3>Residents</h3>
-      ${residents.map((person) => `<div class="asset-row"><strong>${person.givenName} ${person.surname}</strong><span class="muted">${person.age} · ${person.occupation}</span></div>`).join("") || '<p class="muted">No residents yet.</p>'}
+      <div class="etxe-roster-list">${residentsHtml}</div>
     </section>
     <section class="panel-section">
-      <h3>Assets</h3>
-      ${assets.map((asset) => `<div class="asset-row"><strong>${asset.name}</strong><span class="muted">${asset.type}</span></div>`).join("") || '<p class="muted">No attached productive assets.</p>'}
+      <h3>Workable land within ${ETXE_WORK_RADIUS_KM} km</h3>
+      <p class="muted">Fields, forests, pastures, mines, and ports residents here can reach and work.</p>
+      ${landHtml}
     </section>
   `;
+
+  els.panelContent.querySelectorAll("[data-occupation]").forEach((select) => {
+    select.addEventListener("change", (event) => {
+      handlers.onOccupation?.(event.target.dataset.occupation, event.target.value);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-residence]").forEach((select) => {
+    select.addEventListener("change", (event) => {
+      handlers.onMovePerson?.(event.target.dataset.residence, event.target.value);
+    });
+  });
+
   els.sidePanel.classList.remove("is-hidden");
 }
 
