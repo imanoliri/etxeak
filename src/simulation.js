@@ -212,8 +212,16 @@ const ASSET_DEMAND_OCCUPATIONS = [
   ["Miner", "mine"]
 ];
 
-function buildDemandEntry(occupation, targets, workingPeople, residenceId, residenceById, canReachTarget) {
-  const demand = targets.length;
+function buildDemandEntry(
+  occupation,
+  targets,
+  workingPeople,
+  residenceId,
+  residenceById,
+  canReachTarget,
+  getTargetSlots = () => 1
+) {
+  const demand = targets.reduce((sum, target) => sum + Math.max(0, getTargetSlots(target)), 0);
   let occupied = 0;
 
   for (const other of workingPeople) {
@@ -286,7 +294,8 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
         residenceId,
         residenceById,
         (otherResidence, project) =>
-          isResidenceConnectedToCoords(state, otherResidence, project.coords, ETXE_WORK_RADIUS_KM)
+          isResidenceConnectedToCoords(state, otherResidence, project.coords, ETXE_WORK_RADIUS_KM),
+        (project) => Math.max(1, project.workRequired - project.progress)
       )
     );
   }
@@ -333,6 +342,35 @@ export function chooseAutomaticOccupation(state, person, options = {}) {
   }
 
   return "Farmer";
+}
+
+export function assignUnemployedWorkers(state, messages = []) {
+  for (const person of getLivingPeople(state)) {
+    if (!canWork(person) || person.occupation !== "Unassigned") continue;
+
+    const entries = getLocalOccupationDemand(state, person.residenceId, {
+      allowBuilder: true,
+      excludePersonId: person.id
+    });
+    if (!entries.some((entry) => entry.free > 0)) continue;
+
+    const nextOccupation = chooseAutomaticOccupation(state, person);
+    if (!nextOccupation || nextOccupation === "Unassigned") continue;
+
+    person.occupation = nextOccupation;
+    if (nextOccupation !== "Builder") {
+      person.lastNonBuilderOccupation = nextOccupation;
+    }
+
+    const shortText = `${person.givenName} took up work as a ${nextOccupation}.`;
+    messages.push(shortText);
+    recordOccupationSpell(state, person, nextOccupation);
+    recordChronicleEvent(state, {
+      category: "occupation",
+      personIds: [person.id],
+      text: `${person.givenName} ${person.surname} took up work as a ${nextOccupation}.`
+    });
+  }
 }
 
 export function setOccupation(state, personId, occupation) {
@@ -556,6 +594,7 @@ export function advanceSeason(state, options = {}) {
   const activities = [];
   const before = captureHudResources(state);
 
+  assignUnemployedWorkers(state, messages);
   resolveProduction(state, messages, activities);
   resolveProjects(state, messages, activities);
   resolveConsumption(state, messages);
@@ -884,8 +923,17 @@ function restoreIdleBuilders(state, messages) {
       person.lastNonBuilderOccupation !== "Unassigned"
         ? person.lastNonBuilderOccupation
         : null;
-    const nextOccupation =
-      remembered ?? chooseAutomaticOccupation(state, person, { allowBuilder: false });
+
+    let nextOccupation = remembered;
+    if (!nextOccupation) {
+      const entries = getLocalOccupationDemand(state, person.residenceId, {
+        allowBuilder: false,
+        excludePersonId: person.id
+      });
+      nextOccupation = entries.some((entry) => entry.free > 0)
+        ? chooseAutomaticOccupation(state, person, { allowBuilder: false })
+        : "Unassigned";
+    }
 
     if (!nextOccupation || nextOccupation === "Builder") continue;
 
@@ -893,7 +941,10 @@ function restoreIdleBuilders(state, messages) {
     if (nextOccupation !== "Unassigned") {
       person.lastNonBuilderOccupation = nextOccupation;
     }
-    const text = `${person.givenName} finished construction and returned to work as a ${nextOccupation}.`;
+    const text =
+      nextOccupation === "Unassigned"
+        ? `${person.givenName} finished construction and is awaiting new work.`
+        : `${person.givenName} finished construction and returned to work as a ${nextOccupation}.`;
     messages.push(text);
     recordOccupationSpell(state, person, nextOccupation);
     recordChronicleEvent(state, {

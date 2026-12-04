@@ -201,3 +201,156 @@ test("reachable active projects create Builder demand while empty surroundings k
   bareYouth.lastNonBuilderOccupation = "Forestry";
   assert.equal(chooseAutomaticOccupation(bareState, bareYouth), "Forestry");
 });
+
+test("Builder demand uses remaining project work slots and outranks smaller single productive openings", () => {
+  const youths = ["b1", "b2", "b3", "b4"].map((id) => makeYouth(id));
+  const state = makeCustomSurroundingState({
+    assets: [
+      {
+        id: "field-1",
+        type: "field",
+        name: "Soroa",
+        coords: [43.266, -1.975],
+        state: { sown: false, tended: false, sowingFailed: false, sowingFailureReason: null }
+      }
+    ],
+    projects: [
+      {
+        id: "proj-road",
+        type: "road",
+        name: "Build road",
+        coords: [43.267, -1.975],
+        fromCoords: [43.266, -1.976],
+        workRequired: 3,
+        progress: 0
+      }
+    ],
+    people: youths
+  });
+
+  const demand = getLocalOccupationDemand(state, "etxe-1", { excludePersonId: "b1" });
+  const builderDemand = demand.find((entry) => entry.occupation === "Builder");
+  assert.equal(builderDemand.demand, 3);
+  assert.equal(builderDemand.free, 3);
+
+  const picks = [];
+  for (const youth of youths) {
+    youth.occupation = chooseAutomaticOccupation(state, youth);
+    picks.push(youth.occupation);
+  }
+  assert.deepEqual(picks, ["Builder", "Builder", "Farmer", "Builder"]);
+});
+
+test("unemployed adults automatically take the most free job or building role during advanceSeason", () => {
+  // Case A: active project with existing assets staffed -> Unassigned worker becomes Builder and works immediately
+  const farmer = { ...makeYouth("f-staffed", 25), occupation: "Farmer" };
+  const idleAdult = { ...makeYouth("idle-1", 22), occupation: "Unassigned" };
+  const projectState = makeCustomSurroundingState({
+    date: { year: 1850, seasonIndex: 0 },
+    stores: { food: 100, wood: 40, stone: 0, livestock: 0 },
+    assets: [
+      {
+        id: "field-1",
+        type: "field",
+        name: "Soroa",
+        coords: [43.266, -1.975],
+        state: { sown: false, tended: false, sowingFailed: false, sowingFailureReason: null }
+      }
+    ],
+    projects: [
+      {
+        id: "proj-1",
+        type: "road",
+        name: "Build road",
+        coords: [43.267, -1.975],
+        fromCoords: [43.266, -1.976],
+        workRequired: 2,
+        progress: 0
+      }
+    ],
+    people: [farmer, idleAdult]
+  });
+
+  advanceSeason(projectState);
+  assert.equal(idleAdult.occupation, "Builder");
+  assert.equal(idleAdult.lastNonBuilderOccupation, undefined);
+  assert.equal(projectState.projects[0].progress, 1);
+  assert.ok(
+    projectState.chronicle.events.some(
+      (event) => event.category === "occupation" && event.personIds.includes(idleAdult.id)
+    )
+  );
+
+  // Case B: unstaffed mine (free = 1) vs staffed field (free = 0) -> Unassigned worker becomes Miner and mines immediately
+  const minerIdle = { ...makeYouth("idle-miner", 21), occupation: "Unassigned" };
+  const staffedFarmer = { ...makeYouth("f-2", 25), occupation: "Farmer" };
+  const mineState = makeCustomSurroundingState({
+    date: { year: 1850, seasonIndex: 0 },
+    stores: { food: 100, wood: 0, stone: 0, livestock: 0 },
+    assets: [
+      { id: "field-1", type: "field", name: "Soroa", coords: [43.266, -1.975] },
+      { id: "mine-1", type: "mine", name: "Mina", coords: [43.2665, -1.976] }
+    ],
+    people: [staffedFarmer, minerIdle]
+  });
+
+  advanceSeason(mineState);
+  assert.equal(minerIdle.occupation, "Miner");
+  assert.equal(minerIdle.lastNonBuilderOccupation, "Miner");
+  assert.equal(mineState.stores.stone, 2);
+});
+
+test("unemployed workers wait cleanly when all sites are filled, then join construction and fill new sites or return to Unassigned", () => {
+  const farmer = { ...makeYouth("f-1", 25), occupation: "Farmer" };
+  const unemployed = { ...makeYouth("u-1", 23), occupation: "Unassigned" };
+  const state = makeCustomSurroundingState({
+    date: { year: 1850, seasonIndex: 0 },
+    stores: { food: 100, wood: 30, stone: 10, livestock: 0 },
+    assets: [
+      {
+        id: "field-1",
+        type: "field",
+        name: "Soroa",
+        coords: [43.266, -1.975],
+        state: { sown: false, tended: false, sowingFailed: false, sowingFailureReason: null }
+      }
+    ],
+    projects: [],
+    people: [farmer, unemployed]
+  });
+
+  // 1. All local productive sites staffed and no projects -> stays Unassigned
+  advanceSeason(state);
+  assert.equal(unemployed.occupation, "Unassigned");
+
+  // 2. Road project starts (1 workRemaining) while all productive sites stay staffed ->
+  // worker automatically builds it AND returns to Unassigned cleanly when done
+  state.projects.push({
+    id: "proj-road-done",
+    type: "road",
+    name: "Build road",
+    coords: [43.267, -1.975],
+    fromCoords: [43.266, -1.976],
+    workRequired: 1,
+    progress: 0
+  });
+  advanceSeason(state);
+  assert.equal(state.projects.length, 0);
+  assert.equal(state.roads.length, 1);
+  assert.equal(unemployed.occupation, "Unassigned");
+
+  // 3. New Mine project finishes -> formerly unemployed Builder now sees 1 free Mine slot and becomes Miner
+  state.projects.push({
+    id: "proj-mine-done",
+    type: "mine",
+    name: "Mine (Arditurri)",
+    coords: [43.2665, -1.976],
+    workRequired: 1,
+    progress: 0
+  });
+  advanceSeason(state);
+  assert.equal(state.projects.length, 0);
+  assert.equal(unemployed.occupation, "Miner");
+  assert.equal(unemployed.lastNonBuilderOccupation, "Miner");
+});
+
