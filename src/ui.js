@@ -44,6 +44,7 @@ import {
   formatChronicleDate,
   queryChronicleEvents
 } from "./chronicles.js";
+import { buildResourceBreakdown, getPeopleOccupancy } from "./resource-view.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -104,6 +105,12 @@ export function bindStaticActions(handlers) {
     if (event.target === els.chronicleOverlay) {
       closeChronicleModal();
       handlers.onCloseChronicle?.();
+    }
+  });
+  els.resourceBar?.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-resource-key]");
+    if (item) {
+      handlers.onSelectResource?.(item.dataset.resourceKey);
     }
   });
   els.setupLoadSaveButton?.addEventListener("click", () => {
@@ -184,10 +191,12 @@ export function renderSeasonTimer({ paused, seconds, remainingSeconds, seasonInd
   }
 }
 
-export function renderHud(state, seasonSummary = null) {
+export function renderHud(state, seasonSummary = null, options = {}) {
   els.title.textContent = state.familyName;
   els.dateChip.textContent = `${getCurrentSeason(state)} · ${state.date.year}`;
 
+  const occupancy = getPeopleOccupancy(state);
+  const activeKey = options.activeResourceKey ?? null;
   const resources = [
     {
       key: "food",
@@ -199,7 +208,7 @@ export function renderHud(state, seasonSummary = null) {
     { key: "wood", icon: "🪵", label: "Wood", value: state.stores.wood },
     { key: "stone", icon: "🪨", label: "Stone", value: state.stores.stone },
     { key: "livestock", icon: "🐑", label: "Animals", value: state.stores.livestock },
-    { key: "people", icon: "👥", label: "People", value: getLivingPeople(state).length },
+    { key: "people", icon: "👥", label: "People", value: occupancy.label },
     { key: "etxeak", icon: "🏠", label: "Etxeak", value: state.residences.length }
   ];
 
@@ -208,12 +217,13 @@ export function renderHud(state, seasonSummary = null) {
       const delta = seasonSummary?.resourceDeltas?.[key] ?? 0;
       const deltaText = delta === 0 ? "" : `${delta > 0 ? "+" : ""}${delta}`;
       const deltaClass = delta > 0 ? "is-positive" : delta < 0 ? "is-negative" : "";
+      const isActive = activeKey === key;
       return `
-        <div class="resource-item"${title ? ` title="${title}"` : ""}>
+        <button type="button" class="resource-item${isActive ? " is-active" : ""}" data-resource-key="${key}" aria-label="Inspect ${label}"${title ? ` title="${title}"` : ""}>
           <span class="resource-label"><span class="resource-emoji" aria-hidden="true">${icon}</span>${label}</span>
           <span class="resource-value">${value}</span>
           <span class="resource-delta ${deltaClass}">${deltaText}</span>
-        </div>
+        </button>
       `;
     })
     .join("");
@@ -1442,6 +1452,195 @@ export function openAssetPanel(state, assetId) {
     </section>
   `;
   els.sidePanel.classList.remove("is-hidden");
+}
+
+export function openResourcePanel(state, resourceKey, handlers = {}, seasonSummary = null) {
+  setMarriagePanelMode(false);
+  const breakdown = buildResourceBreakdown(state, resourceKey, seasonSummary);
+  if (!breakdown) return false;
+
+  els.panelKicker.textContent = breakdown.kicker;
+  els.panelTitle.textContent = breakdown.title;
+
+  const metricsHtml = `
+    <section class="panel-section">
+      <div class="resource-metrics-grid">
+        ${breakdown.metrics
+          .map(
+            (metric) => `<div class="resource-metric-card">
+              <span>${metric.label}</span>
+              <strong>${metric.value}</strong>
+            </div>`
+          )
+          .join("")}
+      </div>
+    </section>
+  `;
+
+  if (breakdown.key === "etxeak") {
+    const etxeHtml = breakdown.etxeList.length
+      ? breakdown.etxeList
+          .map(({ residence, population, capacity, opened, inheritable, generation, nearbyAssetsCount, heads }) => {
+            const headsText = heads.length
+              ? `Heads: ${heads.map((person) => `${person.givenName} ${person.surname}`).join(" & ")}`
+              : opened
+                ? "No living heads"
+                : "Unopened";
+            const statusPill = !opened
+              ? '<span class="resource-status-pill is-idle">Unopened</span>'
+              : inheritable
+                ? '<span class="resource-status-pill is-warn">Needs heir</span>'
+                : '<span class="resource-status-pill is-ok">Active</span>';
+            const actionBtn = !opened
+              ? `<button type="button" class="ghost-btn" data-open-etxe="${residence.id}">Open</button>`
+              : inheritable
+                ? `<button type="button" class="ghost-btn" data-inherit-etxe="${residence.id}">Arrange inheritance</button>`
+                : `<button type="button" class="ghost-btn" data-open-etxe="${residence.id}">View etxe</button>`;
+            return `<div class="resource-site-card">
+              <div class="etxe-head">
+                <strong>${residence.name}</strong>
+                ${statusPill}
+              </div>
+              <span class="muted">${opened ? `${population}/${capacity} residents · Gen ${generation}` : `Capacity ${capacity}`} · ${nearbyAssetsCount} workable site${nearbyAssetsCount === 1 ? "" : "s"}</span>
+              <span class="muted">${headsText}</span>
+              <div class="resource-chip-row">${actionBtn}</div>
+            </div>`;
+          })
+          .join("")
+      : '<p class="muted">No etxeak recorded yet.</p>';
+
+    els.panelContent.innerHTML = `
+      ${metricsHtml}
+      <section class="panel-section">
+        <h3>Household etxeak</h3>
+        ${etxeHtml}
+      </section>
+    `;
+  } else {
+    const sitesTitle =
+      breakdown.key === "food"
+        ? "Fields"
+        : breakdown.key === "wood"
+          ? "Woodlands"
+          : breakdown.key === "stone"
+            ? "Mines"
+            : "Pastures";
+    const workersTitle =
+      breakdown.key === "food"
+        ? "Farmers"
+        : breakdown.key === "wood"
+          ? "Foresters"
+          : breakdown.key === "stone"
+            ? "Miners"
+            : "Herders";
+
+    const sitesHtml = breakdown.sites.length
+      ? breakdown.sites
+          .map(({ asset, statusLabel, statusTone, relatedEtxeak, activeWorkers, reachableWorkers }) => {
+            const etxeChips = relatedEtxeak.length
+              ? relatedEtxeak
+                  .map(
+                    (etxe) =>
+                      `<button type="button" class="resource-chip" data-open-etxe="${etxe.id}">${etxe.name} (${etxe.distanceKm.toFixed(1)} km)</button>`
+                  )
+                  .join("")
+              : '<span class="muted">None within 1.5 km</span>';
+
+            const displayedWorkers = activeWorkers.length > 0 ? activeWorkers : reachableWorkers;
+            const workersLabel = activeWorkers.length > 0 ? "Worked by:" : "Reachable workers:";
+            const workerChips = displayedWorkers.length
+              ? displayedWorkers
+                  .map(
+                    (person) =>
+                      `<button type="button" class="resource-chip" data-open-person="${person.id}">${person.givenName} (${person.occupation})</button>`
+                  )
+                  .join("")
+              : `<span class="muted">No reachable ${breakdown.occupation}</span>`;
+
+            return `<div class="resource-site-card">
+              <div class="etxe-head">
+                <strong>${asset.name}</strong>
+                <span class="resource-status-pill is-${statusTone}">${statusLabel}</span>
+              </div>
+              <div class="resource-chip-group">
+                <span class="muted">Related etxeak:</span>
+                <div class="resource-chip-row">${etxeChips}</div>
+              </div>
+              <div class="resource-chip-group">
+                <span class="muted">${workersLabel}</span>
+                <div class="resource-chip-row">${workerChips}</div>
+              </div>
+            </div>`;
+          })
+          .join("")
+      : `<p class="muted">No ${sitesTitle.toLowerCase()} established yet.</p>`;
+
+    const workersHtml = breakdown.workers.length
+      ? breakdown.workers
+          .map(({ person, residence, workedSiteLabel }) => {
+            const note = workedSiteLabel
+              ? `Worked ${workedSiteLabel} last season`
+              : residence
+                ? `At ${residence.name}`
+                : "No etxe";
+            return `<button type="button" class="resource-worker-row" data-open-person="${person.id}">
+              <strong>${person.givenName} ${person.surname}</strong>
+              <span class="muted">${note}</span>
+            </button>`;
+          })
+          .join("")
+      : `<p class="muted">No working-age person is assigned as a ${breakdown.occupation}.</p>`;
+
+    const projectsHtml = breakdown.projects.length
+      ? `<section class="panel-section">
+          <h3>Under construction</h3>
+          ${breakdown.projects
+            .map(
+              (project) => `<div class="resource-site-card">
+                <div class="etxe-head">
+                  <strong>${project.name}</strong>
+                  <span class="resource-status-pill is-idle">${project.progress}/${project.workRequired} work</span>
+                </div>
+              </div>`
+            )
+            .join("")}
+        </section>`
+      : "";
+
+    els.panelContent.innerHTML = `
+      ${metricsHtml}
+      <section class="panel-section">
+        <h3>${sitesTitle} (${breakdown.sites.length})</h3>
+        ${sitesHtml}
+      </section>
+      ${projectsHtml}
+      <section class="panel-section">
+        <h3>${workersTitle} (${breakdown.workers.length})</h3>
+        <div class="resource-worker-list">${workersHtml}</div>
+      </section>
+    `;
+  }
+
+  els.panelContent.querySelectorAll("[data-open-etxe]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onOpenResidence?.(button.dataset.openEtxe);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-open-person]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onOpenPerson?.(button.dataset.openPerson);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-inherit-etxe]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onStartInheritance?.(button.dataset.inheritEtxe);
+    });
+  });
+
+  els.sidePanel.classList.remove("is-hidden");
+  return true;
 }
 
 export function closePanel() {

@@ -1,0 +1,239 @@
+import {
+  ETXE_WORK_RADIUS_KM,
+  canWork,
+  getCurrentSeason,
+  getLivingPeople,
+  getResidenceCapacity,
+  getResidencePopulation,
+  haversineKm
+} from "./simulation.js";
+import { getLivestockSummary, hasBreedingPair } from "./livestock.js";
+import { isEtxeInheritable } from "./households.js";
+
+const RESOURCE_META = {
+  food: { title: "Food", kicker: "RESOURCE", assetType: "field", occupation: "Farmer", unitLabel: "fields" },
+  wood: { title: "Wood", kicker: "RESOURCE", assetType: "forest", occupation: "Forestry", unitLabel: "woodlands" },
+  stone: { title: "Stone", kicker: "RESOURCE", assetType: "mine", occupation: "Miner", unitLabel: "mines" },
+  livestock: { title: "Animals", kicker: "RESOURCE", assetType: "pasture", occupation: "Herder", unitLabel: "pastures" },
+  etxeak: { title: "Etxeak", kicker: "ETXEAK", assetType: null, occupation: null, unitLabel: "etxeak" }
+};
+
+export function getPeopleOccupancy(state) {
+  const living = getLivingPeople(state ?? { people: [] }).length;
+  const residences = state?.residences ?? [];
+  const openedCapacity = residences
+    .filter((residence) => residence.opened)
+    .reduce((sum, residence) => sum + getResidenceCapacity(residence), 0);
+  const totalCapacity = residences.reduce((sum, residence) => sum + getResidenceCapacity(residence), 0);
+  const capacity = openedCapacity > 0 ? openedCapacity : totalCapacity;
+  return {
+    living,
+    capacity,
+    label: `${living}/${capacity}`
+  };
+}
+
+function buildWorkedWorkersByAssetId(state, seasonSummary) {
+  const byAssetId = new Map();
+  const livingById = new Map(getLivingPeople(state).map((person) => [person.id, person]));
+  for (const activity of seasonSummary?.activities ?? []) {
+    if (activity.targetType !== "asset" || !activity.targetId) continue;
+    if (!byAssetId.has(activity.targetId)) byAssetId.set(activity.targetId, []);
+    const list = byAssetId.get(activity.targetId);
+    for (const workerId of activity.workerIds ?? []) {
+      const person = livingById.get(workerId);
+      if (person && !list.some((existing) => existing.id === person.id)) {
+        list.push(person);
+      }
+    }
+  }
+  return byAssetId;
+}
+
+function describeAssetStatus(state, asset, meta, activeWorkers, reachableWorkers, relatedEtxeak) {
+  if (relatedEtxeak.length === 0) {
+    return { statusLabel: `Out of ${ETXE_WORK_RADIUS_KM} km etxe reach`, statusTone: "warn" };
+  }
+  if (asset.type === "field") {
+    if (asset.state?.sowingFailed && asset.state?.sowingFailureReason === "no-seed") {
+      return { statusLabel: "Sowing failed: no seed", statusTone: "warn" };
+    }
+    if (asset.state?.sown) {
+      return {
+        statusLabel: asset.state.tended ? "Sown & tended" : "Sown · ready to tend/harvest",
+        statusTone: "ok"
+      };
+    }
+    if (activeWorkers.length > 0) {
+      return { statusLabel: "Worked last season", statusTone: "ok" };
+    }
+    if (reachableWorkers.length === 0) {
+      return { statusLabel: "Needs a reachable Farmer", statusTone: "warn" };
+    }
+    return { statusLabel: "Fallow · ready for spring sowing", statusTone: "idle" };
+  }
+
+  if (activeWorkers.length > 0) {
+    const names = activeWorkers.map((p) => p.givenName).join(", ");
+    return { statusLabel: `Worked last season (${names})`, statusTone: "ok" };
+  }
+  if (reachableWorkers.length > 0) {
+    return {
+      statusLabel: `Ready (${reachableWorkers.length} reachable ${meta.occupation.toLowerCase()})`,
+      statusTone: "idle"
+    };
+  }
+  return { statusLabel: `Needs a reachable ${meta.occupation}`, statusTone: "warn" };
+}
+
+export function buildResourceBreakdown(state, resourceKey, seasonSummary = null) {
+  const meta = RESOURCE_META[resourceKey];
+  if (!state || !meta) return null;
+
+  const residences = state.residences ?? [];
+  const livingPeople = getLivingPeople(state);
+  const residencesById = new Map(residences.map((entry) => [entry.id, entry]));
+
+  if (resourceKey === "etxeak") {
+    const occupancy = getPeopleOccupancy(state);
+    const openedCount = residences.filter((entry) => entry.opened).length;
+    const etxeList = residences.map((residence) => {
+      const population = getResidencePopulation(state, residence.id);
+      const capacity = getResidenceCapacity(residence);
+      const heads = (residence.headPersonIds ?? [])
+        .map((id) => livingPeople.find((person) => person.id === id))
+        .filter(Boolean);
+      const nearbyAssetsCount = (state.assets ?? []).filter(
+        (asset) => haversineKm(residence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM
+      ).length;
+      return {
+        residence,
+        population,
+        capacity,
+        opened: Boolean(residence.opened),
+        inheritable: Boolean(residence.opened && isEtxeInheritable(state, residence)),
+        generation: residence.generation ?? 1,
+        nearbyAssetsCount,
+        heads
+      };
+    });
+
+    return {
+      key: "etxeak",
+      kicker: meta.kicker,
+      title: meta.title,
+      metrics: [
+        { label: "Opened etxeak", value: `${openedCount}/${residences.length}` },
+        { label: "Total occupancy", value: occupancy.label },
+        { label: "Roads built", value: String((state.roads ?? []).length) },
+        { label: "Active projects", value: String((state.projects ?? []).length) }
+      ],
+      etxeList
+    };
+  }
+
+  const workedByAsset = buildWorkedWorkersByAssetId(state, seasonSummary);
+  const assetsOfType = (state.assets ?? []).filter((asset) => asset.type === meta.assetType);
+  const matchingWorkers = livingPeople.filter(
+    (person) => canWork(person) && person.occupation === meta.occupation
+  );
+
+  const workedSiteByWorkerId = new Map();
+  for (const activity of seasonSummary?.activities ?? []) {
+    if (activity.targetType !== "asset") continue;
+    for (const workerId of activity.workerIds ?? []) {
+      workedSiteByWorkerId.set(workerId, activity.label);
+    }
+  }
+
+  const sites = assetsOfType.map((asset) => {
+    const relatedEtxeak = residences
+      .filter((residence) => residence.opened)
+      .map((residence) => ({
+        id: residence.id,
+        name: residence.name,
+        distanceKm: haversineKm(residence.coords, asset.coords)
+      }))
+      .filter((entry) => entry.distanceKm <= ETXE_WORK_RADIUS_KM)
+      .sort((a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name));
+
+    const activeWorkers = workedByAsset.get(asset.id) ?? [];
+    const reachableEtxeIds = new Set(relatedEtxeak.map((entry) => entry.id));
+    const reachableWorkers = matchingWorkers.filter((person) =>
+      reachableEtxeIds.has(person.residenceId)
+    );
+    const { statusLabel, statusTone } = describeAssetStatus(
+      state,
+      asset,
+      meta,
+      activeWorkers,
+      reachableWorkers,
+      relatedEtxeak
+    );
+
+    return {
+      asset,
+      statusLabel,
+      statusTone,
+      relatedEtxeak,
+      activeWorkers,
+      reachableWorkers
+    };
+  });
+
+  const workers = matchingWorkers.map((person) => ({
+    person,
+    residence: residencesById.get(person.residenceId) ?? null,
+    workedSiteLabel: workedSiteByWorkerId.get(person.id) ?? null
+  }));
+
+  const projects = (state.projects ?? []).filter((project) => project.type === meta.assetType);
+  const season = getCurrentSeason(state);
+
+  let metrics = [];
+  if (resourceKey === "food") {
+    const requiredFood = Math.max(1, Math.ceil(livingPeople.length * 0.65));
+    const shortageSeasons = state.foodSecurity?.shortageSeasonsThisYear ?? 0;
+    metrics = [
+      { label: "In stores", value: String(state.stores?.food ?? 0) },
+      { label: "Seed reserve", value: `${state.seedReserve ?? 0}/${assetsOfType.length}` },
+      { label: "Consumption", value: `−${requiredFood}/season` },
+      { label: "Hunger this year", value: shortageSeasons > 0 ? `${shortageSeasons} season${shortageSeasons === 1 ? "" : "s"}` : "None" }
+    ];
+  } else if (resourceKey === "wood") {
+    metrics = [
+      { label: "In stores", value: String(state.stores?.wood ?? 0) },
+      { label: "Woodlands", value: String(assetsOfType.length) },
+      { label: "Foresters", value: String(workers.length) },
+      { label: "Season yield", value: season === "Winter" ? "+3/site (winter)" : "+2/site" }
+    ];
+  } else if (resourceKey === "stone") {
+    metrics = [
+      { label: "In stores", value: String(state.stores?.stone ?? 0) },
+      { label: "Active mines", value: String(assetsOfType.length) },
+      { label: "Miners", value: String(workers.length) },
+      { label: "Season yield", value: "+2/worked mine" }
+    ];
+  } else if (resourceKey === "livestock") {
+    const summary = getLivestockSummary(state);
+    const pairOk = hasBreedingPair(state);
+    metrics = [
+      { label: "Living animals", value: String(state.stores?.livestock ?? summary.total) },
+      { label: "Breeding pair", value: pairOk ? "Yes" : "No" },
+      { label: "Ages (A/J/N/O)", value: `${summary.adult}/${summary.juvenile}/${summary.newborn}/${summary.old}` },
+      { label: "Pastures", value: String(assetsOfType.length) }
+    ];
+  }
+
+  return {
+    key: resourceKey,
+    kicker: meta.kicker,
+    title: meta.title,
+    occupation: meta.occupation,
+    assetType: meta.assetType,
+    metrics,
+    sites,
+    workers,
+    projects
+  };
+}

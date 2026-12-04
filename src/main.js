@@ -52,6 +52,7 @@ import {
   openMarriagePanel,
   openPersonPanel,
   openResidencePanel,
+  openResourcePanel,
   openSavePanel,
   renderHud,
   renderScenarioSelection,
@@ -84,6 +85,7 @@ let selectedFamilyEtxeId = null;
 let familyPanelOpen = false;
 let openResidencePanelId = null;
 let openPersonPanelId = null;
+let openResourcePanelKey = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
 let hasUnsavedChanges = false;
@@ -106,25 +108,64 @@ window.addEventListener("blur", () => {
   shiftHeld = false;
 });
 
+function renderHudState() {
+  if (!state) return;
+  renderHud(state, lastSeasonSummary, {
+    activeResourceKey: familyPanelOpen ? "people" : openResourcePanelKey
+  });
+}
+
+function openFamilyView() {
+  if (!state) return;
+  openResidencePanelId = null;
+  openPersonPanelId = null;
+  openResourcePanelKey = null;
+  clearExternalFamilyMode();
+  if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
+    selectedFamilyEtxeId = state.residences[0]?.id ?? null;
+  }
+  familyPanelOpen = true;
+  openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
+  renderHudState();
+}
+
 bindStaticActions({
-  onFamily: () => {
+  onFamily: openFamilyView,
+  onSelectResource: (key) => {
     if (!state) return;
+    if (key === "people") {
+      if (familyPanelOpen) {
+        familyPanelOpen = false;
+        closePanel();
+        renderHudState();
+      } else {
+        openFamilyView();
+      }
+      return;
+    }
+    if (openResourcePanelKey === key) {
+      openResourcePanelKey = null;
+      closePanel();
+      renderHudState();
+      return;
+    }
+    familyPanelOpen = false;
     openResidencePanelId = null;
     openPersonPanelId = null;
     clearExternalFamilyMode();
-    if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
-      selectedFamilyEtxeId = state.residences[0]?.id ?? null;
-    }
-    familyPanelOpen = true;
-    openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
+    openResourcePanelKey = key;
+    openResourcePanel(state, key, resourceHandlers, lastSeasonSummary);
+    renderHudState();
   },
   onBuild: () => {
     if (!state) return;
     familyPanelOpen = false;
     openResidencePanelId = null;
     openPersonPanelId = null;
+    openResourcePanelKey = null;
     clearExternalFamilyMode();
     openBuildPanel(state, beginPlacement);
+    renderHudState();
   },
   onCommerce: toggleCommerce,
   onOpenChronicle: () => {
@@ -147,9 +188,11 @@ bindStaticActions({
     familyPanelOpen = false;
     openResidencePanelId = null;
     openPersonPanelId = null;
+    openResourcePanelKey = null;
     if (pendingEtxeOpening) {
       clearExternalFamilyMode();
     }
+    renderHudState();
   }
 });
 
@@ -173,6 +216,7 @@ function startScenario(scenarioId) {
   familyPanelOpen = false;
   openResidencePanelId = null;
   openPersonPanelId = null;
+  openResourcePanelKey = null;
   chronicleOpen = false;
   chronicleFilters = { personId: "all", categoryGroup: "all" };
   closeChronicleModal();
@@ -189,7 +233,7 @@ function startScenario(scenarioId) {
 
 function refresh() {
   if (!state) return;
-  renderHud(state, lastSeasonSummary);
+  renderHudState();
   renderTimer();
   refreshMap();
   if (familyPanelOpen) {
@@ -225,6 +269,8 @@ function refresh() {
       openPersonPanelId = null;
       closePanel();
     }
+  } else if (openResourcePanelKey) {
+    openResourcePanel(state, openResourcePanelKey, resourceHandlers, lastSeasonSummary);
   }
   if (chronicleOpen) {
     openChronicleModal(state, chronicleHandlers, chronicleFilters);
@@ -244,10 +290,12 @@ function refreshMap() {
     onResidence: (residenceId) => {
       familyPanelOpen = false;
       openPersonPanelId = null;
+      openResourcePanelKey = null;
       const residence = state.residences.find((entry) => entry.id === residenceId);
       if (!residence) return;
       if (!residence.opened) {
         openUnopenedEtxeFlow(residence.id);
+        renderHudState();
         return;
       }
       if (pendingEtxeOpening) {
@@ -255,19 +303,23 @@ function refreshMap() {
       }
       openResidencePanelId = residence.id;
       openResidencePanel(state, residence.id, residenceHandlers);
+      renderHudState();
     },
     onAsset: (assetId) => {
       familyPanelOpen = false;
       openResidencePanelId = null;
       openPersonPanelId = null;
+      openResourcePanelKey = null;
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
       openAssetPanel(state, assetId);
+      renderHudState();
     },
     onPerson: (personId) => {
       familyPanelOpen = false;
       openResidencePanelId = null;
+      openResourcePanelKey = null;
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
@@ -275,6 +327,7 @@ function refreshMap() {
       if (!openPersonPanel(state, personId, personHandlers, lastSeasonSummary)) {
         openPersonPanelId = null;
       }
+      renderHudState();
     },
     seasonSummary: lastSeasonSummary
   });
@@ -293,8 +346,10 @@ const familyHandlers = {
     if (!residence) return;
     familyPanelOpen = false;
     openPersonPanelId = null;
+    openResourcePanelKey = null;
     if (!residence.opened) {
       openCoupleSelectionFlow(residence.id, { mode: "open" });
+      renderHudState();
       return;
     }
     if (pendingEtxeOpening) {
@@ -302,11 +357,14 @@ const familyHandlers = {
     }
     openResidencePanelId = residence.id;
     openResidencePanel(state, residence.id, residenceHandlers);
+    renderHudState();
   },
   onStartInheritance(residenceId) {
     familyPanelOpen = false;
     openPersonPanelId = null;
+    openResourcePanelKey = null;
     openCoupleSelectionFlow(residenceId, { mode: "inherit" });
+    renderHudState();
   },
   onOccupation(personId, occupation) {
     if (setOccupation(state, personId, occupation)) {
@@ -407,6 +465,25 @@ const chronicleHandlers = {
     if (state && chronicleOpen) {
       openChronicleModal(state, chronicleHandlers, chronicleFilters);
     }
+  }
+};
+
+const resourceHandlers = {
+  onOpenResidence(residenceId) {
+    familyHandlers.onOpenResidence(residenceId);
+  },
+  onOpenPerson(personId) {
+    familyPanelOpen = false;
+    openResidencePanelId = null;
+    openResourcePanelKey = null;
+    openPersonPanelId = personId;
+    if (!openPersonPanel(state, personId, personHandlers, lastSeasonSummary)) {
+      openPersonPanelId = null;
+    }
+    renderHudState();
+  },
+  onStartInheritance(residenceId) {
+    familyHandlers.onStartInheritance(residenceId);
   }
 };
 
@@ -628,6 +705,7 @@ function toggleCommerce() {
   if (!state) return;
   openResidencePanelId = null;
   openPersonPanelId = null;
+  openResourcePanelKey = null;
   if (commerceMode) {
     clearExternalFamilyMode();
     return;
@@ -716,7 +794,9 @@ function handleOpenSave() {
   familyPanelOpen = false;
   openResidencePanelId = null;
   openPersonPanelId = null;
+  openResourcePanelKey = null;
   clearExternalFamilyMode();
+  renderHudState();
   openSavePanel(
     state,
     {
@@ -782,6 +862,7 @@ async function handleLoadSaveFile(file) {
   familyPanelOpen = false;
   openResidencePanelId = null;
   openPersonPanelId = null;
+  openResourcePanelKey = null;
   chronicleOpen = false;
   chronicleFilters = { personId: "all", categoryGroup: "all" };
   closeChronicleModal();
