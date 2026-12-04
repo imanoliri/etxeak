@@ -1,13 +1,33 @@
 import { WORK_AGE, getLivingPeople } from "./simulation.js";
 
 export const BABY_MAX_AGE = 3;
+export const ETXE_REVOLVER_SLOTS = 8;
 
-const ETXE_RING_LAT_RADIUS = 0.0024;
-const ETXE_RING_LON_RADIUS = 0.0033;
-const WORKSITE_LAT_RADIUS = 0.0014;
-const WORKSITE_LON_RADIUS = 0.002;
-const SINGLE_WORKER_LAT_OFFSET = 0.001;
-const SINGLE_WORKER_LON_OFFSET = 0.0014;
+const ETXE_CENTER_OFFSET = [-4, -4];
+const ETXE_REVOLVER_RADIUS_PX = 24;
+const ETXE_OUTER_RADIUS_PX = 42;
+
+// Clock-ordered 45-degree chambers around the etxe, filling the bottom 6:00 slot (by the capacity pill) last.
+const ETXE_REVOLVER_ANGLES = [
+  -Math.PI / 2,
+  -Math.PI / 4,
+  0,
+  Math.PI / 4,
+  (3 * Math.PI) / 4,
+  Math.PI,
+  -(3 * Math.PI) / 4,
+  Math.PI / 2
+];
+
+// Tight corner-shoulder pixel slots attached directly to a worked site marker.
+const WORKSITE_SLOTS_PX = [
+  [10, -17],
+  [-18, -17],
+  [16, -2],
+  [-24, -2],
+  [10, 12],
+  [-18, 12]
+];
 
 const KIND_SORT_ORDER = {
   worker: 0,
@@ -36,44 +56,34 @@ function buildActivityByWorkerId(seasonSummary) {
   return byWorker;
 }
 
-function computeGroupOffsetCoords(anchorCoords, anchorType, index, total, referenceCoords = null) {
-  const [baseLat, baseLon] = anchorCoords;
+function computeGroupOffsetPx(anchorType, index, total) {
   if (anchorType === "etxe") {
-    const ringIndex = Math.floor(index / 8);
-    const itemsInRing = ringIndex === 0 ? Math.min(8, total) : total - 8;
-    const slotInRing = ringIndex === 0 ? index : index - 8;
-    const step = (2 * Math.PI) / Math.max(1, itemsInRing);
-    const angle = -Math.PI / 2 + slotInRing * step + (ringIndex > 0 ? step * 0.5 : 0);
-    const scale = ringIndex === 0 ? 1 : 1.6;
-    return [
-      Number((baseLat + Math.sin(angle) * ETXE_RING_LAT_RADIUS * scale).toFixed(6)),
-      Number((baseLon + Math.cos(angle) * ETXE_RING_LON_RADIUS * scale).toFixed(6))
-    ];
-  }
-
-  if (total === 1) {
-    if (Array.isArray(referenceCoords) && referenceCoords.length >= 2) {
-      const dLat = baseLat - referenceCoords[0];
-      const dLon = baseLon - referenceCoords[1];
-      if (Math.abs(dLat) > 1e-6 || Math.abs(dLon) > 1e-6) {
-        const angle = Math.atan2(dLat, dLon);
-        return [
-          Number((baseLat + Math.sin(angle) * SINGLE_WORKER_LAT_OFFSET).toFixed(6)),
-          Number((baseLon + Math.cos(angle) * SINGLE_WORKER_LON_OFFSET).toFixed(6))
-        ];
-      }
+    const [cx, cy] = ETXE_CENTER_OFFSET;
+    if (index < ETXE_REVOLVER_SLOTS) {
+      const angle = ETXE_REVOLVER_ANGLES[index];
+      return [
+        Math.round(cx + Math.cos(angle) * ETXE_REVOLVER_RADIUS_PX),
+        Math.round(cy + Math.sin(angle) * ETXE_REVOLVER_RADIUS_PX)
+      ];
     }
+    const outerCount = Math.max(1, total - ETXE_REVOLVER_SLOTS);
+    const outerIndex = index - ETXE_REVOLVER_SLOTS;
+    const angle = -Math.PI / 2 + Math.PI / 8 + (outerIndex * 2 * Math.PI) / outerCount;
     return [
-      Number((baseLat + SINGLE_WORKER_LAT_OFFSET).toFixed(6)),
-      Number((baseLon + SINGLE_WORKER_LON_OFFSET).toFixed(6))
+      Math.round(cx + Math.cos(angle) * ETXE_OUTER_RADIUS_PX),
+      Math.round(cy + Math.sin(angle) * ETXE_OUTER_RADIUS_PX)
     ];
   }
 
-  const step = (2 * Math.PI) / total;
-  const angle = Math.PI / 4 + index * step;
+  if (index < WORKSITE_SLOTS_PX.length) {
+    return [...WORKSITE_SLOTS_PX[index]];
+  }
+  const [cx, cy] = ETXE_CENTER_OFFSET;
+  const extraCount = Math.max(1, total - WORKSITE_SLOTS_PX.length);
+  const angle = ((index - WORKSITE_SLOTS_PX.length) * 2 * Math.PI) / extraCount;
   return [
-    Number((baseLat + Math.sin(angle) * WORKSITE_LAT_RADIUS).toFixed(6)),
-    Number((baseLon + Math.cos(angle) * WORKSITE_LON_RADIUS).toFixed(6))
+    Math.round(cx + Math.cos(angle) * 20),
+    Math.round(cy + Math.sin(angle) * 20)
   ];
 }
 
@@ -144,13 +154,9 @@ export function getMapPeoplePlacements(state, seasonSummary = null) {
     group.entries.forEach((entry, index) => {
       placements.push({
         ...entry,
-        coords: computeGroupOffsetCoords(
-          group.anchorCoords,
-          group.anchorType,
-          index,
-          total,
-          entry.residence?.coords ?? null
-        )
+        slot: index,
+        coords: [...group.anchorCoords],
+        offsetPx: computeGroupOffsetPx(group.anchorType, index, total)
       });
     });
   }
