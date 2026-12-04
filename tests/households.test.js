@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
+import { MALE_GIVEN_NAMES, FEMALE_GIVEN_NAMES } from "../src/names.js";
 import {
   BASE_BRIDE_VALUE,
   MIN_BRIDE_VALUE,
@@ -183,8 +184,8 @@ test("female family members cannot found a new etxe and invalid spouse candidate
 test("newborn children receive sex-appropriate given names and existing headship is untouched", () => {
   const state = createGame(STARTING_SCENARIOS[0]);
   const initialHeadIds = [...state.residences[0].headPersonIds];
-  const maleNames = new Set(["Eneko", "Gartzea", "Lope", "Martin"]);
-  const femaleNames = new Set(["Toda", "Oneka", "Maria", "Sancha"]);
+  const maleNames = new Set(MALE_GIVEN_NAMES);
+  const femaleNames = new Set(FEMALE_GIVEN_NAMES);
 
   for (let i = 0; i < 40; i += 1) {
     state.stores.food = 100;
