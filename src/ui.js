@@ -26,6 +26,7 @@ import {
   getEtxeHouseholdSummary,
   getFamilyEtxeSummaries,
   getMarriageCandidate,
+  getMarriageOptions,
   getMarriagePaymentResources,
   isEligibleFoundingSpouse,
   validateEtxeFounder
@@ -656,7 +657,7 @@ function buildButton(type, state) {
   `;
 }
 
-export function openResidencePanel(state, residenceId, handlers = {}) {
+export function openResidencePanel(state, residenceId, handlers = {}, options = {}) {
   const residence = state.residences.find((entry) => entry.id === residenceId);
   if (!residence) return;
 
@@ -669,41 +670,96 @@ export function openResidencePanel(state, residenceId, handlers = {}) {
     .map((personId) => state.people.find((person) => person.id === personId && person.alive))
     .filter(Boolean);
 
-  els.panelKicker.textContent = residence.opened ? "ETXE" : "NEW ETXE";
+  els.panelKicker.textContent = residence.opened ? "ETXE" : "OPEN ETXE";
   els.panelTitle.textContent = residence.name;
 
   if (!residence.opened) {
     const eligible = getEligibleEtxeFounders(state);
-    const options = eligible
-      .map(
-        (person) =>
-          `<option value="${person.id}">${person.givenName} ${person.surname} · ${person.age} · ${person.occupation}</option>`
-      )
+    if (!eligible.length) {
+      els.panelContent.innerHTML = `
+        <section class="panel-section">
+          <div class="etxe-capacity-card is-stacked">
+            <strong>Built · not yet opened</strong>
+            <span>Choose a founding couple so people can move in.</span>
+            <small>Capacity: ${capacity} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+          </div>
+        </section>
+        <section class="panel-section">
+          <p class="muted">No eligible unmarried working-age man is available yet.</p>
+        </section>
+      `;
+      els.sidePanel.classList.remove("is-hidden");
+      return;
+    }
+
+    const selectedManId = eligible.some((person) => person.id === options.selectedManId)
+      ? options.selectedManId
+      : eligible[0].id;
+    const selectedMan = eligible.find((person) => person.id === selectedManId) ?? eligible[0];
+    const marriageOptions = getMarriageOptions(state, options.partnerScenarios ?? []);
+
+    const founderHtml =
+      eligible.length === 1
+        ? `<div class="founder-selected-card">
+             <strong>${selectedMan.givenName} ${selectedMan.surname}</strong>
+             <span>${selectedMan.age} yrs · ${selectedMan.occupation}</span>
+           </div>`
+        : `<div class="founder-picker">${eligible
+            .map(
+              (person) => `<button type="button" class="founder-chip${person.id === selectedMan.id ? " is-selected" : ""}" data-founder-id="${person.id}">
+                <strong>${person.givenName} ${person.surname}</strong>
+                <span>${person.age} · ${person.occupation}</span>
+              </button>`
+            )
+            .join("")}</div>`;
+
+    const wifeCardsHtml = marriageOptions
+      .map(({ partner, candidate, tradeYears, requiredValue, distanceKm, affordable }) => {
+        const discountText =
+          tradeYears > 0
+            ? `${tradeYears} trade yr${tradeYears === 1 ? "" : "s"} (−${10 - requiredValue})`
+            : "0 trade yrs";
+        const newEtxeName = `${selectedMan.surname} ${candidate.surname}`;
+        return `<button type="button" class="wife-option-card${affordable ? "" : " is-unaffordable"}" data-wife-partner="${partner.id}">
+          <div class="wife-option-top">
+            <div><strong>${candidate.givenName} ${candidate.surname}</strong> <span class="wife-age">${candidate.age} yrs</span></div>
+            <span class="marriage-value-badge${tradeYears > 0 ? " is-discounted" : ""}">Value ${requiredValue}</span>
+          </div>
+          <span class="wife-family-meta">${partner.familyName} · ${partner.placeName} · ${distanceKm.toFixed(1)} km</span>
+          <span class="wife-etxe-preview">New etxe: <strong>${newEtxeName}</strong> · ${discountText}${affordable ? "" : " · Need more stores"}</span>
+        </button>`;
+      })
       .join("");
 
     els.panelContent.innerHTML = `
       <section class="panel-section">
-        <div class="etxe-capacity-card">
-          <strong>Built, not yet opened</strong>
-          <span>This etxe needs a founding couple before people can move into it.</span>
+        <div class="etxe-capacity-card is-stacked">
+          <strong>Built · not yet opened</strong>
+          <span>Choose a founding couple so people can move in.</span>
           <small>Capacity: ${capacity} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
         </div>
       </section>
       <section class="panel-section">
-        <h3>Open this etxe</h3>
-        <p class="muted">Choose a working-age unmarried man from your family who is not already head of another etxe. Then choose a wife family from the regional commerce map.</p>
-        ${eligible.length
-          ? `<label>Founding man<select id="etxe-founder">${options}</select></label>
-             <button id="choose-wife-family" class="primary wide" type="button">Choose wife family</button>`
-          : '<p class="muted">No eligible man is currently available.</p>'}
+        <h3>1. Founding man</h3>
+        ${founderHtml}
+      </section>
+      <section class="panel-section">
+        <h3>2. Choose wife</h3>
+        <p class="muted">Select from the list or tap a ringed family on the map.</p>
+        <div class="wife-option-list">${wifeCardsHtml}</div>
       </section>
     `;
 
-    const button = els.panelContent.querySelector("#choose-wife-family");
-    const select = els.panelContent.querySelector("#etxe-founder");
-    button?.addEventListener("click", () =>
-      handlers.onBeginOpening?.(residence.id, select.value)
-    );
+    els.panelContent.querySelectorAll("[data-founder-id]").forEach((button) => {
+      button.addEventListener("click", () =>
+        handlers.onSelectFounder?.(button.dataset.founderId)
+      );
+    });
+    els.panelContent.querySelectorAll("[data-wife-partner]").forEach((button) => {
+      button.addEventListener("click", () =>
+        handlers.onSelectWife?.(button.dataset.wifePartner)
+      );
+    });
     els.sidePanel.classList.remove("is-hidden");
     return;
   }
@@ -737,7 +793,8 @@ export function openMarriagePanel(
   residenceId,
   manId,
   partnerScenario,
-  handlers = {}
+  handlers = {},
+  options = {}
 ) {
   const residence = state.residences.find((entry) => entry.id === residenceId);
   const man = getLivingPeople(state).find((person) => person.id === manId);
@@ -747,70 +804,104 @@ export function openMarriagePanel(
 
   const tradeYears = getTradeYearsWithFamily(state, partnerScenario.id);
   const requiredValue = getBrideRequiredValue(state, partnerScenario.id);
-  const paymentResources = getMarriagePaymentResources();
+  const distanceKm = getTradeDistanceKm(state, partnerScenario);
+  const resourceIcons = { food: "🌾", wood: "🪵", stone: "🪨", livestock: "🐑" };
 
+  const paymentQuotes = getMarriagePaymentResources().map((resource) => ({
+    resource,
+    icon: resourceIcons[resource] ?? "",
+    label: getResourceLabel(resource),
+    available: state.stores?.[resource] ?? 0,
+    ...getBridePaymentQuote(state, partnerScenario.id, resource)
+  }));
+
+  const requestedQuote = paymentQuotes.find((q) => q.resource === options.paymentResource && q.ok && q.affordable);
+  let selectedPayment =
+    requestedQuote?.resource ??
+    paymentQuotes.find((q) => q.ok && q.affordable && q.overpayValue === 0)?.resource ??
+    paymentQuotes.find((q) => q.ok && q.affordable)?.resource ??
+    paymentQuotes[0]?.resource ??
+    "food";
+
+  const newEtxeName = `${man.surname} ${candidate.surname}`;
   els.panelKicker.textContent = "OPEN ETXE";
-  els.panelTitle.textContent = partnerScenario.familyName;
+  els.panelTitle.textContent = residence.name;
 
-  const paymentOptions = paymentResources
-    .map(
-      (resource) =>
-        `<option value="${resource}">${getResourceLabel(resource)} (${state.stores[resource] ?? 0}) · value ${getResourceValue(resource)}</option>`
-    )
+  const paymentCardsHtml = paymentQuotes
+    .map((quote) => {
+      const isSelected = quote.resource === selectedPayment && quote.affordable;
+      const stockText = quote.affordable
+        ? `Have ${quote.available}`
+        : `Have ${quote.available} · short ${quote.amount - quote.available}`;
+      const overpayText =
+        quote.overpayValue > 0
+          ? `<small class="payment-overpay">Rounds to ${quote.paidValue} val (+${quote.overpayValue})</small>`
+          : "";
+      return `<button type="button" class="payment-option-card${isSelected ? " is-selected" : ""}${quote.affordable ? "" : " is-unaffordable"}" data-payment-resource="${quote.resource}"${quote.affordable ? "" : " disabled"}>
+        <span class="payment-option-head"><span>${quote.icon} ${quote.label}</span><small>val ${quote.resourceValue}</small></span>
+        <strong class="payment-cost">${quote.amount} ${quote.label.toLowerCase()}</strong>
+        <span class="payment-stock">${stockText}</span>
+        ${overpayText}
+      </button>`;
+    })
     .join("");
 
   els.panelContent.innerHTML = `
+    <div class="marriage-back-row">
+      <button id="marriage-back" class="ghost-btn" type="button">← All wives</button>
+      <span class="muted">Tap any ringed family to switch</span>
+    </div>
     <section class="panel-section">
-      <div class="trade-summary">
-        <strong>${candidate.givenName} ${candidate.surname}</strong>
-        <span>${candidate.age} years · from ${partnerScenario.familyName}</span>
-        <span>Will found ${residence.name} with ${man.givenName} ${man.surname}</span>
+      <div class="marriage-couple-card">
+        <span class="marriage-etxe-kicker">NEW ETXE NAME</span>
+        <strong>${newEtxeName}</strong>
+        <span class="marriage-couple-pair">${man.givenName} ${man.surname} (${man.age} · ${man.occupation}) + ${candidate.givenName} ${candidate.surname} (${candidate.age})</span>
+        <span class="marriage-couple-origin">From ${partnerScenario.familyName} · ${partnerScenario.placeName} · ${distanceKm.toFixed(1)} km</span>
+        <span class="marriage-discount-line">Required value ${requiredValue} · Base 10 − ${tradeYears} trade yr${tradeYears === 1 ? "" : "s"} (min 3)</span>
       </div>
     </section>
     <section class="panel-section">
-      <h3>Marriage payment</h3>
-      <p class="muted">Base value 10, reduced by 1 for each distinct year you have traded with this family. You have traded in ${tradeYears} year${tradeYears === 1 ? "" : "s"}, so the required value is ${requiredValue}. Minimum value is 3.</p>
-      <p class="muted">Food = 1 · wood = 2 · stone = 3 · livestock = 3. If the chosen resource cannot match the required value exactly, the next whole unit is charged.</p>
-      <label>Pay with<select id="marriage-payment">${paymentOptions}</select></label>
-      <div id="marriage-quote" class="trade-quote"></div>
-      <button id="marriage-confirm" class="primary wide" type="button">Open etxe and marry</button>
+      <h3>Pay marriage value</h3>
+      <div class="payment-option-grid">${paymentCardsHtml}</div>
+      <button id="marriage-confirm" class="primary wide" type="button"></button>
     </section>
   `;
 
-  const payment = els.panelContent.querySelector("#marriage-payment");
-  const quoteEl = els.panelContent.querySelector("#marriage-quote");
+  const backButton = els.panelContent.querySelector("#marriage-back");
   const confirm = els.panelContent.querySelector("#marriage-confirm");
+  const paymentButtons = [...els.panelContent.querySelectorAll("[data-payment-resource]")];
 
-  const updateQuote = () => {
-    const quote = getBridePaymentQuote(
-      state,
-      partnerScenario.id,
-      payment.value
-    );
-    if (!quote.ok) {
-      quoteEl.textContent = quote.message;
+  const syncSelection = () => {
+    const activeQuote = paymentQuotes.find((q) => q.resource === selectedPayment);
+    paymentButtons.forEach((button) => {
+      const resource = button.dataset.paymentResource;
+      button.classList.toggle("is-selected", resource === selectedPayment && Boolean(activeQuote?.affordable));
+    });
+    if (activeQuote && activeQuote.ok && activeQuote.affordable) {
+      confirm.disabled = false;
+      confirm.textContent = `Open ${newEtxeName} · Pay ${activeQuote.amount} ${activeQuote.label.toLowerCase()}`;
+    } else {
       confirm.disabled = true;
-      return;
+      confirm.textContent = `Not enough stores for value ${requiredValue}`;
     }
-    const extra =
-      quote.overpayValue > 0
-        ? ` Exact value cannot be matched, so ${quote.paidValue} value is paid.`
-        : "";
-    quoteEl.textContent =
-      `Pay ${quote.amount} ${getResourceLabel(payment.value).toLowerCase()} for required value ${quote.requiredValue}.${extra}`;
-    confirm.disabled = !quote.affordable;
   };
 
-  payment.addEventListener("change", updateQuote);
-  confirm.addEventListener("click", () =>
-    handlers.onConfirmMarriage?.(
-      residenceId,
-      manId,
-      partnerScenario.id,
-      payment.value
-    )
+  backButton?.addEventListener("click", () => handlers.onBackToWives?.());
+  paymentButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const resource = button.dataset.paymentResource;
+      const quote = paymentQuotes.find((q) => q.resource === resource);
+      if (!quote?.affordable) return;
+      selectedPayment = resource;
+      handlers.onSelectPayment?.(resource);
+      syncSelection();
+    });
+  });
+  confirm?.addEventListener("click", () =>
+    handlers.onConfirmMarriage?.(residenceId, manId, partnerScenario.id, selectedPayment)
   );
-  updateQuote();
+
+  syncSelection();
   els.sidePanel.classList.remove("is-hidden");
 }
 

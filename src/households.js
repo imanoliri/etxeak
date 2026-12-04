@@ -10,6 +10,7 @@ import {
   TRADEABLE_RESOURCES,
   getResourceLabel,
   getResourceValue,
+  getTradeDistanceKm,
   getTradeYearsWithFamily
 } from "./commerce.js";
 import { ensureLivestockState, removeLivestock } from "./livestock.js";
@@ -232,6 +233,58 @@ export function establishEtxeWithMarriage(
 
 export function getMarriagePaymentResources() {
   return TRADEABLE_RESOURCES.filter((resource) => RESOURCE_VALUES[resource]);
+}
+
+export function getMarriageOptions(state, partnerScenarios = []) {
+  if (!state) return [];
+
+  const resources = getMarriagePaymentResources();
+  const options = [];
+
+  for (const partner of partnerScenarios ?? []) {
+    if (!partner || partner.id === state.scenarioId) continue;
+
+    const candidate = getMarriageCandidate(state, partner);
+    if (!isEligibleFoundingSpouse(candidate)) continue;
+
+    const tradeYears = getTradeYearsWithFamily(state, partner.id);
+    const requiredValue = getBrideRequiredValue(state, partner.id);
+    const distanceKm = getTradeDistanceKm(state, partner);
+
+    const paymentQuotes = resources.map((resource) => ({
+      resource,
+      label: getResourceLabel(resource),
+      available: state.stores?.[resource] ?? 0,
+      ...getBridePaymentQuote(state, partner.id, resource)
+    }));
+
+    const affordable = paymentQuotes.some((quote) => quote.ok && quote.affordable);
+    const defaultPaymentResource =
+      paymentQuotes.find((quote) => quote.ok && quote.affordable && quote.overpayValue === 0)?.resource ??
+      paymentQuotes.find((quote) => quote.ok && quote.affordable)?.resource ??
+      paymentQuotes[0]?.resource ??
+      "food";
+
+    options.push({
+      partner,
+      candidate,
+      tradeYears,
+      requiredValue,
+      distanceKm,
+      paymentQuotes,
+      affordable,
+      defaultPaymentResource
+    });
+  }
+
+  options.sort(
+    (a, b) =>
+      a.requiredValue - b.requiredValue ||
+      a.distanceKm - b.distanceKm ||
+      a.partner.familyName.localeCompare(b.partner.familyName)
+  );
+
+  return options;
 }
 
 export function getEtxeHouseholdSummary(state, residenceId) {

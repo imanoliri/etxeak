@@ -11,6 +11,7 @@ import {
   getEligibleEtxeFounders,
   getEtxeHouseholdSummary,
   getFamilyEtxeSummaries,
+  getMarriageOptions,
   isEligibleFoundingSpouse,
   validateEtxeFounder
 } from "../src/households.js";
@@ -230,4 +231,31 @@ test("etxe household browser lists each etxe, tracks living residents across mov
   assert.equal(etxe2.population, 2);
   assert.equal(etxe2.residents.some((p) => p.id === mover.id), false);
   assert.ok(state.people.some((p) => p.id === mover.id && !p.alive));
+});
+
+test("getMarriageOptions excludes player family, sorts discounted/closest partners first, and picks exact affordable payment", () => {
+  const state = createGame(STARTING_SCENARIOS[0]); // Irizar Etxezarreta
+  const tradedPartner = STARTING_SCENARIOS[2];
+  state.commerce.tradeYearsByPartner[tradedPartner.id] = [1100, 1101, 1102];
+  state.stores.food = 10;
+  state.stores.wood = 0;
+  state.stores.stone = 2;
+
+  const options = getMarriageOptions(state, STARTING_SCENARIOS);
+  assert.equal(options.length, STARTING_SCENARIOS.length - 1);
+  assert.equal(options.some((opt) => opt.partner.id === state.scenarioId), false);
+
+  const first = options[0];
+  assert.equal(first.partner.id, tradedPartner.id);
+  assert.equal(first.tradeYears, 3);
+  assert.equal(first.requiredValue, 7);
+  assert.equal(first.affordable, true);
+  assert.equal(first.defaultPaymentResource, "food");
+
+  for (let i = 1; i < options.length - 1; i += 1) {
+    assert.equal(options[i].requiredValue <= options[i + 1].requiredValue, true);
+    if (options[i].requiredValue === options[i + 1].requiredValue) {
+      assert.equal(options[i].distanceKm <= options[i + 1].distanceKm, true);
+    }
+  }
 });

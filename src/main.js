@@ -3,7 +3,14 @@ import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
 import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
 import { tradeWithFamily } from "./commerce.js";
-import { establishEtxeWithMarriage, isEligibleFoundingSpouse, getMarriageCandidate, validateEtxeFounder } from "./households.js";
+import {
+  establishEtxeWithMarriage,
+  getEligibleEtxeFounders,
+  getMarriageCandidate,
+  getMarriageOptions,
+  isEligibleFoundingSpouse,
+  validateEtxeFounder
+} from "./households.js";
 import {
   advanceSeason,
   createGame,
@@ -17,6 +24,7 @@ import {
   clearOtherFamilies,
   clearPlacementTerrain,
   clearScenarioPreviews,
+  closeMapPopups,
   createMap,
   focusOn,
   renderGameState,
@@ -24,6 +32,7 @@ import {
   renderOtherFamilies,
   renderPortSites,
   showCommercePartners,
+  showMarriagePartners,
   showPlacementTerrain,
   showScenarioPreviews
 } from "./map.js";
@@ -96,8 +105,15 @@ bindStaticActions({
   onCancelPlacement: cancelPlacement,
   onClosePanel: () => {
     familyPanelOpen = false;
+    if (pendingEtxeOpening) {
+      clearExternalFamilyMode();
+    }
   }
 });
+
+function getPartnerFamilies() {
+  return STARTING_SCENARIOS.map((scenario) => getPartnerFamily(state, scenario.id, STARTING_SCENARIOS));
+}
 
 renderScenarioSelection(STARTING_SCENARIOS, startScenario);
 showScenarioPreviews(mapContext, STARTING_SCENARIOS, startScenario);
@@ -134,6 +150,14 @@ function refresh() {
       selectedFamilyEtxeId = state.residences[0]?.id ?? null;
     }
     openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
+  } else if (pendingEtxeOpening) {
+    const residence = state.residences.find((entry) => entry.id === pendingEtxeOpening.residenceId);
+    if (!residence || residence.opened) {
+      clearExternalFamilyMode(false);
+      closePanel();
+    } else {
+      openUnopenedEtxeFlow(residence.id, { preserveSelection: true, fit: false });
+    }
   }
 }
 
@@ -149,10 +173,22 @@ function refreshMap() {
   renderGameState(mapContext, state, {
     onResidence: (residenceId) => {
       familyPanelOpen = false;
-      openResidencePanel(state, residenceId, residenceHandlers);
+      const residence = state.residences.find((entry) => entry.id === residenceId);
+      if (!residence) return;
+      if (!residence.opened) {
+        openUnopenedEtxeFlow(residence.id);
+        return;
+      }
+      if (pendingEtxeOpening) {
+        clearExternalFamilyMode(false);
+      }
+      openResidencePanel(state, residence.id, residenceHandlers);
     },
     onAsset: (assetId) => {
       familyPanelOpen = false;
+      if (pendingEtxeOpening) {
+        clearExternalFamilyMode(false);
+      }
       openAssetPanel(state, assetId);
     },
     seasonSummary: lastSeasonSummary
@@ -172,6 +208,13 @@ const familyHandlers = {
     const residence = state?.residences?.find((entry) => entry.id === residenceId);
     if (!residence) return;
     familyPanelOpen = false;
+    if (!residence.opened) {
+      openUnopenedEtxeFlow(residence.id);
+      return;
+    }
+    if (pendingEtxeOpening) {
+      clearExternalFamilyMode(false);
+    }
     focusOn(mapContext, residence.coords, 13);
     openResidencePanel(state, residence.id, residenceHandlers);
   },
@@ -195,47 +238,95 @@ const familyHandlers = {
 };
 
 const residenceHandlers = {
-  onBeginOpening(residenceId, manId) {
-    beginEtxeOpening(residenceId, manId);
+  onSelectFounder(manId) {
+    if (!state || !pendingEtxeOpening) return;
+    const man = state.people.find((person) => person.id === manId && person.alive);
+    if (!validateEtxeFounder(man).ok) return;
+    pendingEtxeOpening.manId = man.id;
+    openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true, fit: false });
+  },
+  onSelectWife(scenarioId) {
+    handleSelectMarriagePartner(scenarioId);
   }
 };
 
-function beginEtxeOpening(residenceId, manId) {
+function openUnopenedEtxeFlow(residenceId, { preserveSelection = false, fit = true } = {}) {
   if (!state) return;
+  const residence = state.residences.find((entry) => entry.id === residenceId);
+  if (!residence || residence.opened) return;
 
-  const man = state.people.find((person) => person.id === manId && person.alive);
-  const founderCheck = validateEtxeFounder(man);
-  if (!founderCheck.ok) {
-    showToast(founderCheck.message);
-    openResidencePanel(state, residenceId, residenceHandlers);
+  closeMapPopups(mapContext);
+  cancelPlacement();
+  commerceMode = false;
+  setCommerceActive(false);
+
+  const eligible = getEligibleEtxeFounders(state);
+  if (!eligible.length) {
+    clearExternalFamilyMode(false);
+    openResidencePanel(state, residenceId, {}, { partnerScenarios: [] });
     return;
   }
 
-  cancelPlacement();
-  commerceMode = false;
-  pendingEtxeOpening = { residenceId, manId };
+  const prev = preserveSelection && pendingEtxeOpening?.residenceId === residenceId ? pendingEtxeOpening : null;
+  const manId = prev && eligible.some((person) => person.id === prev.manId) ? prev.manId : eligible[0].id;
+  const partnerFamilies = getPartnerFamilies();
+  const partnerId =
+    prev && prev.partnerId && partnerFamilies.some((partner) => partner.id === prev.partnerId && partner.id !== state.scenarioId)
+      ? prev.partnerId
+      : null;
+
+  pendingEtxeOpening = {
+    residenceId,
+    manId,
+    partnerId,
+    paymentResource: prev?.paymentResource ?? null
+  };
+
+  const marriageOptions = getMarriageOptions(state, partnerFamilies);
   clearOtherFamilies(mapContext);
-  setCommerceActive(true);
-  showCommercePartners(
-    mapContext,
-    STARTING_SCENARIOS.map((scenario) => getPartnerFamily(state, scenario.id, STARTING_SCENARIOS)),
-    state.scenarioId,
-    state,
-    openMarriagePartner
-  );
-  showToast("Choose the family the wife will come from.");
+  showMarriagePartners(mapContext, marriageOptions, state, handleSelectMarriagePartner, {
+    selectedScenarioId: pendingEtxeOpening.partnerId,
+    fit
+  });
+
+  if (pendingEtxeOpening.partnerId) {
+    const partner = getPartnerFamily(state, pendingEtxeOpening.partnerId, STARTING_SCENARIOS);
+    if (partner && partner.id !== state.scenarioId) {
+      openMarriagePanel(
+        state,
+        pendingEtxeOpening.residenceId,
+        pendingEtxeOpening.manId,
+        partner,
+        {
+          onBackToWives: handleBackToWives,
+          onSelectPayment: (resource) => {
+            if (pendingEtxeOpening) pendingEtxeOpening.paymentResource = resource;
+          },
+          onConfirmMarriage: handleConfirmMarriage
+        },
+        { paymentResource: pendingEtxeOpening.paymentResource }
+      );
+      return;
+    }
+    pendingEtxeOpening.partnerId = null;
+  }
+
+  openResidencePanel(state, residenceId, residenceHandlers, {
+    selectedManId: pendingEtxeOpening.manId,
+    partnerScenarios: partnerFamilies
+  });
 }
 
-function openMarriagePartner(scenarioId) {
+function handleSelectMarriagePartner(scenarioId) {
   if (!state || !pendingEtxeOpening) return;
 
+  closeMapPopups(mapContext);
   const man = state.people.find((person) => person.id === pendingEtxeOpening.manId && person.alive);
   const founderCheck = validateEtxeFounder(man);
   if (!founderCheck.ok) {
     const residenceId = pendingEtxeOpening.residenceId;
     showToast(founderCheck.message);
-    clearExternalFamilyMode();
-    openResidencePanel(state, residenceId, residenceHandlers);
+    openUnopenedEtxeFlow(residenceId, { preserveSelection: false, fit: false });
     return;
   }
 
@@ -248,13 +339,35 @@ function openMarriagePartner(scenarioId) {
     return;
   }
 
+  pendingEtxeOpening.partnerId = scenarioId;
+  pendingEtxeOpening.paymentResource = null;
+
+  const marriageOptions = getMarriageOptions(state, getPartnerFamilies());
+  showMarriagePartners(mapContext, marriageOptions, state, handleSelectMarriagePartner, {
+    selectedScenarioId: scenarioId,
+    fit: false
+  });
+
   openMarriagePanel(
     state,
     pendingEtxeOpening.residenceId,
     pendingEtxeOpening.manId,
     partner,
-    { onConfirmMarriage: handleConfirmMarriage }
+    {
+      onBackToWives: handleBackToWives,
+      onSelectPayment: (resource) => {
+        if (pendingEtxeOpening) pendingEtxeOpening.paymentResource = resource;
+      },
+      onConfirmMarriage: handleConfirmMarriage
+    }
   );
+}
+
+function handleBackToWives() {
+  if (!state || !pendingEtxeOpening) return;
+  pendingEtxeOpening.partnerId = null;
+  pendingEtxeOpening.paymentResource = null;
+  openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true, fit: false });
 }
 
 function handleConfirmMarriage(
@@ -323,9 +436,13 @@ function handleMapClick(coords) {
 
 function toggleCommerce() {
   if (!state) return;
-  if (commerceMode || pendingEtxeOpening) {
+  if (commerceMode) {
     clearExternalFamilyMode();
     return;
+  }
+  if (pendingEtxeOpening) {
+    clearExternalFamilyMode(false);
+    closePanel();
   }
 
   cancelPlacement();
@@ -334,7 +451,7 @@ function toggleCommerce() {
   setCommerceActive(true);
   showCommercePartners(
     mapContext,
-    STARTING_SCENARIOS.map((scenario) => getPartnerFamily(state, scenario.id, STARTING_SCENARIOS)),
+    getPartnerFamilies(),
     state.scenarioId,
     state,
     openTradePartner
