@@ -1,4 +1,5 @@
 import { ensureLivestockState } from "./livestock.js";
+import { ensureChronicleState } from "./chronicles.js";
 
 export const SAVE_FORMAT = "etxeak-save";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -14,6 +15,10 @@ export function exportSavePayload(state, meta = {}) {
   snapshot.seedReserve = Math.max(0, Math.trunc(snapshot.seedReserve ?? 0));
   snapshot.roads = Array.isArray(snapshot.roads) ? snapshot.roads : [];
   ensureLivestockState(snapshot);
+  ensureChronicleState(snapshot);
+  if (Array.isArray(snapshot.neighbors)) {
+    snapshot.neighbors.forEach((neighbor) => ensureChronicleState(neighbor));
+  }
 
   return {
     format: SAVE_FORMAT,
@@ -201,6 +206,7 @@ export function parseAndValidateSave(rawInput) {
   cloned.counters ??= {};
   cloned.counters.road ??= cloned.roads.length + 1;
   ensureLivestockState(cloned);
+  ensureChronicleState(cloned);
   if (Array.isArray(cloned.neighbors)) {
     cloned.neighbors.forEach((neighbor) => {
       neighbor.seedReserve = Math.max(0, Math.trunc(neighbor.seedReserve ?? 0));
@@ -208,6 +214,7 @@ export function parseAndValidateSave(rawInput) {
       neighbor.counters ??= {};
       neighbor.counters.road ??= neighbor.roads.length + 1;
       ensureLivestockState(neighbor);
+      ensureChronicleState(neighbor);
     });
   }
 

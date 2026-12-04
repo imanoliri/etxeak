@@ -35,6 +35,13 @@ import {
 import { computeSeasonDialState } from "./season-dial.js";
 import { evaluateAllMineralDeposits, evaluateAllPortSites } from "./geography.js";
 import { getMapPeoplePlacements } from "./map-people.js";
+import {
+  EVENT_CATEGORIES,
+  OCCUPATION_COLORS,
+  buildLifeTimelineData,
+  formatChronicleDate,
+  queryChronicleEvents
+} from "./chronicles.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -53,11 +60,15 @@ const els = {
   familyButton: document.querySelector("#family-button"),
   buildButton: document.querySelector("#build-button"),
   commerceButton: document.querySelector("#commerce-button"),
+  chronicleButton: document.querySelector("#chronicle-button"),
   saveButton: document.querySelector("#save-button"),
   setupLoadSaveButton: document.querySelector("#setup-load-save-button"),
   loadSaveInput: document.querySelector("#load-save-input"),
   slaughterButton: document.querySelector("#slaughter-button"),
   nextSeasonButton: document.querySelector("#next-season-button"),
+  chronicleOverlay: document.querySelector("#chronicle-overlay"),
+  chronicleContent: document.querySelector("#chronicle-content"),
+  closeChronicle: document.querySelector("#close-chronicle"),
   sidePanel: document.querySelector("#side-panel"),
   panelKicker: document.querySelector("#panel-kicker"),
   panelTitle: document.querySelector("#panel-title"),
@@ -81,7 +92,18 @@ export function bindStaticActions(handlers) {
   els.familyButton.addEventListener("click", handlers.onFamily);
   els.buildButton.addEventListener("click", handlers.onBuild);
   els.commerceButton.addEventListener("click", handlers.onCommerce);
+  els.chronicleButton?.addEventListener("click", handlers.onOpenChronicle);
   els.saveButton?.addEventListener("click", handlers.onOpenSave);
+  els.closeChronicle?.addEventListener("click", () => {
+    closeChronicleModal();
+    handlers.onCloseChronicle?.();
+  });
+  els.chronicleOverlay?.addEventListener("click", (event) => {
+    if (event.target === els.chronicleOverlay) {
+      closeChronicleModal();
+      handlers.onCloseChronicle?.();
+    }
+  });
   els.setupLoadSaveButton?.addEventListener("click", () => {
     triggerLoadSavePicker();
   });
@@ -896,7 +918,10 @@ export function openPersonPanel(state, personId, handlers = {}, seasonSummary = 
       <div class="person-status-card">
         <strong>${statusText}</strong>
         <span class="muted">${roleHint}</span>
-        ${residenceButtonHtml}
+        <div class="person-status-actions">
+          ${residenceButtonHtml}
+          <button type="button" class="ghost-btn" data-open-chronicle="${person.id}">Life chronicle</button>
+        </div>
       </div>
     </section>
     <section class="panel-section">
@@ -920,8 +945,222 @@ export function openPersonPanel(state, personId, handlers = {}, seasonSummary = 
     handlers.onOpenResidence?.(event.currentTarget.dataset.openResidence);
   });
 
+  els.panelContent.querySelector("[data-open-chronicle]")?.addEventListener("click", (event) => {
+    handlers.onOpenChronicle?.(event.currentTarget.dataset.openChronicle);
+  });
+
   els.sidePanel.classList.remove("is-hidden");
   return true;
+}
+
+function escapeSvgText(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function renderLifeTimelineSvg(state, timeline, selectedPersonId = "all") {
+  const labelWidth = 148;
+  const rightPad = 24;
+  const trackHeight = 30;
+  const headerHeight = 26;
+  const bottomPad = 14;
+  const totalTicks = Math.max(4, timeline.endTick - timeline.startTick);
+  const pxPerTick = Math.max(12, Math.min(44, Math.floor(660 / totalTicks)));
+  const plotWidth = Math.max(360, totalTicks * pxPerTick);
+  const svgWidth = labelWidth + plotWidth + rightPad;
+  const svgHeight = headerHeight + Math.max(1, timeline.rows.length) * trackHeight + bottomPad;
+  const tickToX = (tick) =>
+    labelWidth + ((tick - timeline.startTick) / totalTicks) * plotWidth;
+
+  const axisHtml = timeline.yearTicks
+    .map(({ year, tick }) => {
+      const x = tickToX(tick).toFixed(1);
+      return `<g class="chronicle-axis-tick">
+        <line x1="${x}" y1="${headerHeight - 4}" x2="${x}" y2="${svgHeight - bottomPad}" />
+        <text x="${x}" y="15" text-anchor="middle">${year}</text>
+      </g>`;
+    })
+    .join("");
+
+  const presentX = tickToX(timeline.currentTick).toFixed(1);
+  const rowsHtml = timeline.rows
+    .map((row, rowIndex) => {
+      const y = headerHeight + rowIndex * trackHeight;
+      const barY = y + 6;
+      const barH = 16;
+      const midY = barY + barH / 2;
+      const isSelected = selectedPersonId === row.person.id;
+      const nameText = `${row.person.givenName}${row.alive ? ` (${row.person.age})` : ` †${row.diedYear ?? ""}`}`;
+
+      const barsHtml = row.spells
+        .map((spell) => {
+          const x1 = tickToX(spell.startTick);
+          const x2 = tickToX(spell.endTick);
+          const w = Math.max(6, x2 - x1);
+          const color = OCCUPATION_COLORS[spell.occupation] ?? OCCUPATION_COLORS.Unassigned;
+          const safeTitle = escapeSvgText(
+            `${row.person.givenName} ${row.person.surname}: ${spell.occupation} (${spell.startLabel} – ${spell.endLabel})`
+          );
+          const textHtml =
+            w >= 54
+              ? `<text x="${(x1 + 5).toFixed(1)}" y="${midY + 3.5}" class="chronicle-bar-label">${escapeSvgText(spell.occupation)}</text>`
+              : "";
+          return `<g class="chronicle-spell">
+            <rect x="${x1.toFixed(1)}" y="${barY}" width="${w.toFixed(1)}" height="${barH}" rx="4" fill="${color}" />
+            ${textHtml}
+            <title>${safeTitle}</title>
+          </g>`;
+        })
+        .join("");
+
+      const eventsHtml = row.events
+        .map((ev) => {
+          const cx = tickToX(ev.tick);
+          const meta = EVENT_CATEGORIES[ev.category] ?? EVENT_CATEGORIES.household;
+          const tip = escapeSvgText(`${formatChronicleDate(ev.year, ev.seasonIndex)} · ${ev.text}`);
+          if (ev.category === "birth") {
+            return `<polygon points="${cx.toFixed(1)},${midY - 5} ${(cx + 5).toFixed(1)},${midY} ${cx.toFixed(1)},${midY + 5} ${(cx - 5).toFixed(1)},${midY}" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.4"><title>${tip}</title></polygon>`;
+          }
+          if (ev.category === "death") {
+            return `<g class="chronicle-pin-death">
+              <circle cx="${cx.toFixed(1)}" cy="${midY}" r="5" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.3" />
+              <path d="M${(cx - 2.3).toFixed(1)} ${midY - 2.3}L${(cx + 2.3).toFixed(1)} ${midY + 2.3}M${(cx + 2.3).toFixed(1)} ${midY - 2.3}L${(cx - 2.3).toFixed(1)} ${midY + 2.3}" stroke="#fbf8f1" stroke-width="1.4" />
+              <title>${tip}</title>
+            </g>`;
+          }
+          return `<circle cx="${cx.toFixed(1)}" cy="${midY}" r="4.2" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.3"><title>${tip}</title></circle>`;
+        })
+        .join("");
+
+      return `<g class="chronicle-svg-row${isSelected ? " is-selected" : ""}${row.alive ? "" : " is-deceased"}" data-timeline-person="${escapeSvgText(row.person.id)}" role="button" tabindex="0">
+        <rect x="0" y="${y}" width="${svgWidth}" height="${trackHeight}" class="chronicle-row-bg" />
+        <text x="10" y="${midY + 4}" class="chronicle-person-label">${escapeSvgText(nameText)}<title>${escapeSvgText(`${row.person.givenName} ${row.person.surname} — click to filter events`)}</title></text>
+        <line x1="${labelWidth}" y1="${midY}" x2="${svgWidth - rightPad}" y2="${midY}" class="chronicle-row-guide" />
+        ${barsHtml}
+        ${eventsHtml}
+      </g>`;
+    })
+    .join("");
+
+  return `<svg class="chronicle-svg" viewBox="0 0 ${svgWidth} ${svgHeight}" width="${svgWidth}" height="${svgHeight}" role="img" aria-label="Combined family life and occupation timeline">
+    ${axisHtml}
+    ${rowsHtml}
+    <line x1="${presentX}" y1="${headerHeight - 6}" x2="${presentX}" y2="${svgHeight - bottomPad}" class="chronicle-present-line" />
+  </svg>`;
+}
+
+export function openChronicleModal(state, handlers = {}, filters = {}) {
+  if (!els.chronicleOverlay || !els.chronicleContent || !state) return;
+
+  const personId = filters.personId ?? "all";
+  const categoryGroup = filters.categoryGroup ?? "all";
+  const timeline = buildLifeTimelineData(state);
+  const events = queryChronicleEvents(state, { personId, categoryGroup });
+  const peopleMap = new Map((state.people ?? []).map((person) => [person.id, person]));
+
+  const occupationLegend = Object.entries(OCCUPATION_COLORS)
+    .map(
+      ([label, color]) =>
+        `<span class="chronicle-legend-item"><i style="background:${color}"></i>${label}</span>`
+    )
+    .join("");
+
+  const personOptionsHtml = [
+    `<option value="all" ${personId === "all" ? "selected" : ""}>All family (${timeline.rows.length})</option>`,
+    ...timeline.rows.map(
+      ({ person, alive }) =>
+        `<option value="${person.id}" ${personId === person.id ? "selected" : ""}>${person.givenName} ${person.surname}${alive ? "" : " †"}</option>`
+    )
+  ].join("");
+
+  const eventsHtml = events.length
+    ? events
+        .map((ev) => {
+          const cat = EVENT_CATEGORIES[ev.category] ?? EVENT_CATEGORIES.household;
+          const chipsHtml = (ev.personIds ?? [])
+            .map((id) => peopleMap.get(id))
+            .filter(Boolean)
+            .map(
+              (person) =>
+                `<button type="button" class="chronicle-person-chip${personId === person.id ? " is-active" : ""}" data-chronicle-chip="${person.id}">${person.givenName}</button>`
+            )
+            .join("");
+          return `<article class="chronicle-entry">
+            <div class="chronicle-entry-meta">
+              <span class="chronicle-date">${formatChronicleDate(ev.year, ev.seasonIndex)}</span>
+              <span class="chronicle-cat" style="background:${cat.color}">${cat.label}</span>
+              ${chipsHtml}
+            </div>
+            <p>${escapeSvgText(ev.text)}</p>
+          </article>`;
+        })
+        .join("")
+    : '<p class="muted">No chronicle events match the current filter.</p>';
+
+  els.chronicleContent.innerHTML = `
+    <section class="chronicle-section">
+      <div class="chronicle-section-head">
+        <h3>Combined life &amp; occupation timeline</h3>
+        <span class="muted">Click a person row to filter events · hover bars or pins for dates</span>
+      </div>
+      <div class="chronicle-legend">${occupationLegend}</div>
+      <div class="chronicle-graph-wrap">${renderLifeTimelineSvg(state, timeline, personId)}</div>
+    </section>
+    <section class="chronicle-section">
+      <div class="chronicle-filters">
+        <label class="chronicle-person-select">
+          Person
+          <select data-chronicle-person>${personOptionsHtml}</select>
+        </label>
+        <div class="chronicle-group-tabs" role="group" aria-label="Event category filter">
+          <button type="button" class="chronicle-tab${categoryGroup === "all" ? " is-active" : ""}" data-chronicle-group="all">All</button>
+          <button type="button" class="chronicle-tab${categoryGroup === "people" ? " is-active" : ""}" data-chronicle-group="people">People</button>
+          <button type="button" class="chronicle-tab${categoryGroup === "economy" ? " is-active" : ""}" data-chronicle-group="economy">Economy &amp; Build</button>
+        </div>
+        <span class="chronicle-count muted">${events.length} event${events.length === 1 ? "" : "s"}</span>
+      </div>
+      <div class="chronicle-list">${eventsHtml}</div>
+    </section>
+  `;
+
+  els.chronicleContent.querySelector("[data-chronicle-person]")?.addEventListener("change", (event) => {
+    handlers.onChangeFilter?.({ personId: event.target.value, categoryGroup });
+  });
+
+  els.chronicleContent.querySelectorAll("[data-chronicle-group]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onChangeFilter?.({ personId, categoryGroup: button.dataset.chronicleGroup });
+    });
+  });
+
+  els.chronicleContent.querySelectorAll("[data-timeline-person]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const clickedId = row.dataset.timelinePerson;
+      handlers.onChangeFilter?.({
+        personId: personId === clickedId ? "all" : clickedId,
+        categoryGroup
+      });
+    });
+  });
+
+  els.chronicleContent.querySelectorAll("[data-chronicle-chip]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const clickedId = chip.dataset.chronicleChip;
+      handlers.onChangeFilter?.({
+        personId: personId === clickedId ? "all" : clickedId,
+        categoryGroup
+      });
+    });
+  });
+
+  els.chronicleOverlay.classList.remove("is-hidden");
+}
+
+export function closeChronicleModal() {
+  els.chronicleOverlay?.classList.add("is-hidden");
 }
 
 function setMarriagePanelMode(active) {

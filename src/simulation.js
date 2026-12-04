@@ -8,6 +8,12 @@ import {
 } from "./roads.js";
 import { pickNewbornGivenName } from "./names.js";
 import {
+  closeOccupationSpell,
+  ensureChronicleState,
+  recordChronicleEvent,
+  recordOccupationSpell
+} from "./chronicles.js";
+import {
   addNewbornLivestock,
   ageLivestockOneYear,
   ensureLivestockState,
@@ -159,6 +165,13 @@ export function createGame(scenario, options = {}) {
     state.neighbors = createNeighborStates(scenario, options.scenarios ?? STARTING_SCENARIOS);
   }
 
+  ensureChronicleState(state);
+  recordChronicleEvent(state, {
+    category: "household",
+    personIds: state.residences[0]?.headPersonIds ?? [],
+    text: `${state.familyName} chronicle begins in ${state.placeName}.`
+  });
+
   return state;
 }
 
@@ -255,6 +268,7 @@ export function setOccupation(state, personId, occupation) {
   if (!OCCUPATIONS.includes(occupation)) return false;
   const person = state.people.find((entry) => entry.id === personId && entry.alive);
   if (!person || !canWork(person)) return false;
+  const previous = person.occupation;
 
   if (
     occupation === "Builder" &&
@@ -267,6 +281,14 @@ export function setOccupation(state, personId, occupation) {
   }
 
   person.occupation = occupation;
+  if (previous !== occupation) {
+    recordOccupationSpell(state, person, occupation);
+    recordChronicleEvent(state, {
+      category: "occupation",
+      personIds: [person.id],
+      text: `${person.givenName} ${person.surname} became ${occupation === "Unassigned" ? "unassigned" : `a ${occupation}`}.`
+    });
+  }
   return true;
 }
 
@@ -279,6 +301,11 @@ export function movePerson(state, personId, residenceId) {
   if (!residence.opened) return false;
   if (!hasResidenceCapacity(state, residenceId)) return false;
   person.residenceId = residenceId;
+  recordChronicleEvent(state, {
+    category: "move",
+    personIds: [person.id],
+    text: `${person.givenName} ${person.surname} moved to ${residence.name}.`
+  });
   return true;
 }
 
@@ -310,6 +337,10 @@ export function slaughterAnimal(state) {
   state.history.push({
     year: state.date.year,
     season: "Autumn",
+    text: message
+  });
+  recordChronicleEvent(state, {
+    category: "livestock",
     text: message
   });
 
@@ -562,17 +593,26 @@ function resolveLivestockBirths(state, workedPastures, messages) {
     addNewbornLivestock(state, random(state) < 0.5 ? "F" : "M");
   }
   if (births > 0) {
-    messages.push(`${births} lamb${births === 1 ? " was" : "s were"} born in spring.`);
+    const birthText = `${births} lamb${births === 1 ? " was" : "s were"} born in spring.`;
+    messages.push(birthText);
+    recordChronicleEvent(state, {
+      category: "livestock",
+      text: birthText
+    });
   }
 }
 
 function resolveAnnualLivestockAging(state, messages) {
   const result = ageLivestockOneYear(state);
   if (result.matured > 0) {
-    messages.push(`${result.matured} sheep matured into breeding-age adults.`);
+    const maturedText = `${result.matured} sheep matured into breeding-age adults.`;
+    messages.push(maturedText);
+    recordChronicleEvent(state, { category: "livestock", text: maturedText });
   }
   if (result.becameOld > 0) {
-    messages.push(`${result.becameOld} sheep entered old age.`);
+    const oldText = `${result.becameOld} sheep entered old age.`;
+    messages.push(oldText);
+    recordChronicleEvent(state, { category: "livestock", text: oldText });
   }
 }
 
@@ -728,18 +768,19 @@ function resolveProjects(state, messages, activities) {
     const applied = appliedBuilders.length;
     project.progress += applied;
 
+    const builderIds = appliedBuilders.map((person) => person.id);
     activities.push({
       targetType: "project",
       targetId: project.id,
       label: project.name,
       coords: [...project.coords],
       workers: applied,
-      workerIds: appliedBuilders.map((person) => person.id)
+      workerIds: builderIds
     });
     messages.push(`${project.name}: +${applied} construction work.`);
 
     if (project.progress >= project.workRequired) {
-      completeProject(state, project, messages);
+      completeProject(state, project, messages, builderIds);
     }
   }
 
@@ -769,13 +810,19 @@ function restoreIdleBuilders(state, messages) {
     if (nextOccupation !== "Unassigned") {
       person.lastNonBuilderOccupation = nextOccupation;
     }
-    messages.push(
-      `${person.givenName} finished construction and returned to work as a ${nextOccupation}.`
-    );
+    const text = `${person.givenName} finished construction and returned to work as a ${nextOccupation}.`;
+    messages.push(text);
+    recordOccupationSpell(state, person, nextOccupation);
+    recordChronicleEvent(state, {
+      category: "occupation",
+      personIds: [person.id],
+      text
+    });
   }
 }
 
-function completeProject(state, project, messages) {
+function completeProject(state, project, messages, builderIds = []) {
+  const startMsgCount = messages.length;
   if (project.type === "etxe") {
     const residence = {
       id: `etxe-${state.counters.residence++}`,
@@ -882,6 +929,14 @@ function completeProject(state, project, messages) {
     messages.push("Road segment completed, expanding build reach.");
   }
 
+  for (let i = startMsgCount; i < messages.length; i += 1) {
+    recordChronicleEvent(state, {
+      category: "build",
+      personIds: builderIds,
+      text: messages[i]
+    });
+  }
+
   state.projects = state.projects.filter((entry) => entry.id !== project.id);
 }
 
@@ -899,9 +954,12 @@ function resolveConsumption(state, messages) {
     state.foodSecurity.shortageSeasonsThisYear += 1;
     state.foodSecurity.shortageFoodThisYear += shortage;
     const seasons = state.foodSecurity.shortageSeasonsThisYear;
-    messages.push(
-      `Food shortage: ${shortage} food missing this season. Hunger has affected ${seasons} season${seasons === 1 ? "" : "s"} this year; mortality risk is higher and births are less likely at year end.`
-    );
+    const shortageText = `Food shortage: ${shortage} food missing this season. Hunger has affected ${seasons} season${seasons === 1 ? "" : "s"} this year; mortality risk is higher and births are less likely at year end.`;
+    messages.push(shortageText);
+    recordChronicleEvent(state, {
+      category: "shortage",
+      text: shortageText
+    });
   }
 }
 
@@ -910,16 +968,26 @@ function resolveAnnualDemography(state, messages) {
   const shortageSeasons = state.foodSecurity?.shortageSeasonsThisYear ?? 0;
 
   if (shortageSeasons > 0) {
-    messages.push(
-      `Year-end hunger: ${shortageSeasons} shortage season${shortageSeasons === 1 ? "" : "s"} increased mortality risk and reduced the household birth chance.`
-    );
+    const hungerText = `Year-end hunger: ${shortageSeasons} shortage season${shortageSeasons === 1 ? "" : "s"} increased mortality risk and reduced the household birth chance.`;
+    messages.push(hungerText);
+    recordChronicleEvent(state, {
+      category: "shortage",
+      text: hungerText
+    });
   }
 
   livingBefore.forEach((person) => {
     person.age += 1;
     if (person.age === WORK_AGE && person.occupation === "Unassigned") {
       person.occupation = chooseAutomaticOccupation(state, person);
-      messages.push(`${person.givenName} reached working age and became a ${person.occupation}.`);
+      const text = `${person.givenName} reached working age and became a ${person.occupation}.`;
+      messages.push(text);
+      recordOccupationSpell(state, person, person.occupation);
+      recordChronicleEvent(state, {
+        category: "occupation",
+        personIds: [person.id],
+        text: `${person.givenName} ${person.surname} reached working age and became a ${person.occupation}.`
+      });
     }
   });
 
@@ -927,7 +995,15 @@ function resolveAnnualDemography(state, messages) {
     const deathChance = annualDeathChance(person.age, shortageSeasons);
     if (random(state) < deathChance) {
       person.alive = false;
+      person.diedYear = state.date.year;
+      person.diedSeasonIndex = state.date.seasonIndex;
+      closeOccupationSpell(state, person.id);
       messages.push(`${person.givenName} died at age ${person.age}.`);
+      recordChronicleEvent(state, {
+        category: "death",
+        personIds: [person.id],
+        text: `${person.givenName} ${person.surname} died at age ${person.age}.`
+      });
     }
   }
 
@@ -956,6 +1032,7 @@ function resolveAnnualDemography(state, messages) {
       surname: headFather.surname,
       sex,
       age: 0,
+      bornYear: state.date.year,
       role: "child",
       occupation: "Unassigned",
       alive: true,
@@ -963,7 +1040,13 @@ function resolveAnnualDemography(state, messages) {
       parentIds: [headFather.id, headMother.id]
     };
     state.people.push(baby);
+    recordOccupationSpell(state, baby, "Child");
     messages.push(`${givenName} was born in ${residence.name}.`);
+    recordChronicleEvent(state, {
+      category: "birth",
+      personIds: [baby.id, headFather.id, headMother.id],
+      text: `${givenName} ${baby.surname} was born in ${residence.name}.`
+    });
   }
 
   if (state.foodSecurity) {

@@ -1,6 +1,7 @@
 import { findNearestResidence, hasCompletedPort, haversineKm } from "./simulation.js";
 import { ensureLivestockState, receiveLivestock, removeLivestock } from "./livestock.js";
 import { areStartingEtxeakConnectedByRoad } from "./roads.js";
+import { recordChronicleEvent } from "./chronicles.js";
 
 export const TRADE_DISTANCE_STEP_KM = 50;
 export const TRADE_BATCH_MAX = 8;
@@ -256,6 +257,10 @@ export function tradeWithFamily(
   state.history.push({
     year: state.date.year,
     season: state.date.seasonIndex,
+    text: message
+  });
+  recordChronicleEvent(state, {
+    category: "trade",
     text: message
   });
 
