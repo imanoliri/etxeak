@@ -38,7 +38,6 @@ const els = {
   seasonDialWrap: document.querySelector("#season-dial-wrap"),
   seasonDial: document.querySelector("#season-dial"),
   seasonDialWheel: document.querySelector("#season-dial-wheel"),
-  seasonDialProgress: document.querySelector("#season-dial-progress"),
   dateChip: document.querySelector("#date-chip"),
   seasonClock: document.querySelector("#season-clock"),
   timerToggle: document.querySelector("#timer-toggle"),
@@ -140,7 +139,9 @@ export function setCommerceActive(active) {
 }
 
 export function renderSeasonTimer({ paused, seconds, remainingSeconds, seasonIndex = 0, year = 1100 }) {
-  els.timerSeconds.value = String(seconds);
+  if (document.activeElement !== els.timerSeconds) {
+    els.timerSeconds.value = String(seconds);
+  }
   els.timerToggle.textContent = paused ? "Play" : "Pause";
   els.timerToggle.setAttribute("aria-pressed", paused ? "true" : "false");
   els.timerCountdown.textContent = paused ? "paused" : `${Math.max(0, remainingSeconds).toFixed(1)}s`;
@@ -148,9 +149,6 @@ export function renderSeasonTimer({ paused, seconds, remainingSeconds, seasonInd
   const dial = computeSeasonDialState({ seasonIndex, year, seconds, remainingSeconds, paused });
   if (els.seasonDialWheel) {
     els.seasonDialWheel.setAttribute("transform", `rotate(${dial.wheelRotationDeg} 60 88)`);
-  }
-  if (els.seasonDialProgress) {
-    els.seasonDialProgress.setAttribute("stroke-dashoffset", String(dial.rimDashOffset));
   }
   if (els.seasonDial) {
     els.seasonDial.setAttribute("aria-label", `${dial.label} (${Math.round(dial.seasonProgress * 100)}% elapsed)`);

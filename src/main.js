@@ -51,7 +51,7 @@ import {
 const DEFAULT_SEASON_SECONDS = 7;
 const MIN_SEASON_SECONDS = 1;
 const MAX_SEASON_SECONDS = 300;
-const TIMER_TICK_MS = 100;
+const TIMER_TICK_MS = 50;
 
 let state = null;
 let placementType = null;
