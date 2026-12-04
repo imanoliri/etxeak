@@ -2,11 +2,11 @@ import { WORK_AGE, getLivingPeople } from "./simulation.js";
 
 export const BABY_MAX_AGE = 3;
 
-const ETXE_RING_LAT_RADIUS = 0.0029;
-const ETXE_RING_LON_RADIUS = 0.0045;
+const ETXE_RING_LAT_RADIUS = 0.0024;
+const ETXE_RING_LON_RADIUS = 0.0033;
 const WORKSITE_LAT_RADIUS = 0.0014;
 const WORKSITE_LON_RADIUS = 0.002;
-const SINGLE_WORKER_LAT_OFFSET = 0.0012;
+const SINGLE_WORKER_LAT_OFFSET = 0.001;
 const SINGLE_WORKER_LON_OFFSET = 0.0014;
 
 const KIND_SORT_ORDER = {
@@ -36,7 +36,7 @@ function buildActivityByWorkerId(seasonSummary) {
   return byWorker;
 }
 
-function computeGroupOffsetCoords(anchorCoords, anchorType, index, total) {
+function computeGroupOffsetCoords(anchorCoords, anchorType, index, total, referenceCoords = null) {
   const [baseLat, baseLon] = anchorCoords;
   if (anchorType === "etxe") {
     const ringIndex = Math.floor(index / 8);
@@ -52,6 +52,17 @@ function computeGroupOffsetCoords(anchorCoords, anchorType, index, total) {
   }
 
   if (total === 1) {
+    if (Array.isArray(referenceCoords) && referenceCoords.length >= 2) {
+      const dLat = baseLat - referenceCoords[0];
+      const dLon = baseLon - referenceCoords[1];
+      if (Math.abs(dLat) > 1e-6 || Math.abs(dLon) > 1e-6) {
+        const angle = Math.atan2(dLat, dLon);
+        return [
+          Number((baseLat + Math.sin(angle) * SINGLE_WORKER_LAT_OFFSET).toFixed(6)),
+          Number((baseLon + Math.cos(angle) * SINGLE_WORKER_LON_OFFSET).toFixed(6))
+        ];
+      }
+    }
     return [
       Number((baseLat + SINGLE_WORKER_LAT_OFFSET).toFixed(6)),
       Number((baseLon + SINGLE_WORKER_LON_OFFSET).toFixed(6))
@@ -133,7 +144,13 @@ export function getMapPeoplePlacements(state, seasonSummary = null) {
     group.entries.forEach((entry, index) => {
       placements.push({
         ...entry,
-        coords: computeGroupOffsetCoords(group.anchorCoords, group.anchorType, index, total)
+        coords: computeGroupOffsetCoords(
+          group.anchorCoords,
+          group.anchorType,
+          index,
+          total,
+          entry.residence?.coords ?? null
+        )
       });
     });
   }
