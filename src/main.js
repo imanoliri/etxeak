@@ -1,5 +1,6 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
+import { getPartnerFamily } from "./neighbors.js";
 import { tradeWithFamily } from "./commerce.js";
 import { establishEtxeWithMarriage, isEligibleFoundingSpouse, getMarriageCandidate, validateEtxeFounder } from "./households.js";
 import {
@@ -201,7 +202,7 @@ function beginEtxeOpening(residenceId, manId) {
   setCommerceActive(true);
   showCommercePartners(
     mapContext,
-    STARTING_SCENARIOS,
+    STARTING_SCENARIOS.map((scenario) => getPartnerFamily(state, scenario.id, STARTING_SCENARIOS)),
     state.scenarioId,
     state,
     openMarriagePartner
@@ -222,11 +223,8 @@ function openMarriagePartner(scenarioId) {
     return;
   }
 
-  const partner = STARTING_SCENARIOS.find(
-    (scenario) =>
-      scenario.id === scenarioId && scenario.id !== state.scenarioId
-  );
-  if (!partner) return;
+  const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
+  if (!partner || partner.id === state.scenarioId) return;
 
   const candidate = getMarriageCandidate(state, partner);
   if (!isEligibleFoundingSpouse(candidate)) {
@@ -251,11 +249,8 @@ function handleConfirmMarriage(
 ) {
   if (!state) return;
 
-  const partner = STARTING_SCENARIOS.find(
-    (scenario) =>
-      scenario.id === scenarioId && scenario.id !== state.scenarioId
-  );
-  if (!partner) return;
+  const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
+  if (!partner || partner.id === state.scenarioId) return;
 
   const result = establishEtxeWithMarriage(
     state,
@@ -320,7 +315,7 @@ function toggleCommerce() {
   setCommerceActive(true);
   showCommercePartners(
     mapContext,
-    STARTING_SCENARIOS,
+    STARTING_SCENARIOS.map((scenario) => getPartnerFamily(state, scenario.id, STARTING_SCENARIOS)),
     state.scenarioId,
     state,
     openTradePartner
@@ -340,8 +335,8 @@ function clearExternalFamilyMode(refocus = true) {
 
 function openTradePartner(scenarioId) {
   if (!state || !commerceMode) return;
-  const partner = STARTING_SCENARIOS.find((scenario) => scenario.id === scenarioId && scenario.id !== state.scenarioId);
-  if (!partner) return;
+  const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
+  if (!partner || partner.id === state.scenarioId) return;
   openCommercePanel(
     state,
     partner,
@@ -360,8 +355,8 @@ function handleCommerceSelectionChange(giveResource, receiveResource, amount = 1
 function handleTrade(scenarioId, giveResource, receiveResource, amount = 1) {
   if (!state) return;
   commerceSelection = { giveResource, receiveResource, amount };
-  const partner = STARTING_SCENARIOS.find((scenario) => scenario.id === scenarioId && scenario.id !== state.scenarioId);
-  if (!partner) return;
+  const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
+  if (!partner || partner.id === state.scenarioId) return;
 
   const result = tradeWithFamily(state, partner, giveResource, receiveResource, amount);
   showToast(result.message);

@@ -380,6 +380,7 @@ The MVP-0 implementation is deliberately lightweight and framework-free:
 - `src/commerce.js` — deterministic resource values, value-based trade quotes, partner production capability, geographic distance, transport cost, distinct trade-year history, and livestock transfers through the livestock domain helpers;
 - `src/households.js` — eligible etxe founders, marriage-value calculation, static wife candidates, resource payment, livestock payment through domain helpers, opening a completed etxe with a founding couple, and live per-etxe household roster queries (`getEtxeHouseholdSummary`, `getFamilyEtxeSummaries`) distinct from ancestry;
 - `src/families-view.js` — pure read-only projection (`getOtherFamiliesForDisplay`) separating muted contextual display of other families from the player's own family;
+- `src/neighbors.js` — deterministic, seeded neighbor household growth and seasonal decisions (`createNeighborStates`, `decideNeighborSeason`, `advanceNeighborsSeason`, `getPartnerFamily`) using the same simulation, cost, geography, and founding rules without hidden resources;
 - `src/map.js` — Leaflet-only rendering and map interaction;
 - `src/ui.js` — DOM rendering for setup, family, build, resources, and summaries;
 - `src/main.js` — application orchestration;
@@ -488,7 +489,11 @@ For MVP-0, new etxe projects must themselves be within 1.5 km of an existing etx
 
 Both values are provisional balance constants and should remain easy to configure.
 
-### Static commerce contacts
+### Deterministic neighbor households
+
+Alongside the player-controlled family, `createGame` initializes `state.neighbors` via `src/neighbors.js` (`createNeighborStates`). On every `advanceSeason`, each neighboring family advances deterministically in stable ID order using its own seeded `aiRngState`, the exact same seasonal economy, geography, resource costs, Builder allocation, and `#5` etxe-founding rules (never granting hidden resources or rubber-banding to the player). Commerce (`getPartnerFamily`) and the muted map layer (`getOtherFamiliesForDisplay`) read live neighbor residences, assets, and populations.
+
+### Commerce contacts
 
 MVP-0 still simulates exactly one family. The unchosen starting scenarios may, however, be projected onto the map as **static commerce contacts**.
 

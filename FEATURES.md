@@ -10,7 +10,7 @@ The game uses the Urumea-region map, but only **one family is simulated**.
 
 At game start, the player chooses one of several predefined families. Each option has different people, location, buildings/assets, occupations, and starting resources.
 
-Only the chosen family is simulated during play. The other scenarios are not AI neighbours, but they can appear as **static commerce contacts** when Commerce mode is opened.
+Only the chosen family is directly controlled by the player during play. The other starting scenarios evolve as **deterministic simulated neighboring households** alongside the player (using the same seasonal rules, geography, resource costs, and `#5` founding rules without hidden resources or rubber-banding) and serve as live commerce and marriage partners.
 
 ## Implementation status
 
@@ -34,6 +34,7 @@ Implemented on the current MVP-0 branch:
 - moving people between completed etxeak;
 - value-based commerce with the unchosen family locations, including map zoom-out, production-limited exports, distance food costs, and trade-year relationship tracking;
 - opening completed etxeak through a founding marriage: choose an eligible man, select the wife's family on the external-family map, pay the marriage value, then establish the couple as the etxe heads;
+- muted read-only map display and deterministic seasonal growth/decisions (`src/neighbors.js`) for neighboring families, reflected in Commerce and marriage contacts;
 - deterministic simulation tests run by Netlify before deploy.
 
 Still designed but not yet implemented in MVP-0:
@@ -236,7 +237,7 @@ If seasonal food is insufficient, the missing amount is recorded as a **food-sho
 ## Commerce
 
 - The Commerce action temporarily shows the unchosen starting-family locations on the map and automatically zooms out to include them.
-- Those families are **static trade contacts only**; their population, stores, births, deaths, work, and decisions are not simulated.
+- Those families evolve deterministically alongside the player under the same resource, geography, and construction rules, and their live assets (including any newly built fields, mines, or ports) determine what they can sell and whether sea trade is free.
 - Each contact can sell only resources implied by its productive assets:
   - fields → food;
   - pasture → livestock and food;
@@ -320,16 +321,13 @@ The same feedback is used for manual and automatic season advancement.
 
 ## Explicit exclusions
 
-MVP-0 has none of the following:
+MVP-0 excludes:
 
-- simulated neighbouring families;
-- diplomacy or reputation;
-- favours or reciprocal labour;
+- diplomacy, favours, or reputation;
 - feuds or warfare;
 - Church/lordship/political systems;
 - complex inheritance disputes;
-- autonomous cadet families;
-- inter-family migration;
+- inter-family migration outside marriage;
 - historical technology diffusion;
 - large historical event chains.
 

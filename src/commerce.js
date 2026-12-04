@@ -46,12 +46,23 @@ export function getScenarioProducedResources(scenario) {
 }
 
 export function getTradeDistanceKm(state, partnerScenario) {
-  if (!state || !partnerScenario?.center) return Infinity;
+  if (!state) return Infinity;
+  const partnerPoints = Array.isArray(partnerScenario?.residences) && partnerScenario.residences.length > 0
+    ? partnerScenario.residences.map((residence) => residence.coords)
+    : partnerScenario?.center
+      ? [partnerScenario.center]
+      : [];
+  if (partnerPoints.length === 0) return Infinity;
 
-  const nearest = findNearestResidence(state, partnerScenario.center);
-  return nearest
-    ? nearest.distanceKm
-    : haversineKm(state.residences?.[0]?.coords ?? partnerScenario.center, partnerScenario.center);
+  let bestDistance = Infinity;
+  for (const point of partnerPoints) {
+    const nearest = findNearestResidence(state, point);
+    const distance = nearest
+      ? nearest.distanceKm
+      : haversineKm(state.residences?.[0]?.coords ?? point, point);
+    if (distance < bestDistance) bestDistance = distance;
+  }
+  return bestDistance;
 }
 
 export function getTransportFoodCost(distanceKm) {

@@ -31,7 +31,7 @@ The UI should preview suitability with transparent map overlays and explain why 
 
 ## 3. Fuller Urumea family world
 
-Populate the region with independently simulated households and introduce kinship, marriage networks, migration, succession, inheritance, reciprocal labour, obligations, reputation, and a dynamic local economy.
+**First pass started:** neighboring families now simulate deterministically alongside the player under the same resource, geography, and founding rules (`src/neighbors.js`). Remaining work includes kinship networks across families, migration, succession, inheritance, reciprocal labour, obligations, reputation, and a dynamic local economy.
 
 ## 4. Historical institutions and change
 
