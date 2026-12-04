@@ -125,7 +125,8 @@ export function getTradeQuote(
   const playerHasPort = hasCompletedPort(state);
   const partnerHasPort = hasCompletedPort(partnerScenario);
   const seaTradeFree = playerHasPort && partnerHasPort;
-  const transportFoodCost = seaTradeFree ? 0 : normalTransportFoodCost;
+  const foodTradeFree = receiveResource === "food";
+  const transportFoodCost = seaTradeFree || foodTradeFree ? 0 : normalTransportFoodCost;
   const requiredFood = transportFoodCost + (giveResource === "food" ? giveAmount : 0);
 
   return {
@@ -143,6 +144,7 @@ export function getTradeQuote(
     playerHasPort,
     partnerHasPort,
     seaTradeFree,
+    foodTradeFree,
     requiredFood,
     overpayValue: giveValuePaid - targetValue
   };
@@ -227,7 +229,9 @@ export function tradeWithFamily(
 
   const transportText = quote.seaTradeFree
     ? "0 food spent on transport (free sea trade between ports)."
-    : quote.transportFoodCost + " food spent on " + roundedDistance + " km of transport.";
+    : quote.foodTradeFree
+      ? "0 food spent on transport (no food transport cost when trading for food)."
+      : quote.transportFoodCost + " food spent on " + roundedDistance + " km of transport.";
 
   const message =
     "Traded " +

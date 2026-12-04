@@ -162,7 +162,13 @@ export function renderHud(state, seasonSummary = null) {
   els.dateChip.textContent = `${getCurrentSeason(state)} · ${state.date.year}`;
 
   const resources = [
-    { key: "food", icon: "🌾", label: "Food", value: state.stores.food },
+    {
+      key: "food",
+      icon: "🌾",
+      label: "Food",
+      value: state.stores.food,
+      title: (state.seedReserve ?? 0) > 0 ? `Plus ${state.seedReserve} reserved seed for spring sowing` : ""
+    },
     { key: "wood", icon: "🪵", label: "Wood", value: state.stores.wood },
     { key: "stone", icon: "🪨", label: "Stone", value: state.stores.stone },
     { key: "livestock", icon: "🐑", label: "Animals", value: state.stores.livestock },
@@ -171,12 +177,12 @@ export function renderHud(state, seasonSummary = null) {
   ];
 
   els.resourceBar.innerHTML = resources
-    .map(({ key, icon, label, value }) => {
+    .map(({ key, icon, label, value, title = "" }) => {
       const delta = seasonSummary?.resourceDeltas?.[key] ?? 0;
       const deltaText = delta === 0 ? "" : `${delta > 0 ? "+" : ""}${delta}`;
       const deltaClass = delta > 0 ? "is-positive" : delta < 0 ? "is-negative" : "";
       return `
-        <div class="resource-item">
+        <div class="resource-item"${title ? ` title="${title}"` : ""}>
           <span class="resource-label"><span class="resource-emoji" aria-hidden="true">${icon}</span>${label}</span>
           <span class="resource-value">${value}</span>
           <span class="resource-delta ${deltaClass}">${deltaText}</span>
@@ -469,7 +475,7 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
     </section>
     <section class="panel-section">
       <h3>Trade</h3>
-      <p class="muted">Resource values: food 1 · wood 2 · stone 3 · livestock 3. Barter is equal-value: the received amount sets the target value, then payment is rounded up to a whole unit of the resource you give, so any rounding loss is yours. Transport is separate and always consumes ${transportFoodCost} food here (1 per started 50 km).</p>
+      <p class="muted">Resource values: food 1 · wood 2 · stone 3 · livestock 3. Barter is equal-value: the received amount sets the target value, then payment is rounded up to a whole unit of the resource you give, so any rounding loss is yours. Transport costs ${transportFoodCost} food here (1 per started 50 km), waived for port-to-port sea trade and when trading other resources to buy food.</p>
       <div class="trade-controls">
         <label>Give<select id="trade-give">${giveOptions}</select></label>
         <label>Receive<select id="trade-receive">${receiveOptions}</select></label>
@@ -528,7 +534,9 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
 
     const transportDisplay = current.seaTradeFree
       ? `0 food (free sea trade — both families have ports; normally ${current.normalTransportFoodCost} food)`
-      : `${current.transportFoodCost} food · ${distanceKm.toFixed(1)} km`;
+      : current.foodTradeFree
+        ? `0 food (no food transport cost when buying food; normally ${current.normalTransportFoodCost} food)`
+        : `${current.transportFoodCost} food · ${distanceKm.toFixed(1)} km`;
 
     quote.innerHTML = `
       <div><strong>Receive:</strong> ${current.receiveAmount} ${receiveLabel} · value ${current.targetValue}</div>
@@ -1025,7 +1033,8 @@ export function openAssetPanel(state, assetId) {
 
   let detail = "";
   if (asset.type === "field") {
-    detail = `Sown: ${asset.state.sown ? "yes" : "no"} · Tended: ${asset.state.tended ? "yes" : "no"}`;
+    const fieldCount = state.assets.filter((entry) => entry.type === "field").length;
+    detail = `Sown: ${asset.state.sown ? "yes" : "no"} · Tended: ${asset.state.tended ? "yes" : "no"} · Seed reserve: ${state.seedReserve ?? 0}/${fieldCount}`;
   }
 
   els.panelContent.innerHTML = `

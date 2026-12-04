@@ -11,6 +11,7 @@ export function exportSavePayload(state, meta = {}) {
   }
 
   const snapshot = clone(state);
+  snapshot.seedReserve = Math.max(0, Math.trunc(snapshot.seedReserve ?? 0));
   ensureLivestockState(snapshot);
 
   return {
@@ -77,6 +78,9 @@ function validateFamilyState(state, label = "save") {
     if (!Number.isFinite(state.stores[key]) || state.stores[key] < 0) {
       return `${label} has invalid ${key} store count.`;
     }
+  }
+  if (state.seedReserve !== undefined && (!Number.isFinite(state.seedReserve) || state.seedReserve < 0)) {
+    return `${label} has invalid seed reserve count.`;
   }
   if (!Array.isArray(state.residences) || state.residences.length === 0) {
     return `${label} must contain at least one etxe residence.`;
@@ -181,9 +185,13 @@ export function parseAndValidateSave(rawInput) {
   }
 
   const cloned = clone(payload.state);
+  cloned.seedReserve = Math.max(0, Math.trunc(cloned.seedReserve ?? 0));
   ensureLivestockState(cloned);
   if (Array.isArray(cloned.neighbors)) {
-    cloned.neighbors.forEach((neighbor) => ensureLivestockState(neighbor));
+    cloned.neighbors.forEach((neighbor) => {
+      neighbor.seedReserve = Math.max(0, Math.trunc(neighbor.seedReserve ?? 0));
+      ensureLivestockState(neighbor);
+    });
   }
 
   return {

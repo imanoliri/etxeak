@@ -68,6 +68,7 @@ export function createGame(scenario, options = {}) {
     date: { year: 1100, seasonIndex: 0 },
     rngState: scenario.seed >>> 0,
     stores: clone(scenario.stores),
+    seedReserve: 0,
     commerce: { tradeYearsByPartner: {} },
     foodSecurity: { shortageSeasonsThisYear: 0, shortageFoodThisYear: 0 },
     people: clone(scenario.people),
@@ -498,6 +499,13 @@ function resolveField(state, asset, season, pools, messages, activities) {
     if (!worked) {
       return;
     }
+    state.seedReserve = Math.max(0, Math.trunc(state.seedReserve ?? 0));
+    if (state.seedReserve >= 1) {
+      state.seedReserve -= 1;
+      asset.state.sown = true;
+      messages.push(`${asset.name}: sown (from reserved harvest seed).`);
+      return;
+    }
     if (state.stores.food < 1) {
       asset.state.sowingFailed = true;
       asset.state.sowingFailureReason = "no-seed";
@@ -522,8 +530,18 @@ function resolveField(state, asset, season, pools, messages, activities) {
   if (season === "Autumn") {
     if (worked && asset.state.sown) {
       const yieldAmount = asset.state.tended ? 9 : 6;
-      state.stores.food += yieldAmount;
-      messages.push(`${asset.name}: harvested +${yieldAmount} food.`);
+      const fieldCount = state.assets.filter((entry) => entry.type === "field").length;
+      state.seedReserve = Math.max(0, Math.trunc(state.seedReserve ?? 0));
+      const seedNeeded = Math.max(0, fieldCount - state.seedReserve);
+      const seedSetAside = Math.min(yieldAmount, seedNeeded);
+      const foodToStores = yieldAmount - seedSetAside;
+      state.seedReserve += seedSetAside;
+      state.stores.food += foodToStores;
+      messages.push(
+        seedSetAside > 0
+          ? `${asset.name}: harvested +${yieldAmount} food (${seedSetAside} reserved for seeding fields, +${foodToStores} to stores).`
+          : `${asset.name}: harvested +${yieldAmount} food.`
+      );
     }
 
     asset.state.sown = false;
