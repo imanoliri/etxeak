@@ -1507,3 +1507,39 @@ select {
     padding: 3px 1px;
   }
 }
+
+/* --- Mineral deposit map markers --- */
+
+.deposit-pill {
+  display: inline-grid;
+  justify-items: center;
+  gap: 1px;
+  border: 1.5px solid #17261f;
+  border-radius: 8px;
+  padding: 2px 6px;
+  background: rgba(248, 246, 239, 0.94);
+  color: #17261f;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.25);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.deposit-pill small {
+  font-size: 0.54rem;
+  font-weight: 700;
+  opacity: 0.78;
+}
+
+.deposit-pill.is-eligible {
+  border-color: #2f7441;
+  background: rgba(223, 244, 227, 0.96);
+  color: #184925;
+}
+
+.deposit-pill.is-out-of-range {
+  border-color: #5f6970;
+  background: rgba(241, 243, 244, 0.92);
+  color: #3a4349;
+}

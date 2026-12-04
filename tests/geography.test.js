@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { evaluateBuildSite, getGeographyAt } from "../src/geography.js";
+import {
+  evaluateAllMineralDeposits,
+  evaluateBuildSite,
+  getActiveMineralDeposits,
+  getGeographyAt
+} from "../src/geography.js";
+import { STARTING_SCENARIOS } from "../src/scenarios.js";
+import { createGame, startProject } from "../src/simulation.js";
 
 test("campaign geography resolves the same coordinate deterministically", () => {
   const coords = [43.2641, -1.9748];
@@ -45,4 +52,42 @@ test("coordinates outside the campaign are rejected explicitly", () => {
   const result = evaluateBuildSite("field", [42.5, -2.8]);
   assert.equal(result.valid, false);
   assert.match(result.reason, /outside the campaign/i);
+});
+
+test("starting families see active mineral deposits as out of range with plain explanations", () => {
+  for (const scenario of STARTING_SCENARIOS) {
+    const state = createGame(scenario);
+    const evaluations = evaluateAllMineralDeposits(state);
+    assert.equal(evaluations.length, 2);
+    for (const entry of evaluations) {
+      assert.equal(entry.eligible, false);
+      assert.match(entry.reason, /no etxe within 1\.5 km/i);
+    }
+  }
+});
+
+test("an etxe within 1.5 km of a deposit marks it eligible consistently with startProject", () => {
+  const state = createGame(STARTING_SCENARIOS[1]);
+  state.stores.wood = 20;
+  state.stores.stone = 20;
+  state.residences.push({
+    id: "etxe-2",
+    name: "Oiarbide East",
+    coords: [43.279, -1.81],
+    foundedYear: 1100,
+    opened: true,
+    openedYear: 1100,
+    headPersonIds: [],
+    capacity: 8
+  });
+
+  const evaluations = evaluateAllMineralDeposits(state);
+  const arditurri = evaluations.find((e) => e.deposit.id === "arditurri-mining-district");
+  assert.equal(arditurri.eligible, true);
+  assert.match(arditurri.reason, /eligible mine site/i);
+
+  const started = startProject(state, "mine", arditurri.deposit.center);
+  assert.equal(started.ok, true);
+
+  assert.equal(getActiveMineralDeposits(1700).length, 0);
 });
