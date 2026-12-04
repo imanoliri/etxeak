@@ -1017,12 +1017,18 @@ select {
   height: 30px;
 }
 
-.map-person-icon {
+.leaflet-marker-icon.map-person-icon {
   background: transparent;
   border: 0;
+  overflow: visible;
+  pointer-events: none !important;
 }
 
 .map-person {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -68%);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -1035,19 +1041,19 @@ select {
 
 .map-person:hover,
 .map-person:focus-visible {
-  transform: translateY(-1px) scale(1.06);
+  transform: translate(-50%, -74%) scale(1.08);
   outline: none;
 }
 
 .map-person-name {
-  max-width: 78px;
+  max-width: 72px;
   overflow: hidden;
   border-radius: 999px;
-  padding: 1px 6px;
+  padding: 1px 5px;
   background: rgba(23, 30, 26, 0.88);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   color: #fbf8f1;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   line-height: 1.15;
   text-overflow: ellipsis;
@@ -1057,8 +1063,8 @@ select {
 .map-person-badge {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border: 2px solid #fffdf8;
   border-radius: 50%;
   box-shadow: 0 2px 7px rgba(0, 0, 0, 0.3);
@@ -1066,8 +1072,8 @@ select {
 }
 
 .map-person-badge svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.85;
@@ -1084,25 +1090,25 @@ select {
 }
 
 .map-person.is-child .map-person-badge {
-  width: 21px;
-  height: 21px;
+  width: 19px;
+  height: 19px;
   background: #3b7a9e;
 }
 
 .map-person.is-child .map-person-badge svg {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }
 
 .map-person.is-baby .map-person-badge {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   background: #c87a5b;
 }
 
 .map-person.is-baby .map-person-badge svg {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
 }
 
 .resource-label {
