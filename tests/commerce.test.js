@@ -169,3 +169,29 @@ test("eight wood paid with stone costs six stone plus separate transport food", 
   assert.equal(state.stores.wood, STARTING_SCENARIOS[0].stores.wood + 8);
   assert.equal(state.stores.food, 100 - transport);
 });
+
+test("trading other resources to buy food has zero food transport cost and works at zero food", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const partner = STARTING_SCENARIOS[1];
+  state.stores.food = 0;
+  state.stores.wood = 4;
+
+  const foodQuote = getTradeQuote(state, partner, "wood", "food", 4);
+  assert.equal(foodQuote.ok, true);
+  assert.equal(foodQuote.foodTradeFree, true);
+  assert.equal(foodQuote.transportFoodCost, 0);
+  assert.equal(foodQuote.giveAmount, 2);
+
+  const foodTrade = tradeWithFamily(state, partner, "wood", "food", 4);
+  assert.equal(foodTrade.ok, true);
+  assert.equal(state.stores.wood, 2);
+  assert.equal(state.stores.food, 4);
+
+  // Non-food trades without ports still require transport food and fail at 0 food
+  state.stores.food = 0;
+  const nonFoodQuote = getTradeQuote(state, partner, "wood", "livestock", 1);
+  assert.equal(nonFoodQuote.foodTradeFree, false);
+  assert.ok(nonFoodQuote.transportFoodCost > 0);
+  const blocked = tradeWithFamily(state, partner, "wood", "livestock", 1);
+  assert.equal(blocked.ok, false);
+});

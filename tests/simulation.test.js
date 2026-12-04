@@ -346,3 +346,30 @@ test("food shortages raise mortality risk and reduce birth chance", () => {
   assert.ok(annualBirthChance(2) < annualBirthChance(0));
   assert.equal(annualBirthChance(4), 0);
 });
+
+test("autumn harvest invests field seed reserve first so spring sowing still runs if food drops to zero", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const fieldCount = state.assets.filter((asset) => asset.type === "field").length;
+  assert.equal(fieldCount, 2);
+
+  // Spring -> Summer -> Autumn -> Winter
+  advanceSeason(state);
+  advanceSeason(state);
+  advanceSeason(state);
+
+  // Autumn invested 1 seed per field into protected seedReserve even though food was > 0
+  assert.equal(state.seedReserve, fieldCount);
+
+  // Wipe food stores in Winter right before Spring (and again before next Spring)
+  state.stores.food = 0;
+  advanceSeason(state); // Winter consumption leaves stores.food at 0, seedReserve untouched
+  assert.equal(state.stores.food, 0);
+  assert.equal(state.seedReserve, fieldCount);
+
+  // Next Spring still sows all fields from reserved harvest seed with zero sowingFailed flags
+  advanceSeason(state);
+  const fields = state.assets.filter((asset) => asset.type === "field");
+  assert.equal(fields.every((asset) => asset.state.sown === true), true);
+  assert.equal(fields.every((asset) => asset.state.sowingFailed === false), true);
+  assert.equal(state.seedReserve, 0);
+});
