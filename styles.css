@@ -304,7 +304,7 @@ h2 {
 .panel-content {
   height: calc(100% - 72px);
   overflow-y: auto;
-  padding: 14px 16px 22px;
+  padding: 14px 16px 72px;
 }
 
 .panel-section {
@@ -910,17 +910,27 @@ select {
 
 @media (max-width: 700px) {
   .title-block {
-    max-width: 39vw;
+    max-width: 44vw;
     padding: 5px 7px 6px;
   }
 
   .title-block h1 {
-    font-size: 0.94rem;
+    font-size: 0.92rem;
+  }
+
+  .time-block {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .time-block .chip {
-    padding-inline: 7px;
+    padding-inline: 6px;
     font-size: 0.62rem;
+  }
+
+  .time-block .season-clock {
+    justify-content: space-between;
+    padding: 3px 5px;
   }
 
   .timer-delay span:first-child {
@@ -928,6 +938,7 @@ select {
   }
 
   .resource-bar {
+    top: max(82px, calc(env(safe-area-inset-top) + 78px));
     left: 50%;
     right: auto;
     width: calc(100vw - 18px);
@@ -948,21 +959,25 @@ select {
 
   .action-dock {
     width: calc(100vw - 18px);
+    padding: 4px;
+    gap: 3px;
   }
 
   .action-dock button {
     flex: 0 0 auto;
-    padding-inline: 9px;
-    font-size: 0.72rem;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 0.69rem;
   }
 
   .action-dock #family-button,
   .action-dock #build-button {
-    min-width: 70px;
+    min-width: 0;
   }
 
   .action-dock #next-season-button {
     flex: 1 1 auto;
+    min-width: 82px;
   }
 
   .side-panel {
@@ -974,7 +989,12 @@ select {
   }
 
   .leaflet-top.leaflet-right {
-    top: max(94px, calc(env(safe-area-inset-top) + 90px));
+    top: max(136px, calc(env(safe-area-inset-top) + 132px));
+  }
+
+  .placement-banner {
+    top: max(140px, calc(env(safe-area-inset-top) + 136px));
+    width: calc(100vw - 18px);
   }
 }
 
@@ -1108,7 +1128,7 @@ select {
   }
 
   .season-feedback {
-    top: max(105px, calc(env(safe-area-inset-top) + 101px));
+    top: max(136px, calc(env(safe-area-inset-top) + 132px));
     width: calc(100vw - 18px);
   }
 
@@ -1471,14 +1491,25 @@ select {
   stroke-width: 1.5;
 }
 
-.season-glyph-dot {
-  fill: rgba(248, 246, 239, 0.9);
+.season-emblem {
+  fill: none;
+  stroke: rgba(248, 246, 239, 0.94);
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .season-dial-rim {
   fill: none;
-  stroke: rgba(23, 38, 31, 0.35);
-  stroke-width: 1.6;
+  stroke: rgba(23, 38, 31, 0.3);
+  stroke-width: 1.8;
+}
+
+.season-dial-progress {
+  fill: none;
+  stroke: #17261f;
+  stroke-width: 2.3;
+  stroke-linecap: round;
 }
 
 .season-dial-marker {
@@ -1494,13 +1525,15 @@ select {
 
 @media (max-width: 700px) {
   .season-dial-wrap {
-    gap: 3px;
-    padding: 2px 5px 2px 4px;
+    gap: 4px;
+    padding: 3px 6px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(23, 38, 31, 0.12);
   }
 
   .season-dial {
-    width: 44px;
-    height: 24px;
+    width: 46px;
+    height: 25px;
   }
 
   .season-dial-wrap .chip {
@@ -1508,28 +1541,41 @@ select {
   }
 }
 
+/* --- Zero-size centered map pill anchors --- */
+
+.map-pill-anchor {
+  background: transparent;
+  border: 0;
+  overflow: visible !important;
+}
+
+.map-pill-anchor .deposit-pill,
+.map-pill-anchor .port-pill {
+  position: relative;
+  transform: translate(-50%, -50%);
+}
+
+.map-pill-anchor .other-family-label {
+  position: relative;
+  transform: translate(-50%, 16px);
+}
+
 /* --- Mineral deposit map markers --- */
 
 .deposit-pill {
-  display: inline-grid;
-  justify-items: center;
-  gap: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border: 1.5px solid #17261f;
-  border-radius: 8px;
-  padding: 2px 6px;
-  background: rgba(248, 246, 239, 0.94);
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: rgba(248, 246, 239, 0.95);
   color: #17261f;
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.25);
-  font-size: 0.62rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  font-size: 0.61rem;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
   white-space: nowrap;
-}
-
-.deposit-pill small {
-  font-size: 0.54rem;
-  font-weight: 700;
-  opacity: 0.78;
 }
 
 .deposit-pill.is-eligible {
@@ -1539,8 +1585,8 @@ select {
 }
 
 .deposit-pill.is-out-of-range {
-  border-color: #5f6970;
-  background: rgba(241, 243, 244, 0.92);
+  border-color: rgba(82, 92, 99, 0.65);
+  background: rgba(244, 246, 247, 0.86);
   color: #3a4349;
 }
 
@@ -1553,25 +1599,19 @@ select {
 }
 
 .port-pill {
-  display: inline-grid;
-  justify-items: center;
-  gap: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border: 1.5px solid #255e7a;
-  border-radius: 8px;
-  padding: 2px 6px;
+  border-radius: 999px;
+  padding: 2px 7px;
   background: rgba(235, 246, 252, 0.95);
   color: #164055;
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.25);
-  font-size: 0.62rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  font-size: 0.61rem;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
   white-space: nowrap;
-}
-
-.port-pill small {
-  font-size: 0.54rem;
-  font-weight: 700;
-  opacity: 0.78;
 }
 
 .port-pill.is-built,
@@ -1582,8 +1622,8 @@ select {
 }
 
 .port-pill.is-out-of-range {
-  border-color: #5f6970;
-  background: rgba(241, 243, 244, 0.92);
+  border-color: rgba(82, 92, 99, 0.65);
+  background: rgba(244, 246, 247, 0.86);
   color: #3a4349;
 }
 
@@ -1628,8 +1668,14 @@ select {
 /* --- Export / load save controls --- */
 
 .action-dock {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
+}
+
+.save-panel-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .setup-save-row {

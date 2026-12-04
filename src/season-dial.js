@@ -5,6 +5,8 @@ export const SEASON_DIAL_SEGMENTS = Object.freeze([
   { id: "winter", name: "Winter", color: "#597f9b", accent: "#dcecf7", icon: "❄️" }
 ]);
 
+export const SEASON_RIM_ARC_LENGTH = 157.08;
+
 export function computeSeasonDialState({
   seasonIndex = 0,
   year = 1100,
@@ -19,11 +21,13 @@ export function computeSeasonDialState({
     : safeSeconds;
   const seasonProgress = Math.min(1, Math.max(0, 1 - clampedRemaining / safeSeconds));
 
-  // Each season occupies 90 degrees clockwise from 12 o'clock. Rotating the
-  // wheel counter-clockwise sweeps the active season across the fixed top
-  // reference and resets cleanly to 0 degrees on Winter -> Spring rollover.
-  const rawRotation = -((safeIndex + seasonProgress) * 90);
+  // Each season wedge is centered at 0, 90, 180, 270 degrees behind a
+  // semicircular window, sweeping +/-30 degrees across the active season so
+  // the current season always occupies the center while slivers of the previous
+  // and upcoming seasons appear at the edges.
+  const rawRotation = -(safeIndex * 90 + (seasonProgress - 0.5) * 60);
   const wheelRotationDeg = rawRotation === 0 ? 0 : Number(rawRotation.toFixed(2));
+  const rimDashOffset = Number((SEASON_RIM_ARC_LENGTH * (1 - seasonProgress)).toFixed(2));
   const segment = SEASON_DIAL_SEGMENTS[safeIndex];
 
   return {
@@ -33,6 +37,7 @@ export function computeSeasonDialState({
     year,
     seasonProgress,
     wheelRotationDeg,
+    rimDashOffset,
     paused: Boolean(paused),
     label: `${segment.name} · ${year}`
   };

@@ -14,6 +14,7 @@ import {
 } from "./simulation.js";
 import {
   clearCommercePartners,
+  clearOtherFamilies,
   clearPlacementTerrain,
   clearScenarioPreviews,
   createMap,
@@ -36,13 +37,15 @@ import {
   openFamilyPanel,
   openMarriagePanel,
   openResidencePanel,
+  openSavePanel,
   renderHud,
   renderScenarioSelection,
   renderSeasonTimer,
   setCommerceActive,
   showPlacement,
   showToast,
-  startGameUI
+  startGameUI,
+  triggerLoadSavePicker
 } from "./ui.js";
 
 const DEFAULT_SEASON_SECONDS = 7;
@@ -84,7 +87,7 @@ bindStaticActions({
     openBuildPanel(state, beginPlacement);
   },
   onCommerce: toggleCommerce,
-  onExportSave: handleExportSave,
+  onOpenSave: handleOpenSave,
   onLoadSaveFile: handleLoadSaveFile,
   onSlaughter: handleSlaughter,
   onNextSeason: handleNextSeason,
@@ -138,7 +141,11 @@ function refreshMap() {
   if (!state) return;
   renderMineralDeposits(mapContext, state);
   renderPortSites(mapContext, state);
-  renderOtherFamilies(mapContext, getOtherFamiliesForDisplay(state, STARTING_SCENARIOS));
+  if (!commerceMode && !pendingEtxeOpening) {
+    renderOtherFamilies(mapContext, getOtherFamiliesForDisplay(state, STARTING_SCENARIOS));
+  } else {
+    clearOtherFamilies(mapContext);
+  }
   renderGameState(mapContext, state, {
     onResidence: (residenceId) => {
       familyPanelOpen = false;
@@ -207,6 +214,7 @@ function beginEtxeOpening(residenceId, manId) {
   cancelPlacement();
   commerceMode = false;
   pendingEtxeOpening = { residenceId, manId };
+  clearOtherFamilies(mapContext);
   setCommerceActive(true);
   showCommercePartners(
     mapContext,
@@ -322,6 +330,7 @@ function toggleCommerce() {
 
   cancelPlacement();
   commerceMode = true;
+  clearOtherFamilies(mapContext);
   setCommerceActive(true);
   showCommercePartners(
     mapContext,
@@ -338,6 +347,7 @@ function clearExternalFamilyMode(refocus = true) {
   pendingEtxeOpening = null;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
+  refreshMap();
   if (refocus && state?.residences?.[0]) {
     focusOn(mapContext, state.residences[0].coords, 13);
   }
@@ -393,6 +403,23 @@ function handleSlaughter() {
     hasUnsavedChanges = true;
     refresh();
   }
+}
+
+function handleOpenSave() {
+  if (!state) return;
+  familyPanelOpen = false;
+  clearExternalFamilyMode();
+  openSavePanel(
+    state,
+    {
+      onExportSave: () => {
+        handleExportSave();
+        handleOpenSave();
+      },
+      onLoadSave: triggerLoadSavePicker
+    },
+    { hasUnsavedChanges }
+  );
 }
 
 function handleExportSave() {

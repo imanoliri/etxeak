@@ -38,6 +38,7 @@ const els = {
   seasonDialWrap: document.querySelector("#season-dial-wrap"),
   seasonDial: document.querySelector("#season-dial"),
   seasonDialWheel: document.querySelector("#season-dial-wheel"),
+  seasonDialProgress: document.querySelector("#season-dial-progress"),
   dateChip: document.querySelector("#date-chip"),
   seasonClock: document.querySelector("#season-clock"),
   timerToggle: document.querySelector("#timer-toggle"),
@@ -49,8 +50,7 @@ const els = {
   familyButton: document.querySelector("#family-button"),
   buildButton: document.querySelector("#build-button"),
   commerceButton: document.querySelector("#commerce-button"),
-  exportSaveButton: document.querySelector("#export-save-button"),
-  loadSaveButton: document.querySelector("#load-save-button"),
+  saveButton: document.querySelector("#save-button"),
   setupLoadSaveButton: document.querySelector("#setup-load-save-button"),
   loadSaveInput: document.querySelector("#load-save-input"),
   slaughterButton: document.querySelector("#slaughter-button"),
@@ -78,14 +78,10 @@ export function bindStaticActions(handlers) {
   els.familyButton.addEventListener("click", handlers.onFamily);
   els.buildButton.addEventListener("click", handlers.onBuild);
   els.commerceButton.addEventListener("click", handlers.onCommerce);
-  els.exportSaveButton?.addEventListener("click", handlers.onExportSave);
-  const triggerLoad = () => {
-    if (!els.loadSaveInput) return;
-    els.loadSaveInput.value = "";
-    els.loadSaveInput.click();
-  };
-  els.loadSaveButton?.addEventListener("click", triggerLoad);
-  els.setupLoadSaveButton?.addEventListener("click", triggerLoad);
+  els.saveButton?.addEventListener("click", handlers.onOpenSave);
+  els.setupLoadSaveButton?.addEventListener("click", () => {
+    triggerLoadSavePicker();
+  });
   els.loadSaveInput?.addEventListener("change", (event) => {
     const file = event.target.files?.[0];
     if (file) handlers.onLoadSaveFile?.(file);
@@ -112,13 +108,14 @@ export function renderScenarioSelection(scenarios, onChoose) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "scenario-card";
+    const fieldCount = scenario.assets.filter((asset) => asset.type === "field").length;
     card.innerHTML = `
       <span class="scenario-place">${scenario.placeName}</span>
       <strong>${scenario.familyName}</strong>
       <span class="scenario-description">${scenario.description}</span>
       <span class="scenario-stats">
         <span>${scenario.people.length} people</span>
-        <span>${scenario.assets.filter((asset) => asset.type === "field").length} fields</span>
+        <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
         <span>${scenario.stores.livestock} animals</span>
         <span>${scenario.stores.wood} wood</span>
       </span>
@@ -150,7 +147,10 @@ export function renderSeasonTimer({ paused, seconds, remainingSeconds, seasonInd
 
   const dial = computeSeasonDialState({ seasonIndex, year, seconds, remainingSeconds, paused });
   if (els.seasonDialWheel) {
-    els.seasonDialWheel.setAttribute("transform", `rotate(${dial.wheelRotationDeg} 60 58)`);
+    els.seasonDialWheel.setAttribute("transform", `rotate(${dial.wheelRotationDeg} 60 88)`);
+  }
+  if (els.seasonDialProgress) {
+    els.seasonDialProgress.setAttribute("stroke-dashoffset", String(dial.rimDashOffset));
   }
   if (els.seasonDial) {
     els.seasonDial.setAttribute("aria-label", `${dial.label} (${Math.round(dial.seasonProgress * 100)}% elapsed)`);
@@ -813,6 +813,53 @@ export function openMarriagePanel(
     )
   );
   updateQuote();
+  els.sidePanel.classList.remove("is-hidden");
+}
+
+export function triggerLoadSavePicker() {
+  if (!els.loadSaveInput) return;
+  els.loadSaveInput.value = "";
+  els.loadSaveInput.click();
+}
+
+export function openSavePanel(state, handlers = {}, options = {}) {
+  els.panelKicker.textContent = "SAVE GAME";
+  els.panelTitle.textContent = "Export or load";
+
+  const living = getLivingPeople(state).length;
+  const seasonLabel = `${getCurrentSeason(state)} ${state.date.year}`;
+  const unsavedLabel = options.hasUnsavedChanges
+    ? "Unsaved changes since last export/load."
+    : "Up to date with last export/load.";
+
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <div class="etxe-roster-card">
+        <div class="etxe-head">
+          <strong>${state.familyName}</strong>
+          <span>${seasonLabel}</span>
+        </div>
+        <span class="muted">${state.residences.length} etxe${state.residences.length === 1 ? "" : "ak"} · ${living} people · ${state.projects.length} active project${state.projects.length === 1 ? "" : "s"}</span>
+        <span class="muted">${unsavedLabel}</span>
+      </div>
+    </section>
+    <section class="panel-section">
+      <h3>Portable save file</h3>
+      <p class="muted">Export downloads a versioned JSON save including your family, neighbors, active projects, animals, and deterministic RNG state. Loading validates the file locally first.</p>
+      <div class="save-panel-actions">
+        <button id="panel-export-save" class="primary wide" type="button">Export save</button>
+        <button id="panel-load-save" class="wide" type="button">Load save</button>
+      </div>
+    </section>
+  `;
+
+  els.panelContent.querySelector("#panel-export-save")?.addEventListener("click", () => {
+    handlers.onExportSave?.();
+  });
+  els.panelContent.querySelector("#panel-load-save")?.addEventListener("click", () => {
+    handlers.onLoadSave?.();
+  });
+
   els.sidePanel.classList.remove("is-hidden");
 }
 
