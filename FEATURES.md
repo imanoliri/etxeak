@@ -19,7 +19,7 @@ Implemented on the current MVP-0 branch:
 - four data-driven starting-family scenarios;
 - interactive topographic/OSM map with scenario, etxe, asset, and project markers;
 - persistent individual people, parent/spouse links, and working-age restrictions;
-- a simple graphical family-tree view separating ancestry/kinship from current household membership, plus per-etxe household browsing (selecting any founding or newly built etxe by name centers the map camera on it and displays its current living residents);
+- a simple graphical family-tree view separating ancestry/kinship from current household membership, plus per-etxe household browsing (selecting any founding or newly built etxe by name displays its current living residents without forcing camera movement);
 - automatic occupation choice when a person becomes working-age, plus player occupation overrides;
 - automatic occupation-to-asset labour allocation;
 - seasonal field cycle: spring sowing, summer tending, autumn harvest;
@@ -32,7 +32,7 @@ Implemented on the current MVP-0 branch:
 - a deterministic campaign geography layer exposing prototype terrain, elevation, slope, drainage, and historically sourced mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
 - moving people between completed etxeak;
-- value-based commerce with the unchosen family locations, including map zoom-out, production-limited exports, distance food costs, and trade-year relationship tracking;
+- value-based commerce with the unchosen family locations, including production-limited exports, distance food costs, and trade-year relationship tracking;
 - opening completed etxeak through a unified founding marriage flow: pick an eligible founding man and compare partner brides in the side panel or via synchronized ringed markers on the map, pay the discounted marriage value via an interactive resource card grid, and establish the couple as the etxe heads;
 - muted read-only map display and deterministic seasonal growth/decisions (`src/neighbors.js`) for neighboring families, reflected in Commerce and marriage contacts;
 - portable versioned JSON save export and local validated loading (`src/save.js`), preserving full player and neighbor state for exact deterministic continuation;
