@@ -86,6 +86,9 @@ export function createMap(onMapClick) {
 
   topo.addTo(map);
 
+  const roadsPane = map.createPane("roadsPane");
+  roadsPane.style.zIndex = "460";
+
   const otherFamiliesLayer = window.L.layerGroup().addTo(map);
   const gameLayer = window.L.layerGroup().addTo(map);
   const depositsLayer = window.L.layerGroup().addTo(map);
@@ -454,36 +457,101 @@ export function renderGameState(mapContext, state, handlers = {}) {
   mapContext.gameLayer.clearLayers();
   const seasonSummary = handlers.seasonSummary ?? null;
 
+  const roadEndpoints = new Map();
+
   for (const road of state.roads ?? []) {
     if (!Array.isArray(road?.from) || !Array.isArray(road?.to)) continue;
-    window.L.polyline([road.from, road.to], {
-      color: "#4a3728",
-      weight: 6,
-      opacity: 0.72,
-      lineCap: "round",
-      interactive: false
+    const segments = [
+      {
+        color: "#1a120b",
+        weight: 12,
+        opacity: 0.42,
+        interactive: false,
+        className: "road-shadow"
+      },
+      {
+        color: "#3d2614",
+        weight: 9,
+        opacity: 0.96,
+        interactive: false,
+        className: "road-casing"
+      },
+      {
+        color: "#f2c16b",
+        weight: 5,
+        opacity: 1,
+        interactive: true,
+        className: "road-surface",
+        tooltip: `Road · ${road.lengthKm ?? ""} km`
+      },
+      {
+        color: "#9e621f",
+        weight: 1.75,
+        opacity: 0.8,
+        dashArray: "6 8",
+        interactive: false,
+        className: "road-centerline"
+      }
+    ];
+    for (const style of segments) {
+      const { tooltip, ...options } = style;
+      const line = window.L.polyline([road.from, road.to], {
+        pane: "roadsPane",
+        lineCap: "round",
+        lineJoin: "round",
+        ...options
+      });
+      if (tooltip) line.bindTooltip(tooltip, { sticky: true });
+      line.addTo(mapContext.gameLayer);
+    }
+
+    for (const coords of [road.from, road.to]) {
+      const key = `${Number(coords[0]).toFixed(5)},${Number(coords[1]).toFixed(5)}`;
+      if (!roadEndpoints.has(key)) roadEndpoints.set(key, coords);
+    }
+  }
+
+  for (const coords of roadEndpoints.values()) {
+    window.L.circleMarker(coords, {
+      pane: "roadsPane",
+      radius: 4.5,
+      color: "#3d2614",
+      weight: 2,
+      fillColor: "#f2c16b",
+      fillOpacity: 1,
+      interactive: false,
+      className: "road-node"
     }).addTo(mapContext.gameLayer);
-    const track = window.L.polyline([road.from, road.to], {
-      color: "#dfc9a2",
-      weight: 3,
-      opacity: 0.95,
-      lineCap: "round",
-      interactive: true
-    });
-    track.bindTooltip(`Road · ${road.lengthKm ?? ""} km`, { sticky: true });
-    track.addTo(mapContext.gameLayer);
   }
 
   for (const project of state.projects ?? []) {
     if (project.type !== "road" || !Array.isArray(project.fromCoords)) continue;
     window.L.polyline([project.fromCoords, project.coords], {
-      color: "#8a6d43",
-      weight: 4,
-      opacity: 0.85,
-      dashArray: "6 6",
+      pane: "roadsPane",
+      color: "#24160b",
+      weight: 9,
+      opacity: 0.7,
+      dashArray: "10 8",
       lineCap: "round",
-      interactive: false
+      lineJoin: "round",
+      interactive: false,
+      className: "road-project-casing"
     }).addTo(mapContext.gameLayer);
+    const track = window.L.polyline([project.fromCoords, project.coords], {
+      pane: "roadsPane",
+      color: "#f7b538",
+      weight: 5,
+      opacity: 0.98,
+      dashArray: "10 8",
+      lineCap: "round",
+      lineJoin: "round",
+      interactive: true,
+      className: "road-project-track"
+    });
+    track.bindTooltip(`${project.name}: ${project.progress}/${project.workRequired} work`, {
+      sticky: true
+    });
+    track.addTo(mapContext.gameLayer);
   }
 
   state.residences.forEach((residence) => {
