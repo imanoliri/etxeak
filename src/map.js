@@ -67,6 +67,8 @@ export function createMap(onMapClick) {
       '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   });
 
+  topo.addTo(map);
+
   const otherFamiliesLayer = window.L.layerGroup().addTo(map);
   const gameLayer = window.L.layerGroup().addTo(map);
   const depositsLayer = window.L.layerGroup().addTo(map);
@@ -130,10 +132,10 @@ export function renderOtherFamilies(mapContext, otherFamilies = []) {
     if (primaryCoords) {
       const labelMarker = window.L.marker(primaryCoords, {
         icon: window.L.divIcon({
-          className: "",
+          className: "map-pill-anchor",
           html: `<div class="other-family-label">${family.familyName}</div>`,
-          iconSize: [140, 20],
-          iconAnchor: [70, -14]
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
         }),
         interactive: false,
         keyboard: false
@@ -185,10 +187,10 @@ export function renderPortSites(mapContext, state) {
     circle.addTo(mapContext.portsLayer);
 
     const labelIcon = window.L.divIcon({
-      className: "",
-      html: `<div class="port-pill ${statusClass}"><span>⚓ ${site.name}</span><small>${statusLabel}</small></div>`,
-      iconSize: [110, 32],
-      iconAnchor: [55, 16]
+      className: "map-pill-anchor",
+      html: `<div class="port-pill ${statusClass}">⚓ ${site.name}${alreadyBuilt || eligible ? " ✓" : ""}</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0]
     });
     const labelMarker = window.L.marker(site.center, { icon: labelIcon });
     labelMarker.bindPopup(detailHtml);
@@ -220,10 +222,10 @@ export function renderMineralDeposits(mapContext, state) {
 
     const shortName = deposit.name.replace(/\s+mining district$/i, "");
     const labelIcon = window.L.divIcon({
-      className: "",
-      html: `<div class="deposit-pill ${eligible ? "is-eligible" : "is-out-of-range"}"><span>⛏ ${shortName}</span><small>${eligible ? "Eligible" : "Out of range"}</small></div>`,
-      iconSize: [120, 32],
-      iconAnchor: [60, 16]
+      className: "map-pill-anchor",
+      html: `<div class="deposit-pill ${eligible ? "is-eligible" : "is-out-of-range"}">⛏ ${shortName}${eligible ? " ✓" : ""}</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0]
     });
     const labelMarker = window.L.marker(deposit.center, { icon: labelIcon });
     labelMarker.bindPopup(detailHtml);
@@ -345,7 +347,8 @@ export function showCommercePartners(mapContext, scenarios, activeScenarioId, st
     const produced = getScenarioProducedResources(scenario);
     const distanceKm = getTradeDistanceKm(state, scenario);
     const marker = window.L.marker(scenario.center, {
-      icon: divIcon("trade", "commerce")
+      icon: divIcon("trade", "commerce"),
+      zIndexOffset: 1000
     });
 
     const producedText = produced.map((resource) => getResourceLabel(resource)).join(", ");
