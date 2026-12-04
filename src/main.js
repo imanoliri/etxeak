@@ -1,4 +1,5 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
+import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { tradeWithFamily } from "./commerce.js";
 import { establishEtxeWithMarriage, isEligibleFoundingSpouse, getMarriageCandidate, validateEtxeFounder } from "./households.js";
 import {
@@ -17,6 +18,7 @@ import {
   focusOn,
   renderGameState,
   renderMineralDeposits,
+  renderOtherFamilies,
   renderPortSites,
   showCommercePartners,
   showPlacementTerrain,
@@ -129,6 +131,7 @@ function refreshMap() {
   if (!state) return;
   renderMineralDeposits(mapContext, state);
   renderPortSites(mapContext, state);
+  renderOtherFamilies(mapContext, getOtherFamiliesForDisplay(state, STARTING_SCENARIOS));
   renderGameState(mapContext, state, {
     onResidence: (residenceId) => {
       familyPanelOpen = false;

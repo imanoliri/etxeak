@@ -1586,3 +1586,41 @@ select {
   background: rgba(241, 243, 244, 0.92);
   color: #3a4349;
 }
+
+/* --- Muted other families context --- */
+
+.game-marker.is-other-family {
+  opacity: 0.56;
+  filter: saturate(0.28);
+  background: #4e5954 !important;
+  color: #f3f1ea !important;
+  border-color: #f3f1ea !important;
+  box-shadow:
+    0 0 0 1.5px rgba(17, 27, 22, 0.62),
+    0 2px 5px rgba(0, 0, 0, 0.25);
+}
+
+.game-marker.asset.is-other-family {
+  background: #e2e4df !important;
+  color: #2f3a35 !important;
+  border-color: #3f4a45 !important;
+  box-shadow:
+    0 0 0 1.5px rgba(248, 246, 239, 0.72),
+    0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.other-family-label {
+  display: inline-block;
+  border: 1px solid rgba(23, 38, 31, 0.34);
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: rgba(245, 243, 236, 0.78);
+  color: #26342e;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  font-size: 0.58rem;
+  font-weight: 750;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0.8;
+  pointer-events: none;
+}

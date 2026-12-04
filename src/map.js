@@ -67,6 +67,7 @@ export function createMap(onMapClick) {
       '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   });
 
+  const otherFamiliesLayer = window.L.layerGroup().addTo(map);
   const gameLayer = window.L.layerGroup().addTo(map);
   const depositsLayer = window.L.layerGroup().addTo(map);
   const portsLayer = window.L.layerGroup().addTo(map);
@@ -80,6 +81,7 @@ export function createMap(onMapClick) {
       "OpenStreetMap": street
     },
     {
+      "Other families": otherFamiliesLayer,
       "Mineral deposits": depositsLayer,
       "Open-sea ports": portsLayer
     },
@@ -105,7 +107,52 @@ export function createMap(onMapClick) {
 
   map.on("click", (event) => onMapClick?.([event.latlng.lat, event.latlng.lng]));
 
-  return { map, gameLayer, depositsLayer, portsLayer, previewLayer, commerceLayer, placementLayer };
+  return { map, otherFamiliesLayer, gameLayer, depositsLayer, portsLayer, previewLayer, commerceLayer, placementLayer };
+}
+
+export function renderOtherFamilies(mapContext, otherFamilies = []) {
+  mapContext.otherFamiliesLayer.clearLayers();
+  for (const family of otherFamilies) {
+    for (const residence of family.residences ?? []) {
+      const marker = window.L.marker(residence.coords, {
+        icon: divIcon("home", `is-other-family ${residence.opened ? "" : "unopened"}`)
+      });
+      const activeProjects = (family.projects ?? []).length;
+      const projectText = activeProjects > 0 ? ` · ${activeProjects} active project${activeProjects === 1 ? "" : "s"}` : "";
+      marker.bindPopup(
+        `<strong>${family.familyName}</strong><br><span>${family.placeName}</span><br><span>Other family (read-only)</span><br><span>${family.residences.length} etxe · ${family.population} people · ${family.assets.length} assets${projectText}</span>`
+      );
+      marker.bindTooltip(`${family.familyName} · ${residence.name}`, { direction: "top" });
+      marker.addTo(mapContext.otherFamiliesLayer);
+    }
+
+    const primaryCoords = family.residences?.[0]?.coords;
+    if (primaryCoords) {
+      const labelMarker = window.L.marker(primaryCoords, {
+        icon: window.L.divIcon({
+          className: "",
+          html: `<div class="other-family-label">${family.familyName}</div>`,
+          iconSize: [140, 20],
+          iconAnchor: [70, -14]
+        }),
+        interactive: false,
+        keyboard: false
+      });
+      labelMarker.addTo(mapContext.otherFamiliesLayer);
+    }
+
+    for (const asset of family.assets ?? []) {
+      const marker = window.L.marker(asset.coords, {
+        icon: divIcon(markerKinds[asset.type] ?? "project", "asset is-other-family")
+      });
+      marker.bindTooltip(`${asset.name} · ${family.familyName}`, { direction: "top" });
+      marker.addTo(mapContext.otherFamiliesLayer);
+    }
+  }
+}
+
+export function clearOtherFamilies(mapContext) {
+  mapContext.otherFamiliesLayer.clearLayers();
 }
 
 export function renderPortSites(mapContext, state) {
