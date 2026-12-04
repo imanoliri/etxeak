@@ -6,9 +6,12 @@ import { tradeWithFamily } from "./commerce.js";
 import {
   establishEtxeWithMarriage,
   getEligibleEtxeFounders,
+  getEligibleEtxeHeirs,
   getMarriageCandidate,
   getMarriageOptions,
+  inheritEtxeWithMarriage,
   isEligibleFoundingSpouse,
+  isEtxeInheritable,
   validateEtxeFounder
 } from "./households.js";
 import {
@@ -196,11 +199,18 @@ function refresh() {
     openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
   } else if (pendingEtxeOpening) {
     const residence = state.residences.find((entry) => entry.id === pendingEtxeOpening.residenceId);
-    if (!residence || residence.opened) {
+    const stillValid =
+      pendingEtxeOpening.mode === "inherit"
+        ? Boolean(residence && residence.opened && isEtxeInheritable(state, residence))
+        : Boolean(residence && !residence.opened);
+    if (!stillValid) {
       clearExternalFamilyMode();
       closePanel();
     } else {
-      openUnopenedEtxeFlow(residence.id, { preserveSelection: true });
+      openCoupleSelectionFlow(residence.id, {
+        mode: pendingEtxeOpening.mode,
+        preserveSelection: true
+      });
     }
   } else if (openResidencePanelId) {
     const residence = state.residences.find((entry) => entry.id === openResidencePanelId && entry.opened);
@@ -284,7 +294,7 @@ const familyHandlers = {
     familyPanelOpen = false;
     openPersonPanelId = null;
     if (!residence.opened) {
-      openUnopenedEtxeFlow(residence.id);
+      openCoupleSelectionFlow(residence.id, { mode: "open" });
       return;
     }
     if (pendingEtxeOpening) {
@@ -292,6 +302,11 @@ const familyHandlers = {
     }
     openResidencePanelId = residence.id;
     openResidencePanel(state, residence.id, residenceHandlers);
+  },
+  onStartInheritance(residenceId) {
+    familyPanelOpen = false;
+    openPersonPanelId = null;
+    openCoupleSelectionFlow(residenceId, { mode: "inherit" });
   },
   onOccupation(personId, occupation) {
     if (setOccupation(state, personId, occupation)) {
@@ -318,10 +333,21 @@ const residenceHandlers = {
     const man = state.people.find((person) => person.id === manId && person.alive);
     if (!validateEtxeFounder(man).ok) return;
     pendingEtxeOpening.manId = man.id;
-    openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true });
+    openCoupleSelectionFlow(pendingEtxeOpening.residenceId, {
+      mode: pendingEtxeOpening.mode,
+      preserveSelection: true
+    });
   },
   onSelectWife(scenarioId) {
     handleSelectMarriagePartner(scenarioId);
+  },
+  onStartInheritance(residenceId) {
+    openCoupleSelectionFlow(residenceId, { mode: "inherit" });
+  },
+  onCancelInheritance(residenceId) {
+    clearExternalFamilyMode();
+    openResidencePanelId = residenceId;
+    openResidencePanel(state, residenceId, residenceHandlers);
   },
   onOccupation(personId, occupation) {
     if (!state) return;
@@ -384,10 +410,11 @@ const chronicleHandlers = {
   }
 };
 
-function openUnopenedEtxeFlow(residenceId, { preserveSelection = false } = {}) {
+function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection = false } = {}) {
   if (!state) return;
   const residence = state.residences.find((entry) => entry.id === residenceId);
-  if (!residence || residence.opened) return;
+  const isInherit = mode === "inherit";
+  if (!residence || (isInherit ? !isEtxeInheritable(state, residence) : residence.opened)) return;
 
   openResidencePanelId = null;
   openPersonPanelId = null;
@@ -397,14 +424,24 @@ function openUnopenedEtxeFlow(residenceId, { preserveSelection = false } = {}) {
   commerceMode = false;
   setCommerceActive(false);
 
-  const eligible = getEligibleEtxeFounders(state);
+  const eligible = isInherit
+    ? getEligibleEtxeHeirs(state, residenceId)
+    : getEligibleEtxeFounders(state);
   if (!eligible.length) {
     clearExternalFamilyMode();
-    openResidencePanel(state, residenceId, {}, { partnerScenarios: [] });
+    openResidencePanel(state, residenceId, residenceHandlers, {
+      inheritanceFlow: isInherit,
+      partnerScenarios: []
+    });
     return;
   }
 
-  const prev = preserveSelection && pendingEtxeOpening?.residenceId === residenceId ? pendingEtxeOpening : null;
+  const prev =
+    preserveSelection &&
+    pendingEtxeOpening?.residenceId === residenceId &&
+    pendingEtxeOpening?.mode === mode
+      ? pendingEtxeOpening
+      : null;
   const manId = prev && eligible.some((person) => person.id === prev.manId) ? prev.manId : eligible[0].id;
   const partnerFamilies = getPartnerFamilies();
   const partnerId =
@@ -413,6 +450,7 @@ function openUnopenedEtxeFlow(residenceId, { preserveSelection = false } = {}) {
       : null;
 
   pendingEtxeOpening = {
+    mode,
     residenceId,
     manId,
     partnerId,
@@ -440,7 +478,7 @@ function openUnopenedEtxeFlow(residenceId, { preserveSelection = false } = {}) {
           },
           onConfirmMarriage: handleConfirmMarriage
         },
-        { paymentResource: pendingEtxeOpening.paymentResource }
+        { mode, paymentResource: pendingEtxeOpening.paymentResource }
       );
       return;
     }
@@ -448,9 +486,14 @@ function openUnopenedEtxeFlow(residenceId, { preserveSelection = false } = {}) {
   }
 
   openResidencePanel(state, residenceId, residenceHandlers, {
+    inheritanceFlow: isInherit,
     selectedManId: pendingEtxeOpening.manId,
     partnerScenarios: partnerFamilies
   });
+}
+
+function openUnopenedEtxeFlow(residenceId, options = {}) {
+  openCoupleSelectionFlow(residenceId, { ...options, mode: "open" });
 }
 
 function handleSelectMarriagePartner(scenarioId) {
@@ -461,8 +504,9 @@ function handleSelectMarriagePartner(scenarioId) {
   const founderCheck = validateEtxeFounder(man);
   if (!founderCheck.ok) {
     const residenceId = pendingEtxeOpening.residenceId;
+    const mode = pendingEtxeOpening.mode ?? "open";
     showToast(founderCheck.message);
-    openUnopenedEtxeFlow(residenceId, { preserveSelection: false });
+    openCoupleSelectionFlow(residenceId, { mode, preserveSelection: false });
     return;
   }
 
@@ -471,7 +515,7 @@ function handleSelectMarriagePartner(scenarioId) {
 
   const candidate = getMarriageCandidate(state, partner);
   if (!isEligibleFoundingSpouse(candidate)) {
-    showToast("The founding spouse for a new etxe must be an eligible woman.");
+    showToast("The founding spouse for an etxe must be an eligible woman.");
     return;
   }
 
@@ -494,7 +538,8 @@ function handleSelectMarriagePartner(scenarioId) {
         if (pendingEtxeOpening) pendingEtxeOpening.paymentResource = resource;
       },
       onConfirmMarriage: handleConfirmMarriage
-    }
+    },
+    { mode: pendingEtxeOpening.mode ?? "open" }
   );
 }
 
@@ -502,7 +547,10 @@ function handleBackToWives() {
   if (!state || !pendingEtxeOpening) return;
   pendingEtxeOpening.partnerId = null;
   pendingEtxeOpening.paymentResource = null;
-  openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true });
+  openCoupleSelectionFlow(pendingEtxeOpening.residenceId, {
+    mode: pendingEtxeOpening.mode ?? "open",
+    preserveSelection: true
+  });
 }
 
 function handleConfirmMarriage(
@@ -516,13 +564,10 @@ function handleConfirmMarriage(
   const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
   if (!partner || partner.id === state.scenarioId) return;
 
-  const result = establishEtxeWithMarriage(
-    state,
-    residenceId,
-    manId,
-    partner,
-    paymentResource
-  );
+  const isInherit = pendingEtxeOpening?.mode === "inherit";
+  const result = isInherit
+    ? inheritEtxeWithMarriage(state, residenceId, manId, partner, paymentResource)
+    : establishEtxeWithMarriage(state, residenceId, manId, partner, paymentResource);
   showToast(result.message);
   if (!result.ok) return;
 

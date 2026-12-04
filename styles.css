@@ -2369,3 +2369,32 @@ iframe[title="Powered by Netlify"] {
   border-color: #2d5f3e;
   color: #fffdf8;
 }
+
+/* --- Etxe inheritance cue & callout --- */
+
+.game-marker.needs-heir {
+  border-color: #e6b85c;
+  box-shadow:
+    0 0 0 2.5px #f8f6ef,
+    0 0 0 5px rgba(212, 146, 36, 0.72),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.inheritance-callout {
+  display: grid;
+  gap: 7px;
+  border: 1.5px solid rgba(182, 107, 34, 0.36);
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: rgba(255, 248, 232, 0.9);
+}
+
+.inheritance-callout strong {
+  color: #7c4512;
+  font-size: 0.86rem;
+}
+
+.etxe-tab.is-inheritable:not(.is-selected) {
+  border-color: rgba(182, 107, 34, 0.45);
+  background: rgba(255, 248, 232, 0.85);
+}
