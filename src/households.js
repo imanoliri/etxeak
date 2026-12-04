@@ -14,11 +14,10 @@ import {
   getTradeYearsWithFamily
 } from "./commerce.js";
 import { ensureLivestockState, removeLivestock } from "./livestock.js";
+import { pickMarriageGivenName, pickMarriageSurname } from "./names.js";
 
 export const BASE_BRIDE_VALUE = 10;
 export const MIN_BRIDE_VALUE = 3;
-
-const DEFAULT_BRIDE_NAMES = ["Toda", "Oneka", "Maria", "Sancha", "Urraka", "Elbira"];
 
 export function validateEtxeFounder(person) {
   if (!person || !person.alive) {
@@ -82,19 +81,11 @@ export function getBridePaymentQuote(state, partnerScenarioId, paymentResource) 
 export function getMarriageCandidate(state, partnerScenario) {
   if (!partnerScenario) return null;
 
-  const existingFromFamily = getLivingPeople(state).filter(
+  const existingFromFamily = (state?.people ?? []).filter(
     (person) => person.originScenarioId === partnerScenario.id
   ).length;
-  const names =
-    Array.isArray(partnerScenario.marriageNames) && partnerScenario.marriageNames.length
-      ? partnerScenario.marriageNames
-      : DEFAULT_BRIDE_NAMES;
-  const givenName = names[existingFromFamily % names.length];
-
-  const surname =
-    partnerScenario.people.find((person) => person.sex === "M" && person.role === "head")?.surname ??
-    partnerScenario.people[0]?.surname ??
-    partnerScenario.familyName.split(" ")[0];
+  const givenName = pickMarriageGivenName(state, partnerScenario, existingFromFamily);
+  const surname = pickMarriageSurname(state, partnerScenario, existingFromFamily);
 
   return {
     givenName,

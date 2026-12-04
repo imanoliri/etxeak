@@ -1,6 +1,7 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
+import { pickNewbornGivenName } from "./names.js";
 import {
   addNewbornLivestock,
   ageLivestockOneYear,
@@ -55,9 +56,6 @@ export const BUILD_TYPES = {
 export function hasCompletedPort(familyOrState) {
   return Boolean((familyOrState?.assets ?? []).some((asset) => asset.type === "port"));
 }
-
-const MALE_BABY_NAMES = ["Eneko", "Gartzea", "Lope", "Martin"];
-const FEMALE_BABY_NAMES = ["Toda", "Oneka", "Maria", "Sancha"];
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -770,8 +768,7 @@ function resolveAnnualDemography(state, messages) {
     if (random(state) >= annualBirthChance(shortageSeasons)) continue;
 
     const sex = random(state) < 0.5 ? "F" : "M";
-    const namePool = sex === "F" ? FEMALE_BABY_NAMES : MALE_BABY_NAMES;
-    const givenName = namePool[Math.floor(random(state) * namePool.length)];
+    const givenName = pickNewbornGivenName(sex, state, random(state));
     const baby = {
       id: `p${state.counters.person++}`,
       givenName,

@@ -44,7 +44,8 @@ export const STARTING_SCENARIOS = [
       "A relatively balanced valley household with two fields, livestock and woodland access. The easiest starting economy.",
     center: [43.2641, -1.9748],
     seed: 110011,
-    marriageNames: ["Oneka", "Maria", "Toda", "Sancha"],
+    marriageNames: ["Oneka", "Maria", "Toda", "Sancha", "Urraka", "Grazia", "Oria", "Mentzia"],
+    kinSurnames: ["Arizmendi", "Etxeberria", "Uranga", "Berasategi", "Artola", "Lasa", "Agirre", "Salaberria"],
     stores: { food: 38, wood: 13, stone: 7, livestock: 5 },
     people: people([
       ["p1", "Eneko", "Irizar", "M", 36, "head", "Farmer"],
@@ -70,15 +71,16 @@ export const STARTING_SCENARIOS = [
       "A woodland-heavy household with strong building potential but only one established field.",
     center: [43.2992, -1.858],
     seed: 110022,
-    marriageNames: ["Toda", "Oneka", "Maria", "Sancha"],
+    marriageNames: ["Katalin", "Urraka", "Auria", "Berdina", "Ines", "Teresa", "Belaskita", "Santsa"],
+    kinSurnames: ["Olaberria", "Mendizabal", "Irureta", "Garmendia", "Iturriaga", "Azkarate", "Eskudero", "Zabaleta"],
     stores: { food: 34, wood: 20, stone: 6, livestock: 6 },
     people: people([
-      ["p1", "Gartzea", "Oiarbide", "M", 39, "head", "Forestry"],
-      ["p2", "Sancha", "Aranburu", "F", 35, "head", "Herder"],
-      ["p3", "Eneko", "Oiarbide", "M", 17, "child", "Builder"],
-      ["p4", "Toda", "Oiarbide", "F", 14, "child", "Farmer"],
-      ["p5", "Lope", "Oiarbide", "M", 10, "child", "Unassigned"],
-      ["p6", "Oneka", "Oiarbide", "F", 5, "child", "Unassigned"]
+      ["p1", "Fortun", "Oiarbide", "M", 39, "head", "Forestry"],
+      ["p2", "Urraka", "Aranburu", "F", 35, "head", "Herder"],
+      ["p3", "Antso", "Oiarbide", "M", 17, "child", "Builder"],
+      ["p4", "Katalin", "Oiarbide", "F", 14, "child", "Farmer"],
+      ["p5", "Belasko", "Oiarbide", "M", 10, "child", "Unassigned"],
+      ["p6", "Auria", "Oiarbide", "F", 5, "child", "Unassigned"]
     ]),
     assets: [
       { id: "a1", type: "field", name: "House field", coords: [43.297, -1.862], residenceId: "etxe-1", state: {} },
@@ -95,16 +97,17 @@ export const STARTING_SCENARIOS = [
       "An upland household rich in animals and woodland, but with less food security and limited arable land.",
     center: [43.1717, -1.864],
     seed: 110033,
-    marriageNames: ["Maria", "Toda", "Oneka", "Sancha"],
+    marriageNames: ["Ximena", "Elbira", "Andregoto", "Lopa", "Domenja", "Marina", "Gontrodo", "Zuria"],
+    kinSurnames: ["Urkiola", "Intxausti", "Gorrotxategi", "Ibarguren", "Zurutuza", "Alberdi", "Arrate", "Mujika"],
     stores: { food: 31, wood: 16, stone: 8, livestock: 8 },
     people: people([
-      ["p1", "Lope", "Aldaz", "M", 41, "head", "Herder"],
-      ["p2", "Oneka", "Goienetxe", "F", 37, "head", "Forestry"],
-      ["p3", "Martin", "Aldaz", "M", 18, "child", "Builder"],
-      ["p4", "Maria", "Aldaz", "F", 15, "child", "Farmer"],
-      ["p5", "Gartzea", "Aldaz", "M", 12, "child", "Herder"],
-      ["p6", "Toda", "Aldaz", "F", 8, "child", "Unassigned"],
-      ["p7", "Eneko", "Aldaz", "M", 4, "child", "Unassigned"]
+      ["p1", "Ximeno", "Aldaz", "M", 41, "head", "Herder"],
+      ["p2", "Andregoto", "Goienetxe", "F", 37, "head", "Forestry"],
+      ["p3", "Orti", "Aldaz", "M", 18, "child", "Builder"],
+      ["p4", "Ximena", "Aldaz", "F", 15, "child", "Farmer"],
+      ["p5", "Otxoa", "Aldaz", "M", 12, "child", "Herder"],
+      ["p6", "Elbira", "Aldaz", "F", 8, "child", "Unassigned"],
+      ["p7", "Aznar", "Aldaz", "M", 4, "child", "Unassigned"]
     ]),
     assets: [
       { id: "a1", type: "field", name: "Valley field", coords: [43.169, -1.859], residenceId: "etxe-1", state: {} },
@@ -121,14 +124,15 @@ export const STARTING_SCENARIOS = [
       "A smaller river-valley household with good fields and access to stone, but fewer working-age people.",
     center: [43.1348, -2.078],
     seed: 110044,
-    marriageNames: ["Sancha", "Maria", "Oneka", "Toda"],
+    marriageNames: ["Madalen", "Estefania", "Margarita", "Eulalia", "Jurdana", "Klara", "Milia", "Amagoia"],
+    kinSurnames: ["Elorza", "Ibarra", "Aristi", "Lizardi", "Olaizola", "Otaegi", "Igartua", "Imaz"],
     stores: { food: 36, wood: 10, stone: 13, livestock: 4 },
     people: people([
-      ["p1", "Martin", "Zubia", "M", 34, "head", "Farmer"],
-      ["p2", "Maria", "Ormaetxea", "F", 29, "head", "Farmer"],
-      ["p3", "Eneko", "Zubia", "M", 12, "child", "Miner"],
-      ["p4", "Sancha", "Zubia", "F", 7, "child", "Unassigned"],
-      ["p5", "Lope", "Zubia", "M", 2, "child", "Unassigned"]
+      ["p1", "Galindo", "Zubia", "M", 34, "head", "Farmer"],
+      ["p2", "Auria", "Ormaetxea", "F", 29, "head", "Farmer"],
+      ["p3", "Peru", "Zubia", "M", 12, "child", "Miner"],
+      ["p4", "Madalen", "Zubia", "F", 7, "child", "Unassigned"],
+      ["p5", "Bela", "Zubia", "M", 2, "child", "Unassigned"]
     ]),
     assets: [
       { id: "a1", type: "field", name: "North field", coords: [43.139, -2.081], residenceId: "etxe-1", state: {} },
