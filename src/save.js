@@ -1,0 +1,199 @@
+import { ensureLivestockState } from "./livestock.js";
+
+export const SAVE_FORMAT = "etxeak-save";
+export const SAVE_SCHEMA_VERSION = 1;
+
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+export function exportSavePayload(state, meta = {}) {
+  if (!state || typeof state !== "object") {
+    throw new Error("Cannot export save without an active game state.");
+  }
+
+  const snapshot = clone(state);
+  ensureLivestockState(snapshot);
+
+  return {
+    format: SAVE_FORMAT,
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    exportedAt: meta.exportedAt ?? new Date().toISOString(),
+    state: snapshot
+  };
+}
+
+export function serializeSave(state, meta = {}) {
+  return JSON.stringify(exportSavePayload(state, meta), null, 2);
+}
+
+export function buildSaveFilename(state) {
+  const slug = String(state?.familyName ?? "family")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "family";
+  const year = state?.date?.year ?? 1100;
+  const season = (state?.date?.seasonIndex ?? 0) + 1;
+  return `etxeak-${slug}-y${year}-s${season}.json`;
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isValidCoords(coords) {
+  return (
+    Array.isArray(coords) &&
+    coords.length >= 2 &&
+    Number.isFinite(coords[0]) &&
+    Number.isFinite(coords[1])
+  );
+}
+
+function validateFamilyState(state, label = "save") {
+  if (!isPlainObject(state)) {
+    return `${label} state must be an object.`;
+  }
+  if (typeof state.scenarioId !== "string" || !state.scenarioId) {
+    return `${label} is missing scenarioId.`;
+  }
+  if (typeof state.familyName !== "string" || !state.familyName) {
+    return `${label} is missing familyName.`;
+  }
+  if (
+    !isPlainObject(state.date) ||
+    !Number.isInteger(state.date.year) ||
+    !Number.isInteger(state.date.seasonIndex) ||
+    state.date.seasonIndex < 0 ||
+    state.date.seasonIndex > 3
+  ) {
+    return `${label} has an invalid date or season.`;
+  }
+  if (!Number.isInteger(state.rngState) || state.rngState < 0) {
+    return `${label} is missing a valid random state (rngState).`;
+  }
+  if (!isPlainObject(state.stores)) {
+    return `${label} is missing resource stores.`;
+  }
+  for (const key of ["food", "wood", "stone", "livestock"]) {
+    if (!Number.isFinite(state.stores[key]) || state.stores[key] < 0) {
+      return `${label} has invalid ${key} store count.`;
+    }
+  }
+  if (!Array.isArray(state.residences) || state.residences.length === 0) {
+    return `${label} must contain at least one etxe residence.`;
+  }
+  const residenceIds = new Set();
+  for (const residence of state.residences) {
+    if (!isPlainObject(residence) || typeof residence.id !== "string" || !residence.id || !isValidCoords(residence.coords)) {
+      return `${label} contains an invalid etxe residence record.`;
+    }
+    residenceIds.add(residence.id);
+  }
+  if (!Array.isArray(state.people)) {
+    return `${label} is missing people records.`;
+  }
+  for (const person of state.people) {
+    if (!isPlainObject(person) || typeof person.id !== "string" || typeof person.givenName !== "string" || !["M", "F"].includes(person.sex)) {
+      return `${label} contains an invalid person record.`;
+    }
+    if (!Number.isFinite(person.age) || person.age < 0) {
+      return `${label} contains an invalid person age.`;
+    }
+    if (person.alive && !residenceIds.has(person.residenceId)) {
+      return `${label} references an unknown residence (${person.residenceId}) for ${person.givenName}.`;
+    }
+  }
+  if (!Array.isArray(state.assets)) {
+    return `${label} is missing productive assets.`;
+  }
+  for (const asset of state.assets) {
+    if (!isPlainObject(asset) || typeof asset.id !== "string" || typeof asset.type !== "string" || !isValidCoords(asset.coords)) {
+      return `${label} contains an invalid asset record.`;
+    }
+  }
+  if (!Array.isArray(state.projects)) {
+    return `${label} is missing projects list.`;
+  }
+  for (const project of state.projects) {
+    if (
+      !isPlainObject(project) ||
+      typeof project.id !== "string" ||
+      typeof project.type !== "string" ||
+      !isValidCoords(project.coords) ||
+      !Number.isFinite(project.workRequired) ||
+      project.workRequired <= 0 ||
+      !Number.isFinite(project.progress) ||
+      project.progress < 0 ||
+      project.progress > project.workRequired
+    ) {
+      return `${label} contains an invalid active project record.`;
+    }
+  }
+  if (!isPlainObject(state.counters)) {
+    return `${label} is missing ID counters.`;
+  }
+  return null;
+}
+
+export function parseAndValidateSave(rawInput) {
+  let payload = rawInput;
+  if (typeof rawInput === "string") {
+    try {
+      payload = JSON.parse(rawInput);
+    } catch {
+      return { ok: false, message: "Save file is not valid JSON." };
+    }
+  }
+
+  if (!isPlainObject(payload)) {
+    return { ok: false, message: "Save file must be a JSON object." };
+  }
+  if (payload.format !== SAVE_FORMAT) {
+    return {
+      ok: false,
+      message: "Unsupported file format: expected an Etxeak save file."
+    };
+  }
+  if (payload.schemaVersion !== SAVE_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      message: `Unsupported save version (${payload.schemaVersion}). This version supports schema v${SAVE_SCHEMA_VERSION}.`
+    };
+  }
+
+  const rootError = validateFamilyState(payload.state, "Save");
+  if (rootError) {
+    return { ok: false, message: rootError };
+  }
+
+  if (payload.state.neighbors !== undefined) {
+    if (!Array.isArray(payload.state.neighbors)) {
+      return { ok: false, message: "Save contains an invalid neighbors list." };
+    }
+    for (const neighbor of payload.state.neighbors) {
+      const neighborError = validateFamilyState(neighbor, "Neighbor");
+      if (neighborError) {
+        return { ok: false, message: neighborError };
+      }
+      if (!Number.isInteger(neighbor.aiRngState) || neighbor.aiRngState < 0) {
+        return { ok: false, message: "Neighbor save state is missing aiRngState." };
+      }
+    }
+  }
+
+  const cloned = clone(payload.state);
+  ensureLivestockState(cloned);
+  if (Array.isArray(cloned.neighbors)) {
+    cloned.neighbors.forEach((neighbor) => ensureLivestockState(neighbor));
+  }
+
+  return {
+    ok: true,
+    state: cloned,
+    summary: {
+      familyName: cloned.familyName,
+      year: cloned.date.year,
+      seasonIndex: cloned.date.seasonIndex,
+      exportedAt: payload.exportedAt ?? null
+    }
+  };
+}

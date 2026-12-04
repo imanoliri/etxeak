@@ -1624,3 +1624,16 @@ select {
   opacity: 0.8;
   pointer-events: none;
 }
+
+/* --- Export / load save controls --- */
+
+.action-dock {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.setup-save-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}

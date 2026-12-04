@@ -35,6 +35,7 @@ Implemented on the current MVP-0 branch:
 - value-based commerce with the unchosen family locations, including map zoom-out, production-limited exports, distance food costs, and trade-year relationship tracking;
 - opening completed etxeak through a founding marriage: choose an eligible man, select the wife's family on the external-family map, pay the marriage value, then establish the couple as the etxe heads;
 - muted read-only map display and deterministic seasonal growth/decisions (`src/neighbors.js`) for neighboring families, reflected in Commerce and marriage contacts;
+- portable versioned JSON save export and local validated loading (`src/save.js`), preserving full player and neighbor state for exact deterministic continuation;
 - deterministic simulation tests run by Netlify before deploy.
 
 Still designed but not yet implemented in MVP-0:
@@ -42,8 +43,7 @@ Still designed but not yet implemented in MVP-0:
 - explicit per-person seasonal task assignment separate from occupation;
 - local per-etxe stores rather than the current pooled family stores;
 - additional building/asset types such as forges and workshops;
-- deeper health, disease, and nutrition-state simulation beyond the current shortage-pressure model;
-- save/load persistence.
+- deeper health, disease, and nutrition-state simulation beyond the current shortage-pressure model.
 
 ## Core loop
 

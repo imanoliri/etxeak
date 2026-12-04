@@ -381,6 +381,7 @@ The MVP-0 implementation is deliberately lightweight and framework-free:
 - `src/households.js` — eligible etxe founders, marriage-value calculation, static wife candidates, resource payment, livestock payment through domain helpers, opening a completed etxe with a founding couple, and live per-etxe household roster queries (`getEtxeHouseholdSummary`, `getFamilyEtxeSummaries`) distinct from ancestry;
 - `src/families-view.js` — pure read-only projection (`getOtherFamiliesForDisplay`) separating muted contextual display of other families from the player's own family;
 - `src/neighbors.js` — deterministic, seeded neighbor household growth and seasonal decisions (`createNeighborStates`, `decideNeighborSeason`, `advanceNeighborsSeason`, `getPartnerFamily`) using the same simulation, cost, geography, and founding rules without hidden resources;
+- `src/save.js` — versioned save serialization (`etxeak-save` v1), strict schema/referential validation, and deterministic restoration across player and neighbor states;
 - `src/map.js` — Leaflet-only rendering and map interaction;
 - `src/ui.js` — DOM rendering for setup, family, build, resources, and summaries;
 - `src/main.js` — application orchestration;
@@ -408,15 +409,15 @@ As the project grows, these modules can split further into `domain/`, `systems/`
 
 ## Save games and reproducibility
 
-Save data should be versioned JSON and include:
+Save data is implemented in `src/save.js` as versioned JSON (`format: "etxeak-save"`, `schemaVersion: 1`) containing:
 
-- schema version
-- campaign ID/version
-- simulation date
-- random seed/state
-- world/entity state, including explicit animal records
-- player decisions/overrides
-- event/history log where needed
+- schema version & format identifier;
+- simulation date;
+- player & neighbor random states (`rngState`, `aiRngState`);
+- full world/entity state, including explicit animal records, residences, people, assets, active projects, counters, and neighboring families;
+- event/history log.
+
+Loading validates structure, schema version, and referential integrity before touching active game state, and prompts for confirmation if the current session has unsaved progress.
 
 A fixed seed is important for debugging and for reproducible tests.
 
