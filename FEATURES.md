@@ -33,7 +33,7 @@ Implemented on the current MVP-0 branch:
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
 - moving people between completed etxeak;
 - value-based commerce with the unchosen family locations, including map zoom-out, production-limited exports, distance food costs, and trade-year relationship tracking;
-- opening completed etxeak through a founding marriage: choose an eligible man, select the wife's family on the external-family map, pay the marriage value, then establish the couple as the etxe heads;
+- opening completed etxeak through a unified founding marriage flow: pick an eligible founding man and compare partner brides in the side panel or via synchronized ringed markers on the map, pay the discounted marriage value via an interactive resource card grid, and establish the couple as the etxe heads;
 - muted read-only map display and deterministic seasonal growth/decisions (`src/neighbors.js`) for neighboring families, reflected in Commerce and marriage contacts;
 - portable versioned JSON save export and local validated loading (`src/save.js`), preserving full player and neighbor state for exact deterministic continuation;
 - deterministic simulation tests run by Netlify before deploy.

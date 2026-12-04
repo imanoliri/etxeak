@@ -26,7 +26,8 @@ function markerSvg(kind) {
     port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>',
     project: '<path d="M5 18h14M7 18l2-9h6l2 9M10 9V6h4v3"/>',
     scenario: '<path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/>',
-    trade: '<path d="M4 7h13"/><path d="m14 4 3 3-3 3"/><path d="M20 17H7"/><path d="m10 14-3 3 3 3"/>'
+    trade: '<path d="M4 7h13"/><path d="m14 4 3 3-3 3"/><path d="M20 17H7"/><path d="m10 14-3 3 3 3"/>',
+    marriage: '<circle cx="9.2" cy="12" r="4.5"/><circle cx="14.8" cy="12" r="4.5"/>'
   };
 
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[kind] ?? icons.project}</svg>`;
@@ -368,6 +369,59 @@ export function showCommercePartners(mapContext, scenarios, activeScenarioId, st
     mapContext.map.fitBounds(window.L.latLngBounds(points), {
       paddingTopLeft: [28, 130],
       paddingBottomRight: [28, 100],
+      maxZoom: 11
+    });
+  }
+}
+
+export function closeMapPopups(mapContext) {
+  mapContext?.map?.closePopup?.();
+}
+
+export function showMarriagePartners(
+  mapContext,
+  marriageOptions,
+  state,
+  onChoose,
+  { selectedScenarioId = null, fit = true } = {}
+) {
+  mapContext.commerceLayer.clearLayers();
+
+  const points = [...(state?.residences ?? []).map((residence) => residence.coords)];
+
+  for (const option of marriageOptions ?? []) {
+    const { partner, candidate, requiredValue } = option;
+    const isSelected = partner.id === selectedScenarioId;
+    points.push(partner.center);
+
+    const marker = window.L.marker(partner.center, {
+      icon: divIcon("marriage", isSelected ? "marriage is-selected" : "marriage"),
+      zIndexOffset: isSelected ? 1200 : 1000
+    });
+    marker.bindTooltip(
+      `${candidate.givenName} ${candidate.surname} (${candidate.age}) · ${partner.familyName} · Value ${requiredValue}`,
+      { direction: "top" }
+    );
+    marker.on("click", () => onChoose?.(partner.id));
+    marker.addTo(mapContext.commerceLayer);
+
+    const pillMarker = window.L.marker(partner.center, {
+      icon: window.L.divIcon({
+        className: "map-pill-anchor",
+        html: `<div class="marriage-map-pill${isSelected ? " is-selected" : ""}"><strong>${candidate.givenName} ${candidate.surname}</strong> · <span>Val ${requiredValue}</span></div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      }),
+      zIndexOffset: isSelected ? 1210 : 1010
+    });
+    pillMarker.on("click", () => onChoose?.(partner.id));
+    pillMarker.addTo(mapContext.commerceLayer);
+  }
+
+  if (fit && points.length > 1) {
+    mapContext.map.fitBounds(window.L.latLngBounds(points), {
+      paddingTopLeft: [28, 120],
+      paddingBottomRight: window.innerWidth > 760 ? [420, 96] : [28, 360],
       maxZoom: 11
     });
   }
