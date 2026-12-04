@@ -278,6 +278,7 @@ All three current construction types query the campaign geography layer before r
 - ports can only be built at predefined named open-sea port sites (`PORT_SITES` such as San Sebastián and Getaria, kept geographically distinct from future era-unlock rules), costing **12 wood and 8 stone** with **6 Builder work**; unlisted coastal, river, or inland sites are rejected;
 - all projects must also be within the normal 1.5 km etxe work radius;
 - placement shows a translucent green/red suitability grid, and hovering a cell reports its terrain, prototype elevation, slope, and rejection reason;
+- holding `Shift` while clicking during build placement starts the project and keeps the current build placement active so multiple projects of the same type can be queued consecutively without re-opening the Build panel (pressing `Escape` or `Cancel` exits placement mode);
 - active mineral deposits (`Arditurri`, `Irugurutzeta`) are rendered directly on a toggleable **Mineral deposits** map layer during normal play as well as during mine placement, labeled with eligibility status (`Eligible` vs `Out of range`) and plain reasons (e.g. `no etxe within 1.5 km`), using the same reach evaluation as `Establish mine` without changing mine costs or rules.
 
 The implemented mine project is a provisional MVP-0 development option:
