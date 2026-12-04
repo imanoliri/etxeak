@@ -113,6 +113,7 @@ function startScenario(scenarioId) {
 function refresh() {
   if (!state) return;
   renderHud(state, lastSeasonSummary);
+  renderTimer();
   refreshMap();
   if (familyPanelOpen) {
     if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
@@ -498,6 +499,8 @@ function renderTimer() {
   renderSeasonTimer({
     paused: autoplayPaused,
     seconds: autoplaySeconds,
-    remainingSeconds: remainingMs / 1000
+    remainingSeconds: remainingMs / 1000,
+    seasonIndex: state?.date?.seasonIndex ?? 0,
+    year: state?.date?.year ?? 1100
   });
 }

@@ -20,7 +20,33 @@
         <h1 id="game-title">One House</h1>
       </div>
       <div class="time-block">
-        <button id="date-chip" class="chip" type="button" disabled>Spring · 1100</button>
+        <div id="season-dial-wrap" class="season-dial-wrap is-hidden" aria-label="Season progress dial">
+          <svg id="season-dial" class="season-dial" viewBox="0 0 120 64" role="img" aria-label="Spring · 1100">
+            <defs>
+              <clipPath id="season-window-clip">
+                <path d="M 10 58 A 50 50 0 0 1 110 58 Z" />
+              </clipPath>
+            </defs>
+            <path class="season-dial-backdrop" d="M 8 58 A 52 52 0 0 1 112 58 Z" />
+            <g clip-path="url(#season-window-clip)">
+              <g id="season-dial-wheel" transform="rotate(0 60 58)">
+                <path class="season-wedge is-spring" d="M 60 58 L 60 10 A 48 48 0 0 1 108 58 Z" />
+                <path class="season-wedge is-summer" d="M 60 58 L 108 58 A 48 48 0 0 1 60 106 Z" />
+                <path class="season-wedge is-autumn" d="M 60 58 L 60 106 A 48 48 0 0 1 12 58 Z" />
+                <path class="season-wedge is-winter" d="M 60 58 L 12 58 A 48 48 0 0 1 60 10 Z" />
+                <line class="season-divider" x1="60" y1="10" x2="60" y2="106" />
+                <line class="season-divider" x1="12" y1="58" x2="108" y2="58" />
+                <circle class="season-glyph-dot is-spring" cx="83" cy="35" r="3" />
+                <circle class="season-glyph-dot is-summer" cx="83" cy="81" r="3" />
+                <circle class="season-glyph-dot is-autumn" cx="37" cy="81" r="3" />
+                <circle class="season-glyph-dot is-winter" cx="37" cy="35" r="3" />
+              </g>
+            </g>
+            <path class="season-dial-rim" d="M 10 58 A 50 50 0 0 1 110 58 Z" />
+            <polygon class="season-dial-marker" points="60,13 55.5,5 64.5,5" />
+          </svg>
+          <button id="date-chip" class="chip" type="button" disabled>Spring · 1100</button>
+        </div>
         <div id="season-clock" class="season-clock is-hidden" aria-label="Season timer">
           <button id="timer-toggle" class="timer-toggle" type="button" aria-pressed="false">Pause</button>
           <label class="timer-delay">

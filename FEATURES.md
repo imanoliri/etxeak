@@ -27,7 +27,7 @@ Implemented on the current MVP-0 branch:
 - family food consumption, food-shortage consequences, and autumn animal slaughter;
 - explicit sheep records with age and sex, spring reproduction, yearly aging, age classes, and age-dependent slaughter yields;
 - deterministic annual aging, simple births, and deaths;
-- resource HUD and seasonal summaries;
+- resource HUD, seasonal summaries, and a rotating seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
 - construction projects for new etxeak, fields, and rocky-terrain mines;
 - a deterministic campaign geography layer exposing prototype terrain, elevation, slope, drainage, and historically sourced mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;

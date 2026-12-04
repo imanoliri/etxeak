@@ -1428,3 +1428,82 @@ select {
   gap: 8px;
   margin-top: 8px;
 }
+
+/* --- Seasonal half-disc dial --- */
+
+.season-dial-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 6px;
+  border-right: 1px solid rgba(23, 38, 31, 0.12);
+}
+
+.season-dial {
+  display: block;
+  width: 58px;
+  height: 31px;
+  flex: 0 0 auto;
+}
+
+.season-dial-backdrop {
+  fill: rgba(23, 38, 31, 0.14);
+}
+
+.season-wedge.is-spring {
+  fill: #64a568;
+}
+
+.season-wedge.is-summer {
+  fill: #dca63a;
+}
+
+.season-wedge.is-autumn {
+  fill: #bf6838;
+}
+
+.season-wedge.is-winter {
+  fill: #5c83a0;
+}
+
+.season-divider {
+  stroke: rgba(248, 246, 239, 0.85);
+  stroke-width: 1.5;
+}
+
+.season-glyph-dot {
+  fill: rgba(248, 246, 239, 0.9);
+}
+
+.season-dial-rim {
+  fill: none;
+  stroke: rgba(23, 38, 31, 0.35);
+  stroke-width: 1.6;
+}
+
+.season-dial-marker {
+  fill: #17261f;
+  stroke: #f8f6ef;
+  stroke-width: 1;
+}
+
+.season-dial-wrap .chip {
+  padding: 4px 2px;
+  border-right: 0;
+}
+
+@media (max-width: 700px) {
+  .season-dial-wrap {
+    gap: 3px;
+    padding: 2px 5px 2px 4px;
+  }
+
+  .season-dial {
+    width: 44px;
+    height: 24px;
+  }
+
+  .season-dial-wrap .chip {
+    padding: 3px 1px;
+  }
+}
