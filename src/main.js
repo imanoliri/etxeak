@@ -153,10 +153,10 @@ function refresh() {
   } else if (pendingEtxeOpening) {
     const residence = state.residences.find((entry) => entry.id === pendingEtxeOpening.residenceId);
     if (!residence || residence.opened) {
-      clearExternalFamilyMode(false);
+      clearExternalFamilyMode();
       closePanel();
     } else {
-      openUnopenedEtxeFlow(residence.id, { preserveSelection: true, fit: false });
+      openUnopenedEtxeFlow(residence.id, { preserveSelection: true });
     }
   }
 }
@@ -180,14 +180,14 @@ function refreshMap() {
         return;
       }
       if (pendingEtxeOpening) {
-        clearExternalFamilyMode(false);
+        clearExternalFamilyMode();
       }
       openResidencePanel(state, residence.id, residenceHandlers);
     },
     onAsset: (assetId) => {
       familyPanelOpen = false;
       if (pendingEtxeOpening) {
-        clearExternalFamilyMode(false);
+        clearExternalFamilyMode();
       }
       openAssetPanel(state, assetId);
     },
@@ -201,7 +201,6 @@ const familyHandlers = {
     if (!residence) return;
     selectedFamilyEtxeId = residence.id;
     familyPanelOpen = true;
-    focusOn(mapContext, residence.coords, 13);
     openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
   },
   onOpenResidence(residenceId) {
@@ -213,9 +212,8 @@ const familyHandlers = {
       return;
     }
     if (pendingEtxeOpening) {
-      clearExternalFamilyMode(false);
+      clearExternalFamilyMode();
     }
-    focusOn(mapContext, residence.coords, 13);
     openResidencePanel(state, residence.id, residenceHandlers);
   },
   onOccupation(personId, occupation) {
@@ -243,14 +241,14 @@ const residenceHandlers = {
     const man = state.people.find((person) => person.id === manId && person.alive);
     if (!validateEtxeFounder(man).ok) return;
     pendingEtxeOpening.manId = man.id;
-    openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true, fit: false });
+    openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true });
   },
   onSelectWife(scenarioId) {
     handleSelectMarriagePartner(scenarioId);
   }
 };
 
-function openUnopenedEtxeFlow(residenceId, { preserveSelection = false, fit = true } = {}) {
+function openUnopenedEtxeFlow(residenceId, { preserveSelection = false } = {}) {
   if (!state) return;
   const residence = state.residences.find((entry) => entry.id === residenceId);
   if (!residence || residence.opened) return;
@@ -262,7 +260,7 @@ function openUnopenedEtxeFlow(residenceId, { preserveSelection = false, fit = tr
 
   const eligible = getEligibleEtxeFounders(state);
   if (!eligible.length) {
-    clearExternalFamilyMode(false);
+    clearExternalFamilyMode();
     openResidencePanel(state, residenceId, {}, { partnerScenarios: [] });
     return;
   }
@@ -285,8 +283,7 @@ function openUnopenedEtxeFlow(residenceId, { preserveSelection = false, fit = tr
   const marriageOptions = getMarriageOptions(state, partnerFamilies);
   clearOtherFamilies(mapContext);
   showMarriagePartners(mapContext, marriageOptions, state, handleSelectMarriagePartner, {
-    selectedScenarioId: pendingEtxeOpening.partnerId,
-    fit
+    selectedScenarioId: pendingEtxeOpening.partnerId
   });
 
   if (pendingEtxeOpening.partnerId) {
@@ -326,7 +323,7 @@ function handleSelectMarriagePartner(scenarioId) {
   if (!founderCheck.ok) {
     const residenceId = pendingEtxeOpening.residenceId;
     showToast(founderCheck.message);
-    openUnopenedEtxeFlow(residenceId, { preserveSelection: false, fit: false });
+    openUnopenedEtxeFlow(residenceId, { preserveSelection: false });
     return;
   }
 
@@ -344,8 +341,7 @@ function handleSelectMarriagePartner(scenarioId) {
 
   const marriageOptions = getMarriageOptions(state, getPartnerFamilies());
   showMarriagePartners(mapContext, marriageOptions, state, handleSelectMarriagePartner, {
-    selectedScenarioId: scenarioId,
-    fit: false
+    selectedScenarioId: scenarioId
   });
 
   openMarriagePanel(
@@ -367,7 +363,7 @@ function handleBackToWives() {
   if (!state || !pendingEtxeOpening) return;
   pendingEtxeOpening.partnerId = null;
   pendingEtxeOpening.paymentResource = null;
-  openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true, fit: false });
+  openUnopenedEtxeFlow(pendingEtxeOpening.residenceId, { preserveSelection: true });
 }
 
 function handleConfirmMarriage(
@@ -397,7 +393,6 @@ function handleConfirmMarriage(
   setCommerceActive(false);
   clearCommercePartners(mapContext);
   refresh();
-  focusOn(mapContext, result.residence.coords, 13);
   openResidencePanel(state, residenceId, residenceHandlers);
 }
 
@@ -441,7 +436,7 @@ function toggleCommerce() {
     return;
   }
   if (pendingEtxeOpening) {
-    clearExternalFamilyMode(false);
+    clearExternalFamilyMode();
     closePanel();
   }
 
@@ -459,15 +454,12 @@ function toggleCommerce() {
   showToast("Commerce: select another family location on the map.");
 }
 
-function clearExternalFamilyMode(refocus = true) {
+function clearExternalFamilyMode() {
   commerceMode = false;
   pendingEtxeOpening = null;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
   refreshMap();
-  if (refocus && state?.residences?.[0]) {
-    focusOn(mapContext, state.residences[0].coords, 13);
-  }
 }
 
 function openTradePartner(scenarioId) {

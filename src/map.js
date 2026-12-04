@@ -48,6 +48,10 @@ export function createMap(onMapClick) {
     attributionControl: true,
     minZoom: 9,
     maxZoom: 19,
+    zoomSnap: 0.25,
+    zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 180,
+    wheelDebounceTime: 60,
     maxBounds: PLAYABLE_BOUNDS.pad(0.65),
     maxBoundsViscosity: 0.82
   });
@@ -107,6 +111,14 @@ export function createMap(onMapClick) {
     paddingTopLeft: [18, 112],
     paddingBottomRight: [18, 70]
   });
+
+  const syncCameraAttrs = () => {
+    const c = map.getCenter();
+    map.getContainer().dataset.zoom = String(Number(map.getZoom().toFixed(2)));
+    map.getContainer().dataset.center = `${c.lat.toFixed(5)},${c.lng.toFixed(5)}`;
+  };
+  map.on("moveend zoomend", syncCameraAttrs);
+  syncCameraAttrs();
 
   map.on("click", (event) => onMapClick?.([event.latlng.lat, event.latlng.lng]));
 
@@ -360,18 +372,6 @@ export function showCommercePartners(mapContext, scenarios, activeScenarioId, st
     marker.on("click", () => onChoose?.(scenario.id));
     marker.addTo(mapContext.commerceLayer);
   }
-
-  const points = [
-    ...state.residences.map((residence) => residence.coords),
-    ...partners.map((scenario) => scenario.center)
-  ];
-  if (points.length > 1) {
-    mapContext.map.fitBounds(window.L.latLngBounds(points), {
-      paddingTopLeft: [28, 130],
-      paddingBottomRight: [28, 100],
-      maxZoom: 11
-    });
-  }
 }
 
 export function closeMapPopups(mapContext) {
@@ -383,16 +383,13 @@ export function showMarriagePartners(
   marriageOptions,
   state,
   onChoose,
-  { selectedScenarioId = null, fit = true } = {}
+  { selectedScenarioId = null } = {}
 ) {
   mapContext.commerceLayer.clearLayers();
-
-  const points = [...(state?.residences ?? []).map((residence) => residence.coords)];
 
   for (const option of marriageOptions ?? []) {
     const { partner, candidate, requiredValue } = option;
     const isSelected = partner.id === selectedScenarioId;
-    points.push(partner.center);
 
     const marker = window.L.marker(partner.center, {
       icon: divIcon("marriage", isSelected ? "marriage is-selected" : "marriage"),
@@ -416,17 +413,6 @@ export function showMarriagePartners(
     });
     pillMarker.on("click", () => onChoose?.(partner.id));
     pillMarker.addTo(mapContext.commerceLayer);
-  }
-
-  if (fit && points.length > 1) {
-    const isDesktop = window.innerWidth > 760;
-    mapContext.map.fitBounds(window.L.latLngBounds(points), {
-      paddingTopLeft: isDesktop ? [48, 128] : [54, 132],
-      paddingBottomRight: isDesktop
-        ? [580, 112]
-        : [54, Math.min(500, Math.round(window.innerHeight * 0.46) + 92)],
-      maxZoom: isDesktop ? 11 : 10
-    });
   }
 }
 
