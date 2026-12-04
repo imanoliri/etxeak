@@ -446,6 +446,10 @@ Builder is treated as a temporary assignment when it replaces another occupation
 - a Builder without remembered work falls back to a sensible nearby non-construction occupation;
 - occupation restoration happens in simulation state, not UI state.
 
+### Port construction
+
+Open-sea ports (`BUILD_TYPES.port`) cost 12 wood and 8 stone and require 6 Builder work. `src/geography.js` defines `PORT_SITES` (predefined real open-sea locations such as San Sebastián and Getaria, separated from future era unlocks); `evaluateBuildSite("port", ...)` rejects any unlisted coast, river, or inland location. Completed ports waive commerce transport food costs only when both trading families possess a completed port (`hasCompletedPort`), leaving barter values and quantities untouched.
+
 ### Mine construction
 
 Mine establishment uses the generic project lifecycle. Starting a mine deducts 10 wood and 10 stone, records a 10-work project, and requires both a location within 1.5 km of an existing etxe and a coordinate inside configured rocky terrain. Completion replaces the project with an explicit mine asset attached to the nearest etxe. Subsequent stone output uses the existing spatial Miner allocation; the mine does not produce by itself.
@@ -496,7 +500,7 @@ Commerce is intentionally shallow:
 - the total value of the requested received quantity is the target value;
 - the player pays with whole units of one selected valued resource, using `ceil(target value / payment-resource value)`, so any indivisible mismatch is lost by the player;
 - rounding is applied once to the whole requested trade, not separately per received unit;
-- transport is outside the barter value and additionally consumes 1 food per started 50 km from the player's nearest etxe;
+- transport is outside the barter value and additionally consumes 1 food per started 50 km from the player's nearest etxe, waived to 0 when both trading families have a completed port;
 - successful trades record distinct calendar years per partner family;
 - the contact has no simulated inventory, labour, demography, preferences, or price response.
 

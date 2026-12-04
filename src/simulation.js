@@ -1,5 +1,5 @@
 import { OCCUPATIONS } from "./scenarios.js";
-import { evaluateBuildSite } from "./geography.js";
+import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import {
   addNewbornLivestock,
   ageLivestockOneYear,
@@ -40,8 +40,20 @@ export const BUILD_TYPES = {
     placement: "near-etxe",
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "mine"
+  },
+  port: {
+    label: "Build port",
+    cost: { wood: 12, stone: 8 },
+    workRequired: 6,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "port"
   }
 };
+
+export function hasCompletedPort(familyOrState) {
+  return Boolean((familyOrState?.assets ?? []).some((asset) => asset.type === "port"));
+}
 
 const MALE_BABY_NAMES = ["Eneko", "Gartzea", "Lope", "Martin"];
 const FEMALE_BABY_NAMES = ["Toda", "Oneka", "Maria", "Sancha"];
@@ -286,6 +298,25 @@ export function startProject(state, type, coords) {
     };
   }
 
+  let portSite = null;
+  if (type === "port") {
+    portSite = getPortSiteAt(coords);
+    if (!portSite) {
+      return {
+        ok: false,
+        message: "A port can only be built at a predefined open-sea port site."
+      };
+    }
+    const existing = state.assets.some((asset) => asset.type === "port" && asset.portSiteId === portSite.id) ||
+      state.projects.some((project) => project.type === "port" && project.portSiteId === portSite.id);
+    if (existing) {
+      return {
+        ok: false,
+        message: `A port is already built or under construction at ${portSite.name}.`
+      };
+    }
+  }
+
   let residenceId = null;
   if (definition.placement === "near-etxe") {
     const nearest = findNearestResidence(state, coords);
@@ -308,9 +339,10 @@ export function startProject(state, type, coords) {
   const project = {
     id: `project-${state.counters.project++}`,
     type,
-    name: definition.label,
+    name: portSite ? `Port (${portSite.name})` : definition.label,
     coords: [...coords],
     residenceId,
+    ...(portSite ? { portSiteId: portSite.id, portSiteName: portSite.name } : {}),
     progress: 0,
     workRequired: definition.workRequired,
     startedYear: state.date.year,
@@ -646,6 +678,20 @@ function completeProject(state, project, messages) {
     };
     state.assets.push(asset);
     messages.push(`${asset.name} was established and is ready for miners.`);
+  }
+
+  if (project.type === "port") {
+    const asset = {
+      id: `a${state.counters.asset++}`,
+      type: "port",
+      name: `${project.portSiteName ?? "Open-sea"} Port`,
+      coords: [...project.coords],
+      residenceId: project.residenceId,
+      portSiteId: project.portSiteId ?? null,
+      state: {}
+    };
+    state.assets.push(asset);
+    messages.push(`${asset.name} was completed. Trade with other port families now has zero transport food cost.`);
   }
 
   state.projects = state.projects.filter((entry) => entry.id !== project.id);

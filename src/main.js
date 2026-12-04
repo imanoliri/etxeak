@@ -17,6 +17,7 @@ import {
   focusOn,
   renderGameState,
   renderMineralDeposits,
+  renderPortSites,
   showCommercePartners,
   showPlacementTerrain,
   showScenarioPreviews
@@ -127,6 +128,7 @@ function refresh() {
 function refreshMap() {
   if (!state) return;
   renderMineralDeposits(mapContext, state);
+  renderPortSites(mapContext, state);
   renderGameState(mapContext, state, {
     onResidence: (residenceId) => {
       familyPanelOpen = false;

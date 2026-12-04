@@ -1543,3 +1543,46 @@ select {
   background: rgba(241, 243, 244, 0.92);
   color: #3a4349;
 }
+
+/* --- Open-sea ports --- */
+
+.game-marker[data-kind="port"] {
+  background: #2b6582;
+  color: #fffaf0;
+  border-color: #fffaf0;
+}
+
+.port-pill {
+  display: inline-grid;
+  justify-items: center;
+  gap: 1px;
+  border: 1.5px solid #255e7a;
+  border-radius: 8px;
+  padding: 2px 6px;
+  background: rgba(235, 246, 252, 0.95);
+  color: #164055;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.25);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.port-pill small {
+  font-size: 0.54rem;
+  font-weight: 700;
+  opacity: 0.78;
+}
+
+.port-pill.is-built,
+.port-pill.is-eligible {
+  border-color: #255e7a;
+  background: rgba(217, 241, 250, 0.96);
+  color: #133c50;
+}
+
+.port-pill.is-out-of-range {
+  border-color: #5f6970;
+  background: rgba(241, 243, 244, 0.92);
+  color: #3a4349;
+}

@@ -31,7 +31,7 @@ import {
   validateEtxeFounder
 } from "./households.js";
 import { computeSeasonDialState } from "./season-dial.js";
-import { evaluateAllMineralDeposits } from "./geography.js";
+import { evaluateAllMineralDeposits, evaluateAllPortSites } from "./geography.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -508,11 +508,15 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
     const receiveLabel = getResourceLabel(receiveSelect.value).toLowerCase();
     const giveLabel = getResourceLabel(giveSelect.value).toLowerCase();
 
+    const transportDisplay = current.seaTradeFree
+      ? `0 food (free sea trade — both families have ports; normally ${current.normalTransportFoodCost} food)`
+      : `${current.transportFoodCost} food · ${distanceKm.toFixed(1)} km`;
+
     quote.innerHTML = `
       <div><strong>Receive:</strong> ${current.receiveAmount} ${receiveLabel} · value ${current.targetValue}</div>
       <div><strong>Pay:</strong> ${current.giveAmount} ${giveLabel} · value ${current.giveValuePaid}</div>
       <div><strong>Rounding loss:</strong> ${current.overpayValue} value</div>
-      <div><strong>Transport:</strong> ${current.transportFoodCost} food · ${distanceKm.toFixed(1)} km</div>
+      <div><strong>Transport:</strong> ${transportDisplay}</div>
       ${giveSelect.value === "food" ? `<div><strong>Total food deducted:</strong> ${totalFood}</div>` : ""}
     `;
     confirm.disabled = false;
@@ -575,6 +579,7 @@ export function openBuildPanel(state, onStartPlacement) {
       ${buildButton("etxe", state)}
       ${buildButton("field", state)}
       ${buildButton("mine", state)}
+      ${buildButton("port", state)}
       <p class="muted">Projects only progress when at least one working-age family member has the Builder occupation.</p>
     </section>
     <section class="panel-section">
@@ -606,13 +611,31 @@ function buildButton(type, state) {
       const nearest = [...evaluations].sort((a, b) => a.centerDistanceKm - b.centerDistanceKm)[0];
       depositNote = `<span class="muted">No deposit within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.deposit.name}, ${nearest.centerDistanceKm.toFixed(1)} km).</span>`;
     }
+  } else if (type === "port") {
+    const evaluations = evaluateAllPortSites(state, ETXE_WORK_RADIUS_KM);
+    const eligible = evaluations.filter((entry) => entry.eligible);
+    if (eligible.length > 0) {
+      depositNote = `<span class="muted">Reachable port sites: ${eligible.map((entry) => entry.site.name).join(", ")}.</span>`;
+    } else if (evaluations.length > 0) {
+      const nearest = [...evaluations].sort((a, b) => a.centerDistanceKm - b.centerDistanceKm)[0];
+      depositNote = `<span class="muted">No port site within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.site.name}, ${nearest.centerDistanceKm.toFixed(1)} km).</span>`;
+    }
   }
+
+  const requirementText =
+    type === "field"
+      ? "Needs drained, gently sloped valley land."
+      : type === "mine"
+        ? "Needs an exposed mineral deposit."
+        : type === "port"
+          ? "Needs a predefined open-sea port site (e.g. San Sebastián, Getaria)."
+          : "Needs stable, drained ground with a manageable slope.";
 
   return `
     <div class="asset-row">
       <div class="asset-head"><strong>${definition.label}</strong><span>${definition.workRequired} work</span></div>
       <span class="muted">Cost: ${cost}</span>
-      <span class="muted">${type === "field" ? "Needs drained, gently sloped valley land." : type === "mine" ? "Needs an exposed mineral deposit." : "Needs stable, drained ground with a manageable slope."}</span>
+      <span class="muted">${requirementText}</span>
       ${depositNote}
       <button type="button" data-build="${type}">Choose location</button>
     </div>
@@ -819,6 +842,17 @@ export function showPlacement(type, state = null) {
         : `No active mineral deposit within ${ETXE_WORK_RADIUS_KM} km of your etxeak.`;
     } else {
       els.placementText.textContent = `Tap inside a highlighted green mineral deposit within ${ETXE_WORK_RADIUS_KM} km of an etxe.`;
+    }
+  } else if (type === "port") {
+    const evaluations = state ? evaluateAllPortSites(state, ETXE_WORK_RADIUS_KM) : [];
+    const eligible = evaluations.filter((entry) => entry.eligible);
+    if (state && eligible.length === 0) {
+      const nearest = [...evaluations].sort((a, b) => a.centerDistanceKm - b.centerDistanceKm)[0];
+      els.placementText.textContent = nearest
+        ? `No predefined open-sea port site within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.site.name}, ${nearest.centerDistanceKm.toFixed(1)} km away).`
+        : `No predefined open-sea port site within ${ETXE_WORK_RADIUS_KM} km of your etxeak.`;
+    } else {
+      els.placementText.textContent = `Tap a highlighted green predefined open-sea port site within ${ETXE_WORK_RADIUS_KM} km of an etxe.`;
     }
   } else {
     els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an existing etxe so builders can reach the site.`;

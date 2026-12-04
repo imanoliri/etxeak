@@ -1,4 +1,4 @@
-import { findNearestResidence, haversineKm } from "./simulation.js";
+import { findNearestResidence, hasCompletedPort, haversineKm } from "./simulation.js";
 import { ensureLivestockState, receiveLivestock, removeLivestock } from "./livestock.js";
 
 export const TRADE_DISTANCE_STEP_KM = 50;
@@ -110,7 +110,11 @@ export function getTradeQuote(
   const giveAmount = Math.ceil(targetValue / giveValue);
   const giveValuePaid = giveAmount * giveValue;
   const distanceKm = getTradeDistanceKm(state, partnerScenario);
-  const transportFoodCost = getTransportFoodCost(distanceKm);
+  const normalTransportFoodCost = getTransportFoodCost(distanceKm);
+  const playerHasPort = hasCompletedPort(state);
+  const partnerHasPort = hasCompletedPort(partnerScenario);
+  const seaTradeFree = playerHasPort && partnerHasPort;
+  const transportFoodCost = seaTradeFree ? 0 : normalTransportFoodCost;
   const requiredFood = transportFoodCost + (giveResource === "food" ? giveAmount : 0);
 
   return {
@@ -123,7 +127,11 @@ export function getTradeQuote(
     batchCount: normalizedBatchCount,
     receiveValue,
     distanceKm,
+    normalTransportFoodCost,
     transportFoodCost,
+    playerHasPort,
+    partnerHasPort,
+    seaTradeFree,
     requiredFood,
     overpayValue: giveValuePaid - targetValue
   };
@@ -206,6 +214,10 @@ export function tradeWithFamily(
   const overpayText =
     quote.overpayValue > 0 ? " (" + quote.giveValuePaid + " value paid)" : "";
 
+  const transportText = quote.seaTradeFree
+    ? "0 food spent on transport (free sea trade between ports)."
+    : quote.transportFoodCost + " food spent on " + roundedDistance + " km of transport.";
+
   const message =
     "Traded " +
     quote.giveAmount +
@@ -219,10 +231,7 @@ export function tradeWithFamily(
     " with " +
     partnerScenario.familyName +
     "; " +
-    quote.transportFoodCost +
-    " food spent on " +
-    roundedDistance +
-    " km of transport.";
+    transportText;
 
   state.history.push({
     year: state.date.year,
