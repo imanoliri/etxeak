@@ -278,6 +278,8 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
   openAssetPanelId = null;
   openRoadPanelId = null;
   openProjectPanelId = null;
+  openFindPanelId = null;
+  proposalsPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -380,6 +382,8 @@ function startScenario(scenarioId) {
   openAssetPanelId = null;
   openRoadPanelId = null;
   openProjectPanelId = null;
+  openFindPanelId = null;
+  proposalsPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -488,6 +492,7 @@ function refreshMap() {
   renderResourceFinds(mapContext, state, {
     interactive: !commerceMode && !pendingEtxeOpening,
     onSelectFind: (findId) => {
+      if (placementType) return;
       familyPanelOpen = false;
       openResidencePanelId = null;
       openPersonPanelId = null;
@@ -495,6 +500,7 @@ function refreshMap() {
       openAssetPanelId = null;
       openRoadPanelId = null;
       openProjectPanelId = null;
+      proposalsPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       openFindPanelId = findId;
@@ -509,6 +515,7 @@ function refreshMap() {
   }
   renderGameState(mapContext, state, {
     onResidence: (residenceId) => {
+      if (placementType) return;
       familyPanelOpen = false;
       openPersonPanelId = null;
       openResourcePanelKey = null;
@@ -516,6 +523,7 @@ function refreshMap() {
       openRoadPanelId = null;
       openProjectPanelId = null;
       openFindPanelId = null;
+      proposalsPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       const residence = state.residences.find((entry) => entry.id === residenceId);
@@ -533,6 +541,7 @@ function refreshMap() {
       renderHudState();
     },
     onAsset: (assetId) => {
+      if (placementType) return;
       familyPanelOpen = false;
       openResidencePanelId = null;
       openPersonPanelId = null;
@@ -540,6 +549,7 @@ function refreshMap() {
       openRoadPanelId = null;
       openProjectPanelId = null;
       openFindPanelId = null;
+      proposalsPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
@@ -550,12 +560,15 @@ function refreshMap() {
       renderHudState();
     },
     onRoad: (roadId) => {
+      if (placementType) return;
       familyPanelOpen = false;
       openResidencePanelId = null;
       openPersonPanelId = null;
       openResourcePanelKey = null;
       openAssetPanelId = null;
       openProjectPanelId = null;
+      openFindPanelId = null;
+      proposalsPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
@@ -566,12 +579,15 @@ function refreshMap() {
       renderHudState();
     },
     onProject: (projectId) => {
+      if (placementType) return;
       familyPanelOpen = false;
       openResidencePanelId = null;
       openPersonPanelId = null;
       openResourcePanelKey = null;
       openAssetPanelId = null;
       openRoadPanelId = null;
+      openFindPanelId = null;
+      proposalsPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
@@ -582,9 +598,15 @@ function refreshMap() {
       renderHudState();
     },
     onPerson: (personId) => {
+      if (placementType) return;
       familyPanelOpen = false;
       openResidencePanelId = null;
       openResourcePanelKey = null;
+      openAssetPanelId = null;
+      openRoadPanelId = null;
+      openProjectPanelId = null;
+      openFindPanelId = null;
+      proposalsPanelOpen = false;
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
@@ -1253,6 +1275,8 @@ function handleExitToMenu() {
   openAssetPanelId = null;
   openRoadPanelId = null;
   openProjectPanelId = null;
+  openFindPanelId = null;
+  proposalsPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -1289,6 +1313,8 @@ function handleNewGameFromPanel() {
   openAssetPanelId = null;
   openRoadPanelId = null;
   openProjectPanelId = null;
+  openFindPanelId = null;
+  proposalsPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;

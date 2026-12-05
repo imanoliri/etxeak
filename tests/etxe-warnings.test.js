@@ -75,7 +75,16 @@ test("etxe map markers are enlarged separately from assets and render warning ba
   const mapJs = fs.readFileSync(path.join(repoRoot, "src", "map.js"), "utf8");
 
   assert.match(stylesCss, /\.game-marker\[data-kind="home"\],\s*\.game-marker\.etxe-marker\s*\{[\s\S]*?width:\s*38px;\s*height:\s*38px;/);
+  assert.match(stylesCss, /\.game-marker\.is-heraldic-home\s*\{[\s\S]*?width:\s*38px;\s*height:\s*38px;/);
+  assert.match(stylesCss, /\.marker-stack\.is-etxe-stack \.marker-capacity[\s\S]*?position:\s*absolute;/);
+  assert.match(stylesCss, /\.marker-stack\.is-heraldic-stack \.marker-capacity[\s\S]*?position:\s*absolute;/);
+  assert.match(stylesCss, /\.leaflet-container\.is-placing[\s\S]*?\.leaflet-marker-icon[\s\S]*?pointer-events:\s*none\s*!important;/);
   assert.match(stylesCss, /\.marker-warning-badge\.is-missing-successor/);
   assert.match(mapJs, /getEtxeWarningState/);
   assert.match(mapJs, /marker-warnings/);
+  assert.match(mapJs, /iconSize:\s*muted\s*\?\s*\[34,\s*34\]\s*:\s*\[38,\s*38\]/);
+  assert.match(mapJs, /iconAnchor:\s*muted\s*\?\s*\[17,\s*17\]\s*:\s*\[19,\s*19\]/);
+  assert.match(mapJs, /mapContext\.findsLayer\.clearLayers\(\)/);
+  assert.match(mapJs, /mapContext\.onSelectFind/);
+  assert.match(mapJs, /gold:\s*"🪙"/);
 });
