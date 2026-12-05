@@ -4,6 +4,7 @@ import { getPartnerFamily } from "./neighbors.js";
 import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
 import { clearAutosave, inspectAutosave, loadAutosave, saveAutosave } from "./autosave.js";
 import { tradeWithFamily } from "./commerce.js";
+import { collectResourceFind } from "./finds.js";
 import {
   establishEtxeWithMarriage,
   getEligibleEtxeFounders,
@@ -40,6 +41,7 @@ import {
   renderMineralDeposits,
   renderOtherFamilies,
   renderPortSites,
+  renderResourceFinds,
   showCommercePartners,
   showMarriagePartners,
   showPlacementTerrain,
@@ -57,6 +59,7 @@ import {
   openCommercePanel,
   openBuildPanel,
   openFamilyPanel,
+  openFindPanel,
   openMarriagePanel,
   openPersonPanel,
   openProjectPanel,
@@ -102,6 +105,7 @@ let openResourcePanelKey = null;
 let openAssetPanelId = null;
 let openRoadPanelId = null;
 let openProjectPanelId = null;
+let openFindPanelId = null;
 let pendingDemolitionTarget = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
@@ -442,6 +446,12 @@ function refresh() {
       openProjectPanelId = null;
       closePanel();
     }
+  } else if (openFindPanelId) {
+    const kept = openFindPanel(state, openFindPanelId, findHandlers);
+    if (!kept) {
+      openFindPanelId = null;
+      closePanel();
+    }
   } else if (openPersonPanelId) {
     const keptOpen = openPersonPanel(state, openPersonPanelId, personHandlers, lastSeasonSummary);
     if (!keptOpen) {
@@ -460,6 +470,23 @@ function refreshMap() {
   if (!state) return;
   renderMineralDeposits(mapContext, state);
   renderPortSites(mapContext, state);
+  renderResourceFinds(mapContext, state, {
+    interactive: !commerceMode && !pendingEtxeOpening,
+    onSelectFind: (findId) => {
+      familyPanelOpen = false;
+      openResidencePanelId = null;
+      openPersonPanelId = null;
+      openResourcePanelKey = null;
+      openAssetPanelId = null;
+      openRoadPanelId = null;
+      openProjectPanelId = null;
+      pendingDemolitionTarget = null;
+      clearRemovalHighlight(mapContext);
+      openFindPanelId = findId;
+      openFindPanel(state, findId, findHandlers);
+      renderHudState();
+    }
+  });
   if (!commerceMode && !pendingEtxeOpening) {
     renderOtherFamilies(mapContext, getOtherFamiliesForDisplay(state, STARTING_SCENARIOS));
   } else {
@@ -473,6 +500,7 @@ function refreshMap() {
       openAssetPanelId = null;
       openRoadPanelId = null;
       openProjectPanelId = null;
+      openFindPanelId = null;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       const residence = state.residences.find((entry) => entry.id === residenceId);
@@ -496,6 +524,7 @@ function refreshMap() {
       openResourcePanelKey = null;
       openRoadPanelId = null;
       openProjectPanelId = null;
+      openFindPanelId = null;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
@@ -728,6 +757,24 @@ const personHandlers = {
     chronicleFilters = { personId: personId ?? "all", categoryGroup: "all" };
     chronicleOpen = true;
     openChronicleModal(state, chronicleHandlers, chronicleFilters);
+  }
+};
+
+const findHandlers = {
+  onCollect(findId) {
+    if (!state) return;
+    const result = collectResourceFind(state, findId);
+    if (!result.ok) {
+      showToast(result.message);
+      openFindPanel(state, findId, findHandlers);
+      return;
+    }
+    openFindPanelId = null;
+    closePanel();
+    markStateChanged();
+    renderAll();
+    persistAutosaveNow();
+    showToast(result.message);
   }
 };
 

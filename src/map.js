@@ -4,6 +4,7 @@ import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, eval
 import { getMapPeoplePlacements } from "./map-people.js";
 import { getEtxeWarningState, isEtxeInheritable } from "./households.js";
 import { getBuildAnchors } from "./roads.js";
+import { FIND_TYPES, evaluateResourceFinds } from "./finds.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
   [42.88, -2.42],
@@ -110,6 +111,7 @@ export function createMap(onMapClick) {
   const gameLayer = window.L.layerGroup().addTo(map);
   const depositsLayer = window.L.layerGroup().addTo(map);
   const portsLayer = window.L.layerGroup().addTo(map);
+  const findsLayer = window.L.layerGroup().addTo(map);
   const previewLayer = window.L.layerGroup().addTo(map);
   const commerceLayer = window.L.layerGroup().addTo(map);
   const placementLayer = window.L.layerGroup().addTo(map);
@@ -122,7 +124,8 @@ export function createMap(onMapClick) {
     {
       "Other families": otherFamiliesLayer,
       "Mineral deposits": depositsLayer,
-      "Open-sea ports": portsLayer
+      "Open-sea ports": portsLayer,
+      "Resource finds": findsLayer
     },
     { collapsed: true, position: "topright" }
   ).addTo(map);
@@ -164,6 +167,7 @@ export function createMap(onMapClick) {
     gameLayer,
     depositsLayer,
     portsLayer,
+    findsLayer,
     previewLayer,
     commerceLayer,
     placementLayer,
@@ -268,6 +272,41 @@ export function renderPortSites(mapContext, state, options = {}) {
   }
 }
 
+export function renderResourceFinds(mapContext, state, options = {}) {
+  mapContext.findsLayer.clearLayers();
+  if (!state) return;
+
+  const interactive = options.interactive ?? !mapContext.isPlacing;
+  const onSelectFind = options.onSelectFind ?? null;
+  for (const evaluation of evaluateResourceFinds(state, ETXE_WORK_RADIUS_KM)) {
+    const { find, reachable, reason } = evaluation;
+    if (find.collected) continue;
+    const spec = FIND_TYPES[find.type] ?? { icon: "✦", label: find.label };
+    const statusClass = reachable ? "is-reachable" : "is-out-of-range";
+    const marker = window.L.marker(find.coords, {
+      icon: window.L.divIcon({
+        className: "map-pill-anchor",
+        html: `<div class="find-pill ${statusClass}">${spec.icon} +${find.amount}${reachable ? " ✓" : ""}</div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      }),
+      interactive,
+      keyboard: interactive
+    });
+    if (interactive) {
+      marker.bindTooltip(
+        `<strong>${find.label}</strong> (+${find.amount} ${find.resource})<br>${reason}`,
+        { direction: "top" }
+      );
+      marker.on("click", (event) => {
+        window.L.DomEvent?.stopPropagation?.(event);
+        onSelectFind?.(find.id);
+      });
+    }
+    marker.addTo(mapContext.findsLayer);
+  }
+}
+
 export function renderMineralDeposits(mapContext, state, options = {}) {
   mapContext.depositsLayer.clearLayers();
   if (!state) return;
@@ -344,6 +383,7 @@ export function showPlacementTerrain(mapContext, type, state, options = {}) {
   mapContext.map.getContainer?.()?.classList.add("is-placing");
   renderMineralDeposits(mapContext, state, { interactive: false });
   renderPortSites(mapContext, state, { interactive: false });
+  renderResourceFinds(mapContext, state, { interactive: false });
   mapContext.placementLayer.clearLayers();
   mapContext.roadPreviewLine = null;
 
@@ -488,6 +528,7 @@ export function clearPlacementTerrain(mapContext, state = null) {
   if (state) {
     renderMineralDeposits(mapContext, state, { interactive: true });
     renderPortSites(mapContext, state, { interactive: true });
+    renderResourceFinds(mapContext, state, { interactive: true });
   }
 }
 
