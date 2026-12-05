@@ -66,8 +66,8 @@ function divIcon(kind, className = "", badgeText = "", warningBadges = []) {
   return window.L.divIcon({
     className: "",
     html: `<div class="marker-stack${isHome ? " is-etxe-stack" : ""}"><div class="game-marker ${className}" data-kind="${kind}">${markerSvg(kind)}</div>${badgeText ? `<span class="marker-capacity">${badgeText}</span>` : ""}${warningsHtml}</div>`,
-    iconSize: isHome ? [54, 54] : [38, 38],
-    iconAnchor: isHome ? [27, 27] : [19, 19]
+    iconSize: [38, 38],
+    iconAnchor: [19, 19]
   });
 }
 
