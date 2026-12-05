@@ -1237,6 +1237,8 @@ function resolveAnnualDemography(state, messages) {
       person.alive = false;
       person.diedYear = state.date.year;
       person.diedSeasonIndex = state.date.seasonIndex;
+      person.ageAtDeath = person.age;
+      person.diedResidenceId = person.residenceId ?? null;
       closeOccupationSpell(state, person.id);
       messages.push(`${person.givenName} died at age ${person.age}.`);
       recordChronicleEvent(state, {
