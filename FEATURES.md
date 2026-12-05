@@ -29,7 +29,7 @@ Implemented on the current MVP-0 branch:
 - deterministic annual aging, simple births, and deaths;
 - resource HUD, seasonal summaries, and a continuously rotating 360° seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
 - construction projects for new etxeak, roads (`14 wood`, allowing players to chain multi-stage road projects directly from unbuilt planned road endpoints so Builders construct each stage in order and expand where you can build without extending productive worker reach), alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports;
-- a deterministic campaign geography layer exposing prototype terrain, differentiated soil/land-use zones (`alluvial` vs `meadow` vs `woodland` vs `rocky`), elevation, slope, drainage, and historically grounded mineral-deposit data for every map coordinate;
+- a deterministic full-map campaign geography layer (`src/terrain-grid.js` + `src/geography.js`) backed by an offline real SRTM/Terrarium DEM elevation, slope, and topographic-position raster covering 100% of `42.88–43.48° N, 2.42–1.65° W`, with real Bay of Biscay water masking, differentiated terrain and soil classes (`alluvial` vs `meadow` vs `woodland` vs `rocky` vs `water`), and historically grounded mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
 - moving people between completed etxeak;
 - value-based commerce with the unchosen family locations, including production-limited exports, distance food costs (waived when connecting starting etxeak by road, between completed ports, or when trading other resources to buy food), and trade-year relationship tracking;
@@ -189,12 +189,12 @@ Etxe heads are tied to the etxe they head and cannot simply be moved to another 
 
 ### Etxe inheritance
 
-When an opened etxe's male head dies (`isEtxeInheritable`), the etxe shows an inheritance indicator (`needs-heir` on the map and a badge/callout in Family and Etxe panels) so the house does not die out:
+Whenever an opened etxe lacks an active father and childbearing-age mother (`18–42`) residing there (`isEtxeInheritable` — because the father dies, the mother dies, both die, or the mother ages past childbearing years), the etxe shows an inheritance indicator (`needs-heir` on the map and a badge/callout with the specific reason in Family and Etxe panels) so the house does not die out:
 
 1. Select **Arrange inheritance** from the etxe or Family panel.
 2. Choose an eligible unmarried working-age man from the family (`getEligibleEtxeHeirs`, prioritizing sons of the etxe's previous heads first, then other residents).
 3. Pick an eligible wife family on the map or panel and pay the marriage value.
-4. The etxe preserves its ancestral name, archives the previous head couple (`pastHeadCouples`), increments its `generation`, keeps any surviving widowed mother as a resident elder, and establishes the heir couple as the new heads able to raise the next generation. Neighboring families follow the same inheritance rule automatically.
+4. The etxe preserves its ancestral name, archives the previous head couple (`pastHeadCouples`), increments its `generation`, keeps any surviving former heads as resident elders, and establishes the heir couple as the new heads able to raise the next generation. Neighboring families follow the same inheritance rule automatically.
 
 ## Occupations and work
 
@@ -246,7 +246,7 @@ At minimum, the simulation should support enough resource flow to make seasonal 
 - construction materials;
 - outputs required by enabled productive assets.
 
-If seasonal food is insufficient, the household first sacrifices slaughterable sheep (`old` → `adult` → `juvenile`) to cover the deficit. If food is still insufficient afterward, the missing amount is recorded as a **food-shortage season** for that calendar year. Each shortage season raises age-sensitive annual mortality risk and reduces the prototype annual birth chance by 5 percentage points from 20%; four shortage seasons reduce it to zero. The yearly shortage counter resets after winter demography resolves.
+If seasonal food is insufficient, the household first sacrifices slaughterable sheep (`old` → `adult` → `juvenile`) to cover the deficit. If food is still insufficient afterward, the missing amount is recorded as a **food-shortage season** for that calendar year. Each shortage season raises age-sensitive annual mortality risk and reduces the prototype annual birth chance by 8 percentage points from 32%; four shortage seasons reduce it to zero (normal non-zero seasonal food balance never penalizes births). The yearly shortage counter resets after winter demography resolves.
 
 ## Commerce
 

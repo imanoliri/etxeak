@@ -12,7 +12,7 @@ The immediate goal is a coherent single-family simulation with deterministic tes
 
 ## 2. Geographic land and construction layer
 
-**In progress.** The first implementation now provides a deterministic campaign geography query with prototype terrain, elevation, slope, and drainage, historically sourced, date-enabled mining districts at Arditurri and Irugurutzeta, and predefined open-sea port sites (`PORT_SITES`). Etxe, field, mine, and port placement use distinct suitability rules, share the normal work-radius constraint, and expose transparent green/red previews with reasons. The non-mining terrain values and deposit radii remain prototype campaign abstractions; researched spatial data, fertility, rivers/flooding, routes, access rights, construction difficulty, and productivity modifiers remain to be added.
+**In progress.** The campaign geography query (`src/geography.js` + `src/terrain-grid.js`) now evaluates 100% of the playable region against an offline real SRTM/Terrarium DEM elevation, slope, and TPI raster (~350 m grid) with Bay of Biscay water masking, historically sourced, date-enabled mining districts (such as Arditurri and Irugurutzeta), and predefined open-sea port sites (`PORT_SITES`). Etxe, field, pasture, forest, road, mine, and port placement use distinct suitability rules, share the normal work-radius constraint, and expose transparent green/red previews with reasons. Researched historical soil fertility, rivers/flooding, access rights, construction difficulty, and productivity modifiers remain to be added.
 
 Replace provisional manually defined build zones with a deterministic campaign geography layer that can evaluate locations independently of the visual basemap.
 

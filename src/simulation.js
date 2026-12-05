@@ -28,6 +28,8 @@ import {
 
 export const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
 export const WORK_AGE = 12;
+export const MOTHER_MIN_BIRTH_AGE = 18;
+export const MOTHER_MAX_BIRTH_AGE = 42;
 export const ETXE_CAPACITY = 8;
 export const ETXE_WORK_RADIUS_KM = 1.5;
 
@@ -1172,8 +1174,29 @@ function resolveConsumption(state, messages) {
   }
 }
 
+function hasActiveParentCouple(state, residence, livingPeople = getLivingPeople(state)) {
+  if (!residence?.opened) return false;
+  const livingById = new Map(livingPeople.map((person) => [person.id, person]));
+  const heads = (residence.headPersonIds ?? [])
+    .map((personId) => livingById.get(personId))
+    .filter((person) => person && person.residenceId === residence.id);
+  const hasFather = heads.some((person) => person.sex === "M");
+  const hasMother = heads.some(
+    (person) =>
+      person.sex === "F" &&
+      person.age >= MOTHER_MIN_BIRTH_AGE &&
+      person.age <= MOTHER_MAX_BIRTH_AGE
+  );
+  return hasFather && hasMother;
+}
+
 function resolveAnnualDemography(state, messages) {
   const livingBefore = getLivingPeople(state);
+  const previouslyActiveResidenceIds = new Set(
+    (state.residences ?? [])
+      .filter((residence) => hasActiveParentCouple(state, residence, livingBefore))
+      .map((residence) => residence.id)
+  );
   const shortageSeasons = state.foodSecurity?.shortageSeasonsThisYear ?? 0;
 
   if (shortageSeasons > 0) {
@@ -1215,28 +1238,32 @@ function resolveAnnualDemography(state, messages) {
         personIds: [person.id],
         text: `${person.givenName} ${person.surname} died at age ${person.age}.`
       });
-      if (person.sex === "M" && person.headOfResidenceId) {
-        const headedEtxe = state.residences.find(
-          (entry) => entry.id === person.headOfResidenceId && entry.opened
-        );
-        if (headedEtxe) {
-          messages.push(
-            `${headedEtxe.name} needs an heir — arrange inheritance to continue the household.`
-          );
-        }
-      }
     }
   }
 
   const livingNow = getLivingPeople(state);
 
   for (const residence of state.residences.filter((entry) => entry.opened)) {
+    if (previouslyActiveResidenceIds.has(residence.id) && !hasActiveParentCouple(state, residence, livingNow)) {
+      messages.push(
+        `${residence.name} needs an heir — arrange inheritance to continue the household.`
+      );
+      recordChronicleEvent(state, {
+        category: "household",
+        personIds: residence.headPersonIds ?? [],
+        text: `${residence.name} no longer has an active father and mother and needs an heir.`
+      });
+    }
+
     const heads = (residence.headPersonIds ?? [])
       .map((personId) => livingNow.find((person) => person.id === personId))
       .filter(Boolean);
 
     const headMother = heads.find(
-      (person) => person.sex === "F" && person.age >= 18 && person.age <= 42
+      (person) =>
+        person.sex === "F" &&
+        person.age >= MOTHER_MIN_BIRTH_AGE &&
+        person.age <= MOTHER_MAX_BIRTH_AGE
     );
     const headFather = heads.find((person) => person.sex === "M");
 
@@ -1277,7 +1304,7 @@ function resolveAnnualDemography(state, messages) {
 }
 
 export function annualBirthChance(shortageSeasons = 0) {
-  return Math.max(0, 0.2 - 0.05 * Math.max(0, shortageSeasons));
+  return Math.max(0, Number((0.32 - 0.08 * Math.max(0, shortageSeasons)).toFixed(4)));
 }
 
 export function annualDeathChance(age, shortageSeasons = 0) {

@@ -348,6 +348,8 @@ test("food shortages accumulate yearly hunger pressure", () => {
 test("food shortages raise mortality risk and reduce birth chance", () => {
   assert.ok(annualDeathChance(30, 2) > annualDeathChance(30, 0));
   assert.ok(annualDeathChance(70, 2) > annualDeathChance(70, 0));
+  assert.equal(annualBirthChance(0), 0.32);
+  assert.equal(annualBirthChance(2), 0.16);
   assert.ok(annualBirthChance(2) < annualBirthChance(0));
   assert.equal(annualBirthChance(4), 0);
 });
