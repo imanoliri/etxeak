@@ -844,8 +844,8 @@ select {
 
 .action-dock {
   bottom: max(9px, env(safe-area-inset-bottom));
-  width: min(560px, calc(100vw - 18px));
-  max-width: none;
+  width: fit-content;
+  max-width: calc(100vw - 18px);
   gap: 4px;
   padding: 4px;
   border-radius: 12px;
@@ -865,12 +865,6 @@ select {
 .action-dock #family-button,
 .action-dock #build-button {
   min-width: 76px;
-}
-
-.action-dock #next-season-button {
-  flex: 1 1 150px;
-  min-width: 126px;
-  font-weight: 850;
 }
 
 .side-panel {
@@ -970,7 +964,8 @@ select {
   }
 
   .action-dock {
-    width: calc(100vw - 18px);
+    width: fit-content;
+    max-width: calc(100vw - 18px);
     padding: 4px;
     gap: 3px;
   }
@@ -985,11 +980,6 @@ select {
   .action-dock #family-button,
   .action-dock #build-button {
     min-width: 0;
-  }
-
-  .action-dock #next-season-button {
-    flex: 1 1 auto;
-    min-width: 82px;
   }
 
   .side-panel {
@@ -1555,6 +1545,72 @@ select {
   border-right: 0;
 }
 
+.next-season-arrow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(23, 38, 31, 0.22);
+  border-radius: 999px;
+  background: rgba(23, 38, 31, 0.08);
+  color: #17261f;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.next-season-arrow::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.next-season-arrow::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-2px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #17261f;
+  color: #f8f6ef;
+  font-size: 0.66rem;
+  font-weight: 750;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(17, 27, 22, 0.25);
+  transition: opacity 120ms ease, transform 120ms ease;
+  z-index: 1200;
+}
+
+.next-season-arrow:hover,
+.next-season-arrow:focus-visible {
+  background: #17261f;
+  border-color: #17261f;
+  color: #f8f6ef;
+  outline: none;
+}
+
+.next-season-arrow:hover::after,
+.next-season-arrow:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.next-season-arrow svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 @media (max-width: 700px) {
   .season-dial-wrap {
     gap: 4px;
@@ -2037,6 +2093,7 @@ select {
   flex-direction: row;
   align-items: center;
   max-width: 100%;
+  overflow: visible;
 }
 
 .top-hud-stack .resource-bar,

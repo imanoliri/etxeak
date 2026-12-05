@@ -51,9 +51,9 @@ Still designed but not yet implemented in MVP-0:
 
 One turn equals one season. Four seasons form a year.
 
-The optional season timer can advance automatically. Automatic passage must show the **same complete season summary and notifications** as pressing **Next season**; the timer pauses while the summary is open and resumes after the player continues.
+The optional season timer can advance automatically. Automatic passage must show the **same complete season summary and notifications** as pressing the **Next season** right-arrow button beside the date display; the timer pauses while the summary is open and resumes after the player continues.
 
-By default, the UI automatically advances one season every **7 seconds**. The player can change the delay from **1–300 seconds**, pause/resume automatic progression, or use the manual **Next season** action. The wall-clock timer is only UI orchestration: every transition still calls the same deterministic seasonal simulation step.
+By default, the UI automatically advances one season every **7 seconds**. The player can change the delay from **1–300 seconds**, pause/resume automatic progression, or click the discreet **Next season** arrow beside the season/year chip. The wall-clock timer is only UI orchestration: every transition still calls the same deterministic seasonal simulation step.
 
 ## Seasonal economy
 
@@ -363,6 +363,6 @@ and can naturally grow from one etxe into several family-controlled etxeak.
 - Resources use a single compact interactive bar (`People` shows `living/capacity`, e.g. `7/8` or `13/16`), where clicking `Food`, `Wood`, `Stone`, `Animals`, or `Etxeak` opens a contextual breakdown of stores, related assets, connected etxeak, assigned workers, and status, and clicking `People` opens the per-etxe Family browser.
 - Zoom and map-layer controls live together on the right edge.
 - Map entities use small pictographic markers rather than unexplained letter codes.
-- Family and Build are secondary actions; **Next season** remains the primary bottom action. The Build panel uses a compact icon-and-title mosaic grid with emoji resource costs (`🌾`, `🪵`, `🪨`, `🐑`), and resource emojis are used consistently across scenario cards, commerce, marriage payment, and placement banners.
+- Family, Build, Commerce, Chronicle, and Save live in the compact bottom dock; manual **Next season** advancement sits as a discreet right-arrow button beside the top season and year display (revealing **Next season** on hover/focus) without leaving a dock gap. The Build panel uses a compact icon-and-title mosaic grid with emoji resource costs (`🌾`, `🪵`, `🪨`, `🐑`), and resource emojis are used consistently across scenario cards, commerce, marriage payment, and placement banners.
 - Selecting an etxe or productive asset opens contextual detail rather than permanently occupying map space.
 - The basemap is visually softened so terrain and gameplay markers remain more prominent than modern map detail.

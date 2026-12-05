@@ -66,6 +66,9 @@
             <polygon class="season-dial-marker" points="60,12 56,5 64,5" />
           </svg>
           <button id="date-chip" class="chip" type="button" disabled>Spring · 1100</button>
+          <button id="next-season-button" class="next-season-arrow" type="button" aria-label="Next season" title="Next season" data-tooltip="Next season">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7" /></svg>
+          </button>
         </div>
         <div id="season-clock" class="season-clock is-hidden" aria-label="Season timer">
           <button id="timer-toggle" class="timer-toggle" type="button" aria-pressed="false">Pause</button>
@@ -99,7 +102,6 @@
       </button>
       <button id="save-button" type="button">Save</button>
       <button id="slaughter-button" class="is-hidden" type="button">Slaughter</button>
-      <button id="next-season-button" class="primary" type="button">Next season</button>
     </nav>
     <input id="load-save-input" type="file" accept=".json,application/json" class="is-hidden" aria-label="Load Etxeak save file" />
 
