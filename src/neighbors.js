@@ -14,13 +14,13 @@ import {
   advanceSeason,
   canAfford,
   canWork,
-  chooseAutomaticOccupation,
   createGame,
   getLivingPeople,
   getPopulation,
   getResidenceCapacity,
   getResidencePopulation,
   haversineKm,
+  previewAutoOccupations,
   setOccupation,
   startProject
 } from "./simulation.js";
@@ -181,15 +181,20 @@ function syncNeighborWorkers(neighborState) {
   const living = getLivingPeople(neighborState);
   for (const person of living) {
     if (canWork(person) && person.occupation === "Unassigned") {
-      person.occupation = chooseAutomaticOccupation(neighborState, person);
+      person.occupation = "Auto";
+      person.lastNonBuilderOccupation = "Auto";
     }
   }
 
   if (neighborState.projects.length === 0) return;
 
+  const autoPreview = previewAutoOccupations(neighborState);
   for (const project of neighborState.projects) {
     const hasNearbyBuilder = living.some((person) => {
-      if (!canWork(person) || person.occupation !== "Builder") return false;
+      if (!canWork(person)) return false;
+      const effectiveRole =
+        person.occupation === "Auto" ? autoPreview.get(person.id) : person.occupation;
+      if (effectiveRole !== "Builder") return false;
       const residence = neighborState.residences.find((r) => r.id === person.residenceId);
       return residence && haversineKm(residence.coords, project.coords) <= ETXE_WORK_RADIUS_KM;
     });

@@ -1,4 +1,4 @@
-import { WORK_AGE, getLivingPeople } from "./simulation.js";
+import { WORK_AGE, getLivingPeople, previewAutoOccupations } from "./simulation.js";
 
 export const BABY_MAX_AGE = 3;
 export const ETXE_REVOLVER_SLOTS = 8;
@@ -91,6 +91,7 @@ export function getMapPeoplePlacements(state, seasonSummary = null) {
   if (!state) return [];
 
   const activityByWorkerId = buildActivityByWorkerId(seasonSummary);
+  const autoPreview = previewAutoOccupations(state);
   const residencesById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
   const groups = new Map();
 
@@ -117,9 +118,14 @@ export function getMapPeoplePlacements(state, seasonSummary = null) {
         ? `Baby at ${residence.name}`
         : kind === "child"
           ? `Child at ${residence.name}`
-          : person.occupation === "Unassigned"
-            ? `Unassigned at ${residence.name}`
-            : `${person.occupation} (at ${residence.name})`;
+          : person.occupation === "Auto"
+            ? (() => {
+                const planned = autoPreview.get(person.id) ?? person.autoOccupation;
+                return planned ? `Auto (${planned}) at ${residence.name}` : `Auto (awaiting work) at ${residence.name}`;
+              })()
+            : person.occupation === "Unassigned"
+              ? `Unassigned at ${residence.name}`
+              : `${person.occupation} (at ${residence.name})`;
 
     if (kind === "worker" && activity) {
       anchorType = activity.targetType ?? "asset";

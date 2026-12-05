@@ -2,7 +2,6 @@ import {
   ETXE_CAPACITY,
   WORK_AGE,
   canWork,
-  chooseAutomaticOccupation,
   getLivingPeople,
   getResidenceCapacity,
   getResidencePopulation
@@ -211,8 +210,9 @@ export function establishEtxeWithMarriage(
   man.spouseId = woman.id;
   woman.bornYear = Math.max(1000, state.date.year - woman.age);
   state.people.push(woman);
-  woman.occupation = chooseAutomaticOccupation(state, woman);
-  recordOccupationSpell(state, woman, woman.occupation);
+  woman.occupation = "Auto";
+  woman.lastNonBuilderOccupation = "Auto";
+  recordOccupationSpell(state, woman, "Auto");
 
   residence.opened = true;
   residence.openedYear = state.date.year;
@@ -371,8 +371,9 @@ export function inheritEtxeWithMarriage(
 
   man.spouseId = woman.id;
   state.people.push(woman);
-  woman.occupation = chooseAutomaticOccupation(state, woman);
-  recordOccupationSpell(state, woman, woman.occupation);
+  woman.occupation = "Auto";
+  woman.lastNonBuilderOccupation = "Auto";
+  recordOccupationSpell(state, woman, "Auto");
 
   residence.headPersonIds = [man.id, woman.id];
   residence.generation = (residence.generation ?? 1) + 1;

@@ -2,6 +2,7 @@ export const CHRONICLE_SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
 
 export const OCCUPATION_COLORS = {
   Child: "#5b92b5",
+  Auto: "#3f7b7a",
   Farmer: "#c68b2c",
   Herder: "#4d8b55",
   Forestry: "#245c38",

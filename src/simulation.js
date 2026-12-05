@@ -22,7 +22,8 @@ import {
   getLivestockSummary,
   getSlaughterFoodYield,
   hasBreedingPair,
-  removeLivestock
+  removeLivestock,
+  slaughterOneForEmergency
 } from "./livestock.js";
 
 export const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
@@ -150,7 +151,7 @@ export function createGame(scenario, options = {}) {
 
   state.people.forEach((person) => {
     if (canWork(person) && person.occupation === "Unassigned") {
-      person.occupation = chooseAutomaticOccupation(state, person);
+      person.occupation = "Auto";
     }
     if (
       canWork(person) &&
@@ -158,6 +159,12 @@ export function createGame(scenario, options = {}) {
       person.occupation !== "Unassigned"
     ) {
       person.lastNonBuilderOccupation = person.occupation;
+    }
+  });
+  const initialAutoPreview = previewAutoOccupations(state);
+  state.people.forEach((person) => {
+    if (canWork(person) && person.occupation === "Auto") {
+      person.autoOccupation = initialAutoPreview.get(person.id) ?? null;
     }
   });
 
@@ -212,6 +219,14 @@ const ASSET_DEMAND_OCCUPATIONS = [
   ["Miner", "mine"]
 ];
 
+export const OCCUPATION_AUTO_PRIORITY = [
+  "Builder",
+  "Miner",
+  "Forestry",
+  "Herder",
+  "Farmer"
+];
+
 function buildDemandEntry(
   occupation,
   targets,
@@ -219,13 +234,15 @@ function buildDemandEntry(
   residenceId,
   residenceById,
   canReachTarget,
-  getTargetSlots = () => 1
+  getTargetSlots = () => 1,
+  effectiveOccupations = null
 ) {
   const demand = targets.reduce((sum, target) => sum + Math.max(0, getTargetSlots(target)), 0);
   let occupied = 0;
 
   for (const other of workingPeople) {
-    if (other.occupation !== occupation) continue;
+    const otherOccupation = effectiveOccupations?.get(other.id) ?? other.occupation;
+    if (otherOccupation !== occupation) continue;
     if (other.residenceId === residenceId) {
       occupied += 1;
       continue;
@@ -241,13 +258,15 @@ function buildDemandEntry(
     demand,
     occupied,
     free: Math.max(0, demand - occupied),
-    ratio: demand > 0 ? occupied / demand : Infinity
+    ratio: demand > 0 ? occupied / demand : Infinity,
+    openRatio: demand > 0 ? (demand - occupied) / demand : -Infinity
   };
 }
 
 export function getLocalOccupationDemand(state, residenceId, options = {}) {
   const allowBuilder = options.allowBuilder !== false;
   const excludePersonId = options.excludePersonId ?? null;
+  const effectiveOccupations = options.effectiveOccupations ?? null;
   const residence = (state.residences ?? []).find((entry) => entry.id === residenceId);
   if (!residence) return [];
 
@@ -272,7 +291,9 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
         workingPeople,
         residenceId,
         residenceById,
-        (otherResidence, asset) => haversineKm(otherResidence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM
+        (otherResidence, asset) => haversineKm(otherResidence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM,
+        () => 1,
+        effectiveOccupations
       )
     );
   }
@@ -295,7 +316,8 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
         residenceById,
         (otherResidence, project) =>
           isResidenceConnectedToCoords(state, otherResidence, project.coords, ETXE_WORK_RADIUS_KM),
-        (project) => Math.max(1, project.workRequired - project.progress)
+        (project) => Math.max(1, project.workRequired - project.progress),
+        effectiveOccupations
       )
     );
   }
@@ -309,34 +331,30 @@ export function chooseAutomaticOccupation(state, person, options = {}) {
   const allowBuilder = options.allowBuilder !== false;
   const entries = getLocalOccupationDemand(state, person.residenceId, {
     allowBuilder,
-    excludePersonId: person.id
+    excludePersonId: person.id,
+    effectiveOccupations: options.effectiveOccupations ?? null
   });
   const available = entries.filter((entry) => entry.demand > 0);
 
   if (available.length > 0) {
-    const unfilled = available.filter((entry) => entry.free > 0);
-    if (unfilled.length > 0) {
-      const sortedUnfilled = [...unfilled].sort((a, b) => {
-        if (b.free !== a.free) return b.free - a.free;
-        if (a.ratio !== b.ratio) return a.ratio - b.ratio;
-        if (b.demand !== a.demand) return b.demand - a.demand;
-        return 0;
-      });
-      return sortedUnfilled[0].occupation;
-    }
-
-    const sortedCovered = [...available].sort((a, b) => {
-      if (a.ratio !== b.ratio) return a.ratio - b.ratio;
-      if (b.demand !== a.demand) return b.demand - a.demand;
+    const sorted = [...available].sort((a, b) => {
+      const ratioDiff = a.occupied * b.demand - b.occupied * a.demand;
+      if (ratioDiff !== 0) return ratioDiff;
+      const rankA = OCCUPATION_AUTO_PRIORITY.indexOf(a.occupation);
+      const rankB = OCCUPATION_AUTO_PRIORITY.indexOf(b.occupation);
+      const prioA = rankA === -1 ? OCCUPATION_AUTO_PRIORITY.length : rankA;
+      const prioB = rankB === -1 ? OCCUPATION_AUTO_PRIORITY.length : rankB;
+      if (prioA !== prioB) return prioA - prioB;
       return 0;
     });
-    return sortedCovered[0].occupation;
+    return sorted[0].occupation;
   }
 
   if (
     person.lastNonBuilderOccupation &&
     person.lastNonBuilderOccupation !== "Builder" &&
-    person.lastNonBuilderOccupation !== "Unassigned"
+    person.lastNonBuilderOccupation !== "Unassigned" &&
+    person.lastNonBuilderOccupation !== "Auto"
   ) {
     return person.lastNonBuilderOccupation;
   }
@@ -344,33 +362,44 @@ export function chooseAutomaticOccupation(state, person, options = {}) {
   return "Farmer";
 }
 
-export function assignUnemployedWorkers(state, messages = []) {
-  for (const person of getLivingPeople(state)) {
-    if (!canWork(person) || person.occupation !== "Unassigned") continue;
+export function resolveAutoOccupations(state, { mutate = true } = {}) {
+  const effectiveOccupations = new Map();
+  const livingWorkers = getLivingPeople(state).filter((person) => canWork(person));
 
+  for (const person of livingWorkers) {
+    if (person.occupation !== "Auto" && person.occupation !== "Unassigned") {
+      effectiveOccupations.set(person.id, person.occupation);
+    }
+  }
+
+  for (const person of livingWorkers) {
+    if (person.occupation !== "Auto") continue;
     const entries = getLocalOccupationDemand(state, person.residenceId, {
       allowBuilder: true,
-      excludePersonId: person.id
+      excludePersonId: person.id,
+      effectiveOccupations
     });
-    if (!entries.some((entry) => entry.free > 0)) continue;
-
-    const nextOccupation = chooseAutomaticOccupation(state, person);
-    if (!nextOccupation || nextOccupation === "Unassigned") continue;
-
-    person.occupation = nextOccupation;
-    if (nextOccupation !== "Builder") {
-      person.lastNonBuilderOccupation = nextOccupation;
+    if (!entries.some((entry) => entry.free > 0)) {
+      if (mutate) person.autoOccupation = null;
+      continue;
     }
-
-    const shortText = `${person.givenName} took up work as a ${nextOccupation}.`;
-    messages.push(shortText);
-    recordOccupationSpell(state, person, nextOccupation);
-    recordChronicleEvent(state, {
-      category: "occupation",
-      personIds: [person.id],
-      text: `${person.givenName} ${person.surname} took up work as a ${nextOccupation}.`
+    const chosen = chooseAutomaticOccupation(state, person, {
+      allowBuilder: true,
+      effectiveOccupations
     });
+    if (chosen && chosen !== "Auto" && chosen !== "Unassigned") {
+      effectiveOccupations.set(person.id, chosen);
+      if (mutate) person.autoOccupation = chosen;
+    } else if (mutate) {
+      person.autoOccupation = null;
+    }
   }
+
+  return effectiveOccupations;
+}
+
+export function previewAutoOccupations(state) {
+  return resolveAutoOccupations(state, { mutate: false });
 }
 
 export function setOccupation(state, personId, occupation) {
@@ -390,12 +419,23 @@ export function setOccupation(state, personId, occupation) {
   }
 
   person.occupation = occupation;
+  if (occupation === "Auto") {
+    person.autoOccupation = previewAutoOccupations(state).get(person.id) ?? null;
+  } else {
+    delete person.autoOccupation;
+  }
   if (previous !== occupation) {
     recordOccupationSpell(state, person, occupation);
+    const occupationLabel =
+      occupation === "Auto"
+        ? "set to Auto"
+        : occupation === "Unassigned"
+          ? "unassigned"
+          : `a ${occupation}`;
     recordChronicleEvent(state, {
       category: "occupation",
       personIds: [person.id],
-      text: `${person.givenName} ${person.surname} became ${occupation === "Unassigned" ? "unassigned" : `a ${occupation}`}.`
+      text: `${person.givenName} ${person.surname} became ${occupationLabel}.`
     });
   }
   return true;
@@ -594,9 +634,9 @@ export function advanceSeason(state, options = {}) {
   const activities = [];
   const before = captureHudResources(state);
 
-  assignUnemployedWorkers(state, messages);
-  resolveProduction(state, messages, activities);
-  resolveProjects(state, messages, activities);
+  const effectiveOccupations = resolveAutoOccupations(state);
+  resolveProduction(state, messages, activities, effectiveOccupations);
+  resolveProjects(state, messages, activities, effectiveOccupations);
   resolveConsumption(state, messages);
 
   if (completedSeason === "Winter") {
@@ -655,9 +695,9 @@ function uniqueAssetName(state, baseName, seq) {
   return `${baseName} #${seq - 1}`;
 }
 
-function resolveProduction(state, messages, activities) {
+function resolveProduction(state, messages, activities, effectiveOccupations = null) {
   const season = getCurrentSeason(state);
-  const pools = createWorkerPools(state);
+  const pools = createWorkerPools(state, effectiveOccupations);
   let workedPastures = 0;
 
   for (const asset of state.assets) {
@@ -796,13 +836,22 @@ function resolveField(state, asset, season, pools, messages, activities) {
   }
 }
 
-function createWorkerPools(state) {
+function createWorkerPools(state, effectiveOccupations = null) {
   const pools = new Map();
+  const livingWorkers = getLivingPeople(state).filter((person) => canWork(person));
 
-  for (const person of getLivingPeople(state)) {
-    if (!canWork(person) || person.occupation === "Unassigned") continue;
+  for (const person of livingWorkers) {
+    if (person.occupation === "Unassigned" || person.occupation === "Auto") continue;
     if (!pools.has(person.occupation)) pools.set(person.occupation, []);
     pools.get(person.occupation).push(person);
+  }
+
+  for (const person of livingWorkers) {
+    if (person.occupation !== "Auto") continue;
+    const resolved = effectiveOccupations?.get(person.id);
+    if (!resolved || resolved === "Unassigned" || resolved === "Auto") continue;
+    if (!pools.has(resolved)) pools.set(resolved, []);
+    pools.get(resolved).push(person);
   }
 
   return pools;
@@ -860,13 +909,13 @@ function takeBuilderForProject(state, pools, coords) {
   return available.splice(bestIndex, 1)[0];
 }
 
-function resolveProjects(state, messages, activities) {
+function resolveProjects(state, messages, activities, effectiveOccupations = null) {
   if (state.projects.length === 0) {
     restoreIdleBuilders(state, messages);
     return;
   }
 
-  const builderPools = createWorkerPools(state);
+  const builderPools = createWorkerPools(state, effectiveOccupations);
   if ((builderPools.get("Builder")?.length ?? 0) <= 0) return;
 
   for (const project of [...state.projects]) {
@@ -938,13 +987,17 @@ function restoreIdleBuilders(state, messages) {
     if (!nextOccupation || nextOccupation === "Builder") continue;
 
     person.occupation = nextOccupation;
-    if (nextOccupation !== "Unassigned") {
+    if (nextOccupation === "Auto") {
+      person.autoOccupation = previewAutoOccupations(state).get(person.id) ?? null;
+    } else if (nextOccupation !== "Unassigned") {
       person.lastNonBuilderOccupation = nextOccupation;
     }
     const text =
-      nextOccupation === "Unassigned"
-        ? `${person.givenName} finished construction and is awaiting new work.`
-        : `${person.givenName} finished construction and returned to work as a ${nextOccupation}.`;
+      nextOccupation === "Auto"
+        ? `${person.givenName} finished construction and returned to Auto work.`
+        : nextOccupation === "Unassigned"
+          ? `${person.givenName} finished construction and is awaiting new work.`
+          : `${person.givenName} finished construction and returned to work as a ${nextOccupation}.`;
     messages.push(text);
     recordOccupationSpell(state, person, nextOccupation);
     recordChronicleEvent(state, {
@@ -1079,6 +1132,28 @@ function resolveConsumption(state, messages) {
   const requiredFood = Math.max(1, Math.ceil(population * 0.65));
   state.foodSecurity ??= { shortageSeasonsThisYear: 0, shortageFoodThisYear: 0 };
 
+  const sacrificed = [];
+  let totalFoodGained = 0;
+  while (state.stores.food < requiredFood) {
+    const slaughtered = slaughterOneForEmergency(state);
+    if (!slaughtered) break;
+    state.stores.food += slaughtered.food;
+    sacrificed.push(slaughtered);
+    totalFoodGained += slaughtered.food;
+  }
+
+  if (sacrificed.length > 0) {
+    const emergencyText =
+      sacrificed.length === 1
+        ? `Emergency slaughter to prevent hunger: 1 ${sacrificed[0].stage} sheep (+${totalFoodGained} food).`
+        : `Emergency slaughter to prevent hunger: ${sacrificed.length} sheep (+${totalFoodGained} food).`;
+    messages.push(emergencyText);
+    recordChronicleEvent(state, {
+      category: "livestock",
+      text: emergencyText
+    });
+  }
+
   if (state.stores.food >= requiredFood) {
     state.stores.food -= requiredFood;
     messages.push(`Household consumption: -${requiredFood} food for ${population} people.`);
@@ -1113,17 +1188,16 @@ function resolveAnnualDemography(state, messages) {
   livingBefore.forEach((person) => {
     person.age += 1;
     if (person.age === WORK_AGE && person.occupation === "Unassigned") {
-      person.occupation = chooseAutomaticOccupation(state, person);
-      if (person.occupation !== "Builder" && person.occupation !== "Unassigned") {
-        person.lastNonBuilderOccupation = person.occupation;
-      }
-      const text = `${person.givenName} reached working age and became a ${person.occupation}.`;
+      person.occupation = "Auto";
+      person.lastNonBuilderOccupation = "Auto";
+      person.autoOccupation = previewAutoOccupations(state).get(person.id) ?? null;
+      const text = `${person.givenName} reached working age and began Auto work.`;
       messages.push(text);
-      recordOccupationSpell(state, person, person.occupation);
+      recordOccupationSpell(state, person, "Auto");
       recordChronicleEvent(state, {
         category: "occupation",
         personIds: [person.id],
-        text: `${person.givenName} ${person.surname} reached working age and became a ${person.occupation}.`
+        text: `${person.givenName} ${person.surname} reached working age and began Auto work.`
       });
     }
   });

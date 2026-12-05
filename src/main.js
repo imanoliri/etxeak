@@ -668,7 +668,7 @@ function beginPlacement(type) {
 
 function cancelPlacement() {
   placementType = null;
-  clearPlacementTerrain(mapContext);
+  clearPlacementTerrain(mapContext, state);
   hidePlacement();
 }
 
@@ -693,7 +693,7 @@ function handleMapClick(coords, options = {}) {
   }
 
   placementType = null;
-  clearPlacementTerrain(mapContext);
+  clearPlacementTerrain(mapContext, state);
   hidePlacement();
   refresh();
   openBuildPanel(state, beginPlacement);

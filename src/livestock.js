@@ -80,7 +80,9 @@ export function ageLivestockOneYear(state) {
 
 export function removeLivestock(state, count = 1, options = {}) {
   ensureLivestockState(state);
-  const living = getLivingLivestock(state);
+  const living = getLivingLivestock(state).filter(
+    (animal) => options.slaughterableOnly !== true || getSlaughterFoodYield(animal) > 0
+  );
   if (living.length < count) return [];
 
   const protectBreedingPair = options.protectBreedingPair === true;
@@ -122,6 +124,27 @@ export function getSlaughterFoodYield(animal) {
   if (stage === "adult") return 5;
   if (stage === "old") return 4;
   return 0;
+}
+
+export function slaughterOneForEmergency(state) {
+  let removed = removeLivestock(state, 1, {
+    protectBreedingPair: true,
+    slaughterableOnly: true
+  });
+  if (removed.length !== 1) {
+    removed = removeLivestock(state, 1, {
+      protectBreedingPair: false,
+      slaughterableOnly: true
+    });
+  }
+  if (removed.length !== 1) return null;
+
+  const animal = removed[0];
+  return {
+    animal,
+    stage: getLivestockLifeStage(animal),
+    food: getSlaughterFoodYield(animal)
+  };
 }
 
 function wouldBreakBreedingPair(state, candidate, alreadyRemoved) {

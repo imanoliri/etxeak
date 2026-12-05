@@ -123,13 +123,13 @@ The current MVP-0 branch already supports:
 - choosing one of four provisional starting families;
 - viewing the chosen family's etxe and productive assets on the real map;
 - viewing the family's genealogy and parent/child relationships;
-- automatically assigning an occupation when children reach working age, with player overrides;
+- automatically assigning working-age youths and new spouses to the **`Auto`** occupation (dynamically choosing whichever role has the most openings relative to total nearby work locations, breaking ties by `Builder → Miner → Forestry → Herder → Farmer`), with player overrides (`Auto`, explicit roles, or `Unassigned`);
 - changing working-age family members' occupations;
 - advancing automatically through Spring, Summer, Autumn, and Winter on a configurable timer (7 seconds by default), with a rotating seasonal half-disc HUD dial, pause/play, and manual advance controls;
-- sowing, tending, harvesting, herding, forestry, mining, seasonal consumption, autumn slaughter, and visible failed-sowing warnings only for missing seed reserves; unavailable Farmers leave fields unworked without a failure notification;
+- sowing, tending, harvesting, herding, forestry, mining, seasonal consumption with emergency sheep auto-sacrifice on hunger, autumn slaughter, and visible failed-sowing warnings only for missing seed reserves; unavailable Farmers leave fields unworked without a failure notification;
 - explicit sheep with persistent age and sex, spring births requiring active herding and a breeding pair, yearly aging through newborn/juvenile/adult/old stages, and age-dependent autumn slaughter yields;
 - deterministic yearly aging, simple births, and deaths using placeholder prototype rates; yearly food shortages now raise mortality risk and reduce the chance of births;
-- starting multi-season projects for a new etxe, field, or mine; mines cost 10 wood and 10 stone, require 10 Builder work, and can only be established on configured rocky terrain;
+- starting multi-season projects from a compact icon-and-emoji mosaic Build menu (with deposit/port info popups disabled during placement so taps land cleanly) for a new etxe, road, field, pasture, woodland, port, or mine; mines cost 10 wood and 10 stone, require 10 Builder work, and can only be established on configured rocky terrain;
 - previewing construction suitability through a transparent green/red geography layer whose deterministic terrain, elevation, slope, drainage, historically sourced mining districts, and work-radius checks are independent of the visual basemap;
 - completing construction through Builder labour, with builders automatically returning to their remembered previous occupation when no construction projects remain;
 - moving family members between completed etxeak;

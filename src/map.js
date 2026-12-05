@@ -18,6 +18,13 @@ const markerKinds = {
   port: "port"
 };
 
+const RESOURCE_EMOJI = {
+  food: "🌾",
+  wood: "🪵",
+  stone: "🪨",
+  livestock: "🐑"
+};
+
 
 function markerSvg(kind) {
   const icons = {
@@ -141,7 +148,17 @@ export function createMap(onMapClick) {
     })
   );
 
-  return { map, otherFamiliesLayer, gameLayer, depositsLayer, portsLayer, previewLayer, commerceLayer, placementLayer };
+  return {
+    map,
+    otherFamiliesLayer,
+    gameLayer,
+    depositsLayer,
+    portsLayer,
+    previewLayer,
+    commerceLayer,
+    placementLayer,
+    isPlacing: false
+  };
 }
 
 export function renderOtherFamilies(mapContext, otherFamilies = []) {
@@ -154,7 +171,7 @@ export function renderOtherFamilies(mapContext, otherFamilies = []) {
       const activeProjects = (family.projects ?? []).length;
       const projectText = activeProjects > 0 ? ` · ${activeProjects} active project${activeProjects === 1 ? "" : "s"}` : "";
       marker.bindPopup(
-        `<strong>${family.familyName}</strong><br><span>${family.placeName}</span><br><span>Other family (read-only)</span><br><span>${family.residences.length} etxe · ${family.population} people · ${family.assets.length} assets${projectText}</span>`
+        `<strong>${family.familyName}</strong><br><span>${family.placeName}</span><br><span>Other family (read-only)</span><br><span>🏠 ${family.residences.length} · 👥 ${family.population} · ${family.assets.length} assets${projectText}</span>`
       );
       marker.bindTooltip(`${family.familyName} · ${residence.name}`, { direction: "top" });
       marker.addTo(mapContext.otherFamiliesLayer);
@@ -189,10 +206,11 @@ export function clearOtherFamilies(mapContext) {
   mapContext.otherFamiliesLayer.clearLayers();
 }
 
-export function renderPortSites(mapContext, state) {
+export function renderPortSites(mapContext, state, options = {}) {
   mapContext.portsLayer.clearLayers();
   if (!state) return;
 
+  const interactive = options.interactive ?? !mapContext.isPlacing;
   for (const evaluation of evaluateAllPortSites(state, ETXE_WORK_RADIUS_KM)) {
     const { site, eligible, alreadyBuilt, inProgress, reason } = evaluation;
     const statusClass = alreadyBuilt ? "is-built" : eligible ? "is-eligible" : "is-out-of-range";
@@ -211,11 +229,13 @@ export function renderPortSites(mapContext, state) {
       fillColor: alreadyBuilt || eligible ? "#3c8eb3" : "#7e8a91",
       fillOpacity: alreadyBuilt || eligible ? 0.24 : 0.14,
       dashArray: alreadyBuilt ? undefined : "5 5",
-      interactive: true
+      interactive
     });
     const detailHtml = `<strong>${site.name}</strong><br><span>Predefined open-sea port site</span><br><span>${reason}</span>`;
-    circle.bindPopup(detailHtml);
-    circle.bindTooltip(`${site.name} · ${statusLabel}<br>${reason}`, { direction: "top" });
+    if (interactive) {
+      circle.bindPopup(detailHtml);
+      circle.bindTooltip(`${site.name} · ${statusLabel}<br>${reason}`, { direction: "top" });
+    }
     circle.addTo(mapContext.portsLayer);
 
     const labelIcon = window.L.divIcon({
@@ -224,17 +244,24 @@ export function renderPortSites(mapContext, state) {
       iconSize: [0, 0],
       iconAnchor: [0, 0]
     });
-    const labelMarker = window.L.marker(site.center, { icon: labelIcon });
-    labelMarker.bindPopup(detailHtml);
-    labelMarker.bindTooltip(reason, { direction: "top" });
+    const labelMarker = window.L.marker(site.center, {
+      icon: labelIcon,
+      interactive,
+      keyboard: interactive
+    });
+    if (interactive) {
+      labelMarker.bindPopup(detailHtml);
+      labelMarker.bindTooltip(reason, { direction: "top" });
+    }
     labelMarker.addTo(mapContext.portsLayer);
   }
 }
 
-export function renderMineralDeposits(mapContext, state) {
+export function renderMineralDeposits(mapContext, state, options = {}) {
   mapContext.depositsLayer.clearLayers();
   if (!state) return;
 
+  const interactive = options.interactive ?? !mapContext.isPlacing;
   for (const evaluation of evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM)) {
     const { deposit, eligible, reason } = evaluation;
     const circle = window.L.circle(deposit.center, {
@@ -245,11 +272,13 @@ export function renderMineralDeposits(mapContext, state) {
       fillColor: eligible ? "#4b9b5d" : "#7e8a91",
       fillOpacity: eligible ? 0.25 : 0.16,
       dashArray: eligible ? undefined : "5 5",
-      interactive: true
+      interactive
     });
     const detailHtml = `<strong>${deposit.name}</strong><br><span>Resources: ${deposit.resources.join(", ")}</span><br><span>${reason}</span>`;
-    circle.bindPopup(detailHtml);
-    circle.bindTooltip(`${deposit.name} · ${eligible ? "Eligible" : "Out of range"}<br>${reason}`, { direction: "top" });
+    if (interactive) {
+      circle.bindPopup(detailHtml);
+      circle.bindTooltip(`${deposit.name} · ${eligible ? "Eligible" : "Out of range"}<br>${reason}`, { direction: "top" });
+    }
     circle.addTo(mapContext.depositsLayer);
 
     const shortName = deposit.name.replace(/\s+mining district$/i, "");
@@ -259,9 +288,15 @@ export function renderMineralDeposits(mapContext, state) {
       iconSize: [0, 0],
       iconAnchor: [0, 0]
     });
-    const labelMarker = window.L.marker(deposit.center, { icon: labelIcon });
-    labelMarker.bindPopup(detailHtml);
-    labelMarker.bindTooltip(reason, { direction: "top" });
+    const labelMarker = window.L.marker(deposit.center, {
+      icon: labelIcon,
+      interactive,
+      keyboard: interactive
+    });
+    if (interactive) {
+      labelMarker.bindPopup(detailHtml);
+      labelMarker.bindTooltip(reason, { direction: "top" });
+    }
     labelMarker.addTo(mapContext.depositsLayer);
   }
 }
@@ -271,6 +306,11 @@ export function clearMineralDeposits(mapContext) {
 }
 
 export function showPlacementTerrain(mapContext, type, state) {
+  mapContext.isPlacing = true;
+  mapContext.map.closePopup?.();
+  mapContext.map.getContainer?.()?.classList.add("is-placing");
+  renderMineralDeposits(mapContext, state, { interactive: false });
+  renderPortSites(mapContext, state, { interactive: false });
   mapContext.placementLayer.clearLayers();
   window.L.rectangle(
     [[CAMPAIGN_BOUNDS.south, CAMPAIGN_BOUNDS.west], [CAMPAIGN_BOUNDS.north, CAMPAIGN_BOUNDS.east]],
@@ -300,7 +340,8 @@ export function showPlacementTerrain(mapContext, type, state) {
             stroke: false,
             fillColor: site.valid ? "#4b9b5d" : "#b5433f",
             fillOpacity: site.valid ? 0.34 : 0.24,
-            interactive: true
+            interactive: true,
+            bubblingMouseEvents: true
           }
         );
         const siteName =
@@ -334,7 +375,8 @@ export function showPlacementTerrain(mapContext, type, state) {
         fillColor: eligible ? "#4b9b5d" : "#b5433f",
         fillOpacity: eligible ? 0.34 : 0.25,
         dashArray: "6 5",
-        interactive: true
+        interactive: true,
+        bubblingMouseEvents: true
       });
       circle.bindTooltip(
         `<strong>${deposit.name}</strong> · ${deposit.confidence} confidence<br>${deposit.evidence}<br>${reason}`
@@ -354,7 +396,8 @@ export function showPlacementTerrain(mapContext, type, state) {
         fillColor: eligible ? "#4b9b5d" : "#b5433f",
         fillOpacity: eligible ? 0.36 : 0.24,
         dashArray: "6 5",
-        interactive: true
+        interactive: true,
+        bubblingMouseEvents: true
       });
       circle.bindTooltip(`<strong>${site.name}</strong><br>${reason}`);
       circle.addTo(mapContext.placementLayer);
@@ -362,8 +405,14 @@ export function showPlacementTerrain(mapContext, type, state) {
   }
 }
 
-export function clearPlacementTerrain(mapContext) {
+export function clearPlacementTerrain(mapContext, state = null) {
+  mapContext.isPlacing = false;
+  mapContext.map.getContainer?.()?.classList.remove("is-placing");
   mapContext.placementLayer.clearLayers();
+  if (state) {
+    renderMineralDeposits(mapContext, state, { interactive: true });
+    renderPortSites(mapContext, state, { interactive: true });
+  }
 }
 
 export function showScenarioPreviews(mapContext, scenarios, onChoose) {
@@ -397,9 +446,9 @@ export function showCommercePartners(mapContext, scenarios, activeScenarioId, st
       zIndexOffset: 1000
     });
 
-    const producedText = produced.map((resource) => getResourceLabel(resource)).join(", ");
+    const producedText = produced.map((resource) => RESOURCE_EMOJI[resource] ?? getResourceLabel(resource)).join(" ");
     marker.bindPopup(
-      `<strong>${scenario.familyName}</strong><br><span>${scenario.placeName}</span><br><span>${distanceKm.toFixed(1)} km away</span><br><span>Produces: ${producedText || "nothing tradable"}</span>`
+      `<strong>${scenario.familyName}</strong><br><span>${scenario.placeName}</span><br><span>${distanceKm.toFixed(1)} km away</span><br><span>Produces: ${producedText || "none"}</span>`
     );
     marker.bindTooltip(`${scenario.familyName} · trade`, { direction: "top" });
     marker.on("click", () => onChoose?.(scenario.id));
@@ -602,7 +651,7 @@ export function renderGameState(mapContext, state, handlers = {}) {
       icon: divIcon("home", homeClass, residence.opened ? `${residents}/${capacity}` : "new")
     });
     marker.bindPopup(
-      `<strong>${residence.name}</strong><br><span>${residence.opened ? `${residents}/${capacity} residents` : "Built · not yet opened"}${needsHeir ? " · Needs heir" : ""}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
+      `<strong>${residence.name}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${needsHeir ? " · Needs heir" : ""}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
     );
     marker.on("click", () => handlers.onResidence?.(residence.id));
     marker.addTo(mapContext.gameLayer);

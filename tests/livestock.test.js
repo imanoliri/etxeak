@@ -9,7 +9,7 @@ import {
   setOccupation,
   slaughterAnimal
 } from "../src/simulation.js";
-import { getLivingLivestock, getLivestockLifeStage } from "../src/livestock.js";
+import { getLivingLivestock, getLivestockLifeStage, syncLivestockTotal } from "../src/livestock.js";
 import { tradeWithFamily } from "../src/commerce.js";
 
 test("starting livestock becomes explicit age-and-sex animal records", () => {
@@ -104,4 +104,80 @@ test("livestock trade removes and receives explicit animals", () => {
   assert.equal(bought.ok, true);
   assert.equal(buyer.stores.livestock, beforeReceive + 2);
   assert.equal(getLivingLivestock(buyer).length, buyer.stores.livestock);
+});
+
+test("hunger auto-sacrifices surplus sheep to prevent starvation while protecting breeding pair", () => {
+  const state = createGame(STARTING_SCENARIOS[0]); // 7 people -> 5 food/season, 5 starting sheep
+  state.stores.food = 0;
+  // Isolate consumption from spring field sowing and lambing
+  state.people
+    .filter((p) => p.alive && (p.occupation === "Farmer" || p.occupation === "Herder"))
+    .forEach((p) => setOccupation(state, p.id, "Forestry"));
+
+  const beforeAnimals = state.stores.livestock;
+  const summary = advanceSeason(state);
+
+  assert.equal(state.foodSecurity.shortageSeasonsThisYear, 0);
+  assert.equal(state.stores.livestock, beforeAnimals - 1);
+  assert.ok(summary.messages.some((msg) => msg.includes("Emergency slaughter to prevent hunger")));
+  assert.ok(
+    state.chronicle.events.some(
+      (ev) => ev.category === "livestock" && ev.text.includes("Emergency slaughter")
+    )
+  );
+  // Breeding pair remains intact among remaining sheep
+  const remainingAdults = getLivingLivestock(state).filter(
+    (a) => getLivestockLifeStage(a) === "adult"
+  );
+  assert.equal(remainingAdults.some((a) => a.sex === "F"), true);
+  assert.equal(remainingAdults.some((a) => a.sex === "M"), true);
+});
+
+test("hunger sacrifices from the last breeding pair rather than letting people starve, but skips 0-yield newborns", () => {
+  const state = createGame(STARTING_SCENARIOS[0]); // 7 people -> 5 food/season
+  state.stores.food = 0;
+  state.people
+    .filter((p) => p.alive && (p.occupation === "Farmer" || p.occupation === "Herder"))
+    .forEach((p) => setOccupation(state, p.id, "Forestry"));
+
+  // Leave exactly one adult breeding pair
+  state.animals = [
+    { id: "a-f", kind: "sheep", sex: "F", age: 3, alive: true },
+    { id: "a-m", kind: "sheep", sex: "M", age: 4, alive: true }
+  ];
+  syncLivestockTotal(state);
+
+  const pairSummary = advanceSeason(state);
+  assert.equal(state.foodSecurity.shortageSeasonsThisYear, 0);
+  assert.equal(state.stores.livestock, 1);
+  assert.ok(pairSummary.messages.some((msg) => msg.includes("Emergency slaughter")));
+
+  // Now leave only a newborn lamb (0 food yield): should NOT be sacrificed and shortage records
+  state.stores.food = 0;
+  state.animals = [{ id: "a-lamb", kind: "sheep", sex: "F", age: 0, alive: true }];
+  syncLivestockTotal(state);
+
+  const lambSummary = advanceSeason(state);
+  assert.equal(state.stores.livestock, 1);
+  assert.equal(state.foodSecurity.shortageSeasonsThisYear, 1);
+  assert.ok(lambSummary.messages.some((msg) => msg.includes("Food shortage:")));
+});
+
+test("partial emergency slaughter reduces food shortage to remaining deficit", () => {
+  const state = createGame(STARTING_SCENARIOS[0]); // 7 people -> 5 food required
+  state.stores.food = 0;
+  state.people
+    .filter((p) => p.alive && p.occupation === "Farmer")
+    .forEach((p) => setOccupation(state, p.id, "Forestry"));
+
+  // One juvenile sheep yields 3 food -> 2 food still missing
+  state.animals = [{ id: "a-juv", kind: "sheep", sex: "M", age: 1, alive: true }];
+  syncLivestockTotal(state);
+
+  const summary = advanceSeason(state);
+  assert.equal(state.stores.livestock, 0);
+  assert.equal(state.foodSecurity.shortageSeasonsThisYear, 1);
+  assert.equal(state.foodSecurity.shortageFoodThisYear, 2);
+  assert.ok(summary.messages.some((msg) => msg.includes("Emergency slaughter")));
+  assert.ok(summary.messages.some((msg) => msg.includes("2 food missing")));
 });
