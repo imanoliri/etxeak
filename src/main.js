@@ -6,6 +6,12 @@ import { clearAutosave, inspectAutosave, loadAutosave, saveAutosave } from "./au
 import { tradeWithFamily } from "./commerce.js";
 import { collectResourceFind } from "./finds.js";
 import {
+  acceptProposal,
+  declineProposal,
+  editProposal,
+  setProposalsEnabled
+} from "./proposals.js";
+import {
   establishEtxeWithMarriage,
   getEligibleEtxeFounders,
   getEligibleEtxeHeirs,
@@ -63,6 +69,7 @@ import {
   openMarriagePanel,
   openPersonPanel,
   openProjectPanel,
+  openProposalsPanel,
   openResidencePanel,
   openResourcePanel,
   openRoadPanel,
@@ -106,6 +113,7 @@ let openAssetPanelId = null;
 let openRoadPanelId = null;
 let openProjectPanelId = null;
 let openFindPanelId = null;
+let proposalsPanelOpen = false;
 let pendingDemolitionTarget = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
@@ -138,12 +146,15 @@ window.addEventListener("blur", () => {
 function renderHudState() {
   if (!state) return;
   renderHud(state, lastSeasonSummary, {
-    activeResourceKey: familyPanelOpen ? "people" : openResourcePanelKey
+    activeResourceKey: familyPanelOpen ? "people" : openResourcePanelKey,
+    proposalHandlers
   });
 }
 
 function openFamilyView() {
   if (!state) return;
+  proposalsPanelOpen = false;
+  openFindPanelId = null;
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
@@ -226,6 +237,8 @@ bindStaticActions({
     openAssetPanelId = null;
     openRoadPanelId = null;
     openProjectPanelId = null;
+    openFindPanelId = null;
+    proposalsPanelOpen = false;
     pendingDemolitionTarget = null;
     clearRemovalHighlight(mapContext);
     if (pendingEtxeOpening) {
@@ -452,6 +465,8 @@ function refresh() {
       openFindPanelId = null;
       closePanel();
     }
+  } else if (proposalsPanelOpen) {
+    openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
   } else if (openPersonPanelId) {
     const keptOpen = openPersonPanel(state, openPersonPanelId, personHandlers, lastSeasonSummary);
     if (!keptOpen) {
@@ -634,6 +649,75 @@ const familyHandlers = {
       showToast("That etxe is full or has not been opened yet.");
       openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     }
+  },
+  onToggleProposals(enabled) {
+    proposalHandlers.onToggleProposals(enabled);
+  },
+  onOpenProposals() {
+    proposalHandlers.onOpenProposals();
+  }
+};
+
+const proposalHandlers = {
+  onToggleProposals(enabled) {
+    if (!state) return;
+    setProposalsEnabled(state, enabled, getPartnerFamilies());
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
+    showToast(enabled ? "Household proposals enabled." : "Household proposals disabled.");
+  },
+  onOpenProposals() {
+    if (!state) return;
+    familyPanelOpen = false;
+    openResidencePanelId = null;
+    openPersonPanelId = null;
+    openResourcePanelKey = null;
+    openAssetPanelId = null;
+    openRoadPanelId = null;
+    openProjectPanelId = null;
+    openFindPanelId = null;
+    pendingDemolitionTarget = null;
+    clearRemovalHighlight(mapContext);
+    proposalsPanelOpen = true;
+    openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
+    renderHudState();
+  },
+  onEditProposal(proposalId, patch) {
+    if (!state) return;
+    editProposal(state, proposalId, patch, getPartnerFamilies());
+    hasUnsavedChanges = true;
+    persistAutosave();
+    openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
+    renderHudState();
+  },
+  onAcceptProposal(proposalId) {
+    if (!state) return;
+    const result = acceptProposal(state, proposalId, getPartnerFamilies());
+    showToast(result.message);
+    if (!result.ok) {
+      openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
+      renderHudState();
+      return;
+    }
+    if (result.requiresSitePlacement) {
+      proposalsPanelOpen = false;
+      closePanel();
+      beginPlacement("etxe");
+      renderHudState();
+      return;
+    }
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
+  },
+  onDeclineProposal(proposalId) {
+    if (!state) return;
+    declineProposal(state, proposalId);
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
+    showToast("Proposal declined.");
   }
 };
 
@@ -771,9 +855,9 @@ const findHandlers = {
     }
     openFindPanelId = null;
     closePanel();
-    markStateChanged();
-    renderAll();
-    persistAutosaveNow();
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
     showToast(result.message);
   }
 };

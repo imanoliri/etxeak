@@ -13,6 +13,7 @@ import {
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
+import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
   TRADEABLE_RESOURCES,
   TRADE_BATCH_MAX,
@@ -94,6 +95,7 @@ const els = {
   summaryTitle: document.querySelector("#summary-title"),
   summaryContent: document.querySelector("#summary-content"),
   closeSummary: document.querySelector("#close-summary"),
+  proposalBanner: document.querySelector("#proposal-banner"),
   placementBanner: document.querySelector("#placement-banner"),
   placementText: document.querySelector("#placement-text"),
   reselectRoadStart: document.querySelector("#reselect-road-start"),
@@ -263,6 +265,7 @@ export function exitToMenuUI(autosaveInfo = {}) {
   els.timeBlock?.classList.add("is-hidden");
   els.resourceBar.classList.add("is-hidden");
   els.seasonFeedback?.classList.add("is-hidden");
+  els.proposalBanner?.classList.add("is-hidden");
   els.seasonDialWrap?.classList.add("is-hidden");
   els.seasonClock.classList.add("is-hidden");
   els.setupOverlay.classList.remove("is-hidden");
@@ -340,7 +343,33 @@ export function renderHud(state, seasonSummary = null, options = {}) {
     .join("");
 
   renderSeasonFeedback(seasonSummary);
+  renderProposalBanner(state, options.proposalHandlers);
   els.slaughterButton.classList.toggle("is-hidden", getCurrentSeason(state) !== "Autumn");
+}
+
+export function renderProposalBanner(state, handlers = {}) {
+  if (!els.proposalBanner) return;
+  const items = state?.proposals?.enabled ? state.proposals.items ?? [] : [];
+  if (items.length === 0) {
+    els.proposalBanner.classList.add("is-hidden");
+    els.proposalBanner.innerHTML = "";
+    return;
+  }
+
+  const first = items[0];
+  const kindLabel = first.kind === "founding" ? "Founding Proposal" : "Inheritance Proposal";
+  const targetLabel =
+    first.residenceName ?? first.proposedEtxeName ?? "New etxe";
+  const moreLabel = items.length > 1 ? ` (+${items.length - 1} more)` : "";
+
+  els.proposalBanner.innerHTML = `
+    <span><strong>${kindLabel}:</strong> ${targetLabel}${moreLabel} — ${first.triggerReason}</span>
+    <button id="review-proposals-button" class="primary" type="button">Review (${items.length})</button>
+  `;
+  els.proposalBanner.querySelector("#review-proposals-button")?.addEventListener("click", () => {
+    handlers.onOpenProposals?.();
+  });
+  els.proposalBanner.classList.remove("is-hidden");
 }
 
 function renderSeasonFeedback(summary) {
@@ -390,10 +419,13 @@ export function openFamilyPanel(state, handlers, options = {}) {
 
   const genealogy = genealogyHtml(state);
   const etxeSummaries = getFamilyEtxeSummaries(state);
+  const outlooks = evaluateSuccessionOutlooks(state);
+  const proposalsState = state?.proposals ?? { enabled: false, items: [] };
   const selectedId = etxeSummaries.some((entry) => entry.residence.id === options.selectedResidenceId)
     ? options.selectedResidenceId
     : etxeSummaries[0]?.residence.id;
   const selectedSummary = etxeSummaries.find((entry) => entry.residence.id === selectedId) ?? null;
+  const selectedOutlook = outlooks.find((entry) => entry.residenceId === selectedId) ?? null;
 
   const etxeTabsHtml = etxeSummaries
     .map(({ residence, population, capacity, opened, inheritable }) => {
@@ -442,13 +474,27 @@ export function openFamilyPanel(state, handlers, options = {}) {
           <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
         </div>
         <span class="muted">Founded ${residence.foundedYear}${inheritable ? ` · ${inheritanceShortReason ?? "Needs heir"}` : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
+        ${selectedOutlook && opened ? `<span class="muted">${selectedOutlook.summary}</span>` : ""}
         ${openAction}
       </div>
       <div class="etxe-roster-list">${rosterRows}</div>
     `;
   }
 
+  const pendingCount = proposalsState.enabled ? (proposalsState.items?.length ?? 0) : 0;
   els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <div class="proposal-toggle-row">
+        <div>
+          <strong>Household proposals</strong>
+          <small class="muted" style="display:block;">Suggest editable inheritance &amp; founding matches (manual confirm)</small>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          ${pendingCount > 0 ? `<button type="button" class="ghost-btn" data-open-proposals="true">Review (${pendingCount})</button>` : ""}
+          <button type="button" class="${proposalsState.enabled ? "primary" : "ghost-btn"}" data-toggle-proposals="${proposalsState.enabled ? "off" : "on"}" aria-pressed="${proposalsState.enabled ? "true" : "false"}">${proposalsState.enabled ? "On" : "Off"}</button>
+        </div>
+      </div>
+    </section>
     <section class="panel-section">
       <h3>Etxeak &amp; current households</h3>
       <div class="etxe-picker" role="tablist" aria-label="Family etxeak">${etxeTabsHtml}</div>
@@ -459,6 +505,13 @@ export function openFamilyPanel(state, handlers, options = {}) {
       ${genealogy}
     </section>
   `;
+
+  els.panelContent.querySelector("[data-toggle-proposals]")?.addEventListener("click", () => {
+    handlers.onToggleProposals?.(!proposalsState.enabled);
+  });
+  els.panelContent.querySelector("[data-open-proposals]")?.addEventListener("click", () => {
+    handlers.onOpenProposals?.();
+  });
 
   els.panelContent.querySelectorAll("[data-select-etxe]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -2078,6 +2131,171 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
     button.addEventListener("click", () => {
       handlers.onStartInheritance?.(button.dataset.inheritEtxe);
     });
+  });
+
+  els.sidePanel.classList.remove("is-hidden");
+  return true;
+}
+
+export function openProposalsPanel(state, partnerScenarios = [], handlers = {}) {
+  setMarriagePanelMode(false);
+  els.panelKicker.textContent = "PROPOSALS";
+  els.panelTitle.textContent = "Household Proposals";
+
+  const pState = state?.proposals ?? { enabled: false, items: [] };
+  const items = pState.enabled ? pState.items ?? [] : [];
+  const validPartners = (partnerScenarios ?? []).filter(
+    (entry) => entry && entry.id !== state?.scenarioId
+  );
+
+  if (!pState.enabled) {
+    els.panelContent.innerHTML = `
+      <section class="panel-section">
+        <p class="muted">Household proposals are currently turned off. Turn them on to receive editable inheritance and founding suggestions without automatic execution.</p>
+        <button id="enable-proposals-panel-btn" class="primary wide" type="button">Turn on proposals</button>
+      </section>
+    `;
+    els.panelContent
+      .querySelector("#enable-proposals-panel-btn")
+      ?.addEventListener("click", () => handlers.onToggleProposals?.(true));
+    els.sidePanel.classList.remove("is-hidden");
+    return true;
+  }
+
+  if (items.length === 0) {
+    els.panelContent.innerHTML = `
+      <section class="panel-section">
+        <p class="muted">No pending household proposals right now. New succession or founding suggestions will appear automatically when needed.</p>
+        <button id="disable-proposals-panel-btn" class="ghost-btn wide" type="button">Turn off proposals</button>
+      </section>
+    `;
+    els.panelContent
+      .querySelector("#disable-proposals-panel-btn")
+      ?.addEventListener("click", () => handlers.onToggleProposals?.(false));
+    els.sidePanel.classList.remove("is-hidden");
+    return true;
+  }
+
+  const cardsHtml = items
+    .map((item) => {
+      const candidates =
+        item.kind === "inheritance"
+          ? getEligibleEtxeHeirs(state, item.residenceId)
+          : getEligibleEtxeFounders(state);
+      const manOptions =
+        candidates.length > 0
+          ? candidates
+              .map(
+                (person) =>
+                  `<option value="${person.id}" ${person.id === item.manId ? "selected" : ""}>${person.givenName} ${person.surname} (${person.age})</option>`
+              )
+              .join("")
+          : `<option value="">None available yet</option>`;
+
+      const partnerOptions = validPartners
+        .map(
+          (partner) =>
+            `<option value="${partner.id}" ${partner.id === item.partnerId ? "selected" : ""}>${partner.familyName} (${partner.placeName})</option>`
+        )
+        .join("");
+
+      const paymentOptions = TRADEABLE_RESOURCES.map(
+        (res) =>
+          `<option value="${res}" ${res === item.paymentResource ? "selected" : ""}>${resourceEmoji(res)} ${res === "livestock" ? "Animals" : getResourceLabel(res)}</option>`
+      ).join("");
+
+      const paymentLine =
+        item.paymentAmount != null
+          ? `${resourceEmoji(item.paymentResource)} ${item.paymentAmount} (val ${item.requiredValue}) · have ${item.paymentAvailable ?? 0}${item.paymentShortfall > 0 ? ` · short ${item.paymentShortfall}` : ""}`
+          : "Select a partner family";
+
+      const relocationBlock =
+        item.relocationPlan && item.relocationPlan.moves?.length > 0
+          ? `<div class="etxe-capacity-card is-stacked"><small><strong>Space relocation preview:</strong></small>${item.relocationPlan.moves
+              .map(
+                (m) =>
+                  `<small>${m.personName} (${m.age}) → ${m.toResidenceName} (${m.workImpact})</small>`
+              )
+              .join("")}</div>`
+          : "";
+
+      const unmetBlock =
+        item.unmetRequirements?.length > 0
+          ? `<div class="muted">${item.unmetRequirements.map((msg) => `<small style="display:block;">• ${msg}</small>`).join("")}</div>`
+          : "";
+
+      const heading =
+        item.kind === "inheritance"
+          ? `Inherit ${item.residenceName}`
+          : item.residenceName
+            ? `Found & open ${item.residenceName}`
+            : `Found new etxe (${item.proposedEtxeName ?? "choose site"})`;
+
+      return `
+        <article class="proposal-card" data-proposal-card="${item.id}">
+          <div class="proposal-badges">
+            <span class="proposal-badge ${item.kind === "founding" ? "is-founding" : ""}">
+              ${item.kind === "founding" ? "FOUNDING PROPOSAL" : "INHERITANCE PROPOSAL"}
+            </span>
+            ${item.proactive ? '<span class="proposal-badge is-proactive">PROACTIVE OUTLOOK</span>' : ""}
+          </div>
+          <strong>${heading}</strong>
+          <small class="muted">${item.triggerReason}</small>
+          <div class="proposal-fields">
+            <label>${item.kind === "inheritance" ? "Heir" : "Founder"}
+              <select data-proposal-man="${item.id}">${manOptions}</select>
+            </label>
+            <label>Marriage family${item.spouseName ? ` (${item.spouseName}, ${item.spouseAge})` : ""}
+              <select data-proposal-partner="${item.id}">${partnerOptions}</select>
+            </label>
+            <label>Payment (${paymentLine})
+              <select data-proposal-payment="${item.id}">${paymentOptions}</select>
+            </label>
+          </div>
+          ${relocationBlock}
+          ${unmetBlock}
+          <div class="proposal-actions">
+            <button type="button" class="primary" data-accept-proposal="${item.id}" ${item.canExecute ? "" : "disabled"}>
+              ${item.requiresSitePlacement ? "Choose site on map" : "Accept"}
+            </button>
+            <button type="button" class="ghost-btn" data-decline-proposal="${item.id}">Decline</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <p class="muted">Edit candidates, partner families, or payment resources below. Nothing transfers until you accept.</p>
+      <div style="display:grid;gap:10px;">${cardsHtml}</div>
+    </section>
+  `;
+
+  els.panelContent.querySelectorAll("[data-proposal-man]").forEach((select) => {
+    select.addEventListener("change", () =>
+      handlers.onEditProposal?.(select.dataset.proposalMan, { manId: select.value })
+    );
+  });
+  els.panelContent.querySelectorAll("[data-proposal-partner]").forEach((select) => {
+    select.addEventListener("change", () =>
+      handlers.onEditProposal?.(select.dataset.proposalPartner, { partnerId: select.value })
+    );
+  });
+  els.panelContent.querySelectorAll("[data-proposal-payment]").forEach((select) => {
+    select.addEventListener("change", () =>
+      handlers.onEditProposal?.(select.dataset.proposalPayment, { paymentResource: select.value })
+    );
+  });
+  els.panelContent.querySelectorAll("[data-accept-proposal]").forEach((button) => {
+    button.addEventListener("click", () =>
+      handlers.onAcceptProposal?.(button.dataset.acceptProposal)
+    );
+  });
+  els.panelContent.querySelectorAll("[data-decline-proposal]").forEach((button) => {
+    button.addEventListener("click", () =>
+      handlers.onDeclineProposal?.(button.dataset.declineProposal)
+    );
   });
 
   els.sidePanel.classList.remove("is-hidden");

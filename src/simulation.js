@@ -2,6 +2,7 @@ import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
 import { getEtxeWarningState } from "./households.js";
+import { ensureProposalState, syncHouseholdProposals } from "./proposals.js";
 import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
 import {
   findNearestBuildAnchor,
@@ -188,6 +189,8 @@ export function createGame(scenario, options = {}) {
   }
 
   ensureChronicleState(state);
+  ensureProposalState(state);
+  syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
   recordChronicleEvent(state, {
     category: "household",
     personIds: state.residences[0]?.headPersonIds ?? [],
@@ -723,6 +726,7 @@ export function advanceSeason(state, options = {}) {
   }
 
   resolveAtRiskUnemploymentRelocations(state, messages, { hadShortage });
+  syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
 
   if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
     advanceNeighborsSeason(state, options.scenarios ?? STARTING_SCENARIOS);
