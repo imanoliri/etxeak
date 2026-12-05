@@ -502,6 +502,18 @@ export function clearCommercePartners(mapContext) {
   mapContext.commerceLayer.clearLayers();
 }
 
+export function clearActiveGameLayers(mapContext) {
+  mapContext.gameLayer.clearLayers();
+  mapContext.otherFamiliesLayer.clearLayers();
+  mapContext.depositsLayer.clearLayers();
+  mapContext.portsLayer.clearLayers();
+  mapContext.commerceLayer.clearLayers();
+  mapContext.placementLayer.clearLayers();
+  mapContext.isPlacing = false;
+  mapContext.map.getContainer?.()?.classList.remove("is-placing");
+  mapContext.map.closePopup?.();
+}
+
 export function renderGameState(mapContext, state, handlers = {}) {
   mapContext.gameLayer.clearLayers();
   const seasonSummary = handlers.seasonSummary ?? null;

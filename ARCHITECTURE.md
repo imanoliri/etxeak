@@ -383,6 +383,7 @@ The MVP-0 implementation is deliberately lightweight and framework-free:
 - `src/families-view.js` — pure read-only projection (`getOtherFamiliesForDisplay`) separating muted contextual display of other families from the player's own family;
 - `src/neighbors.js` — deterministic, seeded neighbor household growth and seasonal decisions (`createNeighborStates`, `decideNeighborSeason`, `advanceNeighborsSeason`, `getPartnerFamily`) using the same simulation, cost, geography, and founding rules without hidden resources;
 - `src/save.js` — versioned save serialization (`etxeak-save` v1), strict schema/referential validation, and deterministic restoration across player and neighbor states;
+- `src/autosave.js` — browser `localStorage` active-session persistence (`etxeak-autosave-v1`) wrapping `src/save.js` with honest write-failure handling, paused restore on reload, and separate Exit-to-Menu vs New Game clearing; Android WebView host persistence remains to be verified on-device separately;
 - `src/map.js` — Leaflet-only rendering and map interaction;
 - `src/ui.js` — DOM rendering for setup, family, build, resources, and summaries;
 - `src/main.js` — application orchestration;

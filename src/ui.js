@@ -68,7 +68,9 @@ const els = {
   commerceButton: document.querySelector("#commerce-button"),
   chronicleButton: document.querySelector("#chronicle-button"),
   saveButton: document.querySelector("#save-button"),
+  setupResumeButton: document.querySelector("#setup-resume-button"),
   setupLoadSaveButton: document.querySelector("#setup-load-save-button"),
+  setupAutosaveNote: document.querySelector("#setup-autosave-note"),
   loadSaveInput: document.querySelector("#load-save-input"),
   slaughterButton: document.querySelector("#slaughter-button"),
   nextSeasonButton: document.querySelector("#next-season-button"),
@@ -168,6 +170,9 @@ export function bindStaticActions(handlers) {
       handlers.onSelectResource?.(item.dataset.resourceKey);
     }
   });
+  els.setupResumeButton?.addEventListener("click", () => {
+    handlers.onResumeAutosave?.();
+  });
   els.setupLoadSaveButton?.addEventListener("click", () => {
     triggerLoadSavePicker();
   });
@@ -213,6 +218,46 @@ export function renderScenarioSelection(scenarios, onChoose) {
     card.addEventListener("click", () => onChoose(scenario.id));
     els.scenarioList.append(card);
   });
+}
+
+export function updateSetupAutosaveUI(autosaveInfo = {}) {
+  if (els.setupResumeButton) {
+    if (autosaveInfo.hasSave) {
+      els.setupResumeButton.classList.remove("is-hidden");
+      els.setupResumeButton.textContent = autosaveInfo.label
+        ? `Resume ${autosaveInfo.label}`
+        : "Resume saved game";
+    } else {
+      els.setupResumeButton.classList.add("is-hidden");
+      els.setupResumeButton.textContent = "Resume saved game";
+    }
+  }
+  if (els.setupAutosaveNote) {
+    if (autosaveInfo.hasSave && autosaveInfo.label) {
+      els.setupAutosaveNote.classList.remove("is-hidden");
+      els.setupAutosaveNote.textContent = `Autosaved game ready to resume (paused): ${autosaveInfo.label}.`;
+    } else if (autosaveInfo.message) {
+      els.setupAutosaveNote.classList.remove("is-hidden");
+      els.setupAutosaveNote.textContent = autosaveInfo.message;
+    } else {
+      els.setupAutosaveNote.classList.add("is-hidden");
+      els.setupAutosaveNote.textContent = "";
+    }
+  }
+}
+
+export function exitToMenuUI(autosaveInfo = {}) {
+  closePanel();
+  closeChronicleModal();
+  hidePlacement();
+  els.actionDock.classList.add("is-hidden");
+  els.timeBlock?.classList.add("is-hidden");
+  els.resourceBar.classList.add("is-hidden");
+  els.seasonFeedback?.classList.add("is-hidden");
+  els.seasonDialWrap?.classList.add("is-hidden");
+  els.seasonClock.classList.add("is-hidden");
+  els.setupOverlay.classList.remove("is-hidden");
+  updateSetupAutosaveUI(autosaveInfo);
 }
 
 export function startGameUI(state) {
@@ -1463,13 +1508,22 @@ export function triggerLoadSavePicker() {
 export function openSavePanel(state, handlers = {}, options = {}) {
   setMarriagePanelMode(false);
   els.panelKicker.textContent = "SAVE GAME";
-  els.panelTitle.textContent = "Export or load";
+  els.panelTitle.textContent = "Save & session";
 
   const living = getLivingPeople(state).length;
   const seasonLabel = `${getCurrentSeason(state)} ${state.date.year}`;
   const unsavedLabel = options.hasUnsavedChanges
-    ? "Unsaved changes since last export/load."
-    : "Up to date with last export/load.";
+    ? "Unsaved changes since last manual export/load."
+    : "Up to date with last manual export/load.";
+  const autosaveStatus = options.autosaveStatus;
+  let autosaveNote = "Browser autosave active (restores paused on reload).";
+  let autosaveError = false;
+  if (autosaveStatus && autosaveStatus.ok === false) {
+    autosaveNote = autosaveStatus.message || "Autosave failed in browser storage. Use Export save for a backup.";
+    autosaveError = true;
+  } else if (autosaveStatus?.savedAt) {
+    autosaveNote = "Browser autosave up to date (restores paused on reload).";
+  }
 
   els.panelContent.innerHTML = `
     <section class="panel-section">
@@ -1479,7 +1533,16 @@ export function openSavePanel(state, handlers = {}, options = {}) {
           <span>${seasonLabel}</span>
         </div>
         <span class="muted">${state.residences.length} etxe${state.residences.length === 1 ? "" : "ak"} · ${living} people · ${state.projects.length} active project${state.projects.length === 1 ? "" : "s"}</span>
+        <span class="${autosaveError ? "save-status-error" : "muted"}">${autosaveNote}</span>
         <span class="muted">${unsavedLabel}</span>
+      </div>
+    </section>
+    <section class="panel-section">
+      <h3>Session</h3>
+      <p class="muted">Exit to menu preserves your autosaved progress so you can resume later. New game warns before replacing your autosave.</p>
+      <div class="save-panel-actions">
+        <button id="panel-exit-menu" class="wide" type="button">Exit to menu</button>
+        <button id="panel-new-game" class="wide" type="button">New game</button>
       </div>
     </section>
     <section class="panel-section">
@@ -1492,6 +1555,12 @@ export function openSavePanel(state, handlers = {}, options = {}) {
     </section>
   `;
 
+  els.panelContent.querySelector("#panel-exit-menu")?.addEventListener("click", () => {
+    handlers.onExitToMenu?.();
+  });
+  els.panelContent.querySelector("#panel-new-game")?.addEventListener("click", () => {
+    handlers.onNewGame?.();
+  });
   els.panelContent.querySelector("#panel-export-save")?.addEventListener("click", () => {
     handlers.onExportSave?.();
   });

@@ -35,7 +35,7 @@ Implemented on the current MVP-0 branch:
 - value-based commerce with the unchosen family locations, including production-limited exports, distance food costs (waived when connecting starting etxeak by road, between completed ports, or when trading other resources to buy food), and trade-year relationship tracking;
 - opening completed etxeak through a unified founding marriage flow: pick an eligible founding man and compare partner brides in the side panel or via synchronized ringed markers on the map, pay the discounted marriage value via an interactive resource card grid, and establish the couple as the etxe heads;
 - muted read-only map display and deterministic seasonal growth/decisions (`src/neighbors.js`) for neighboring families, reflected in Commerce and marriage contacts;
-- portable versioned JSON save export and local validated loading (`src/save.js`), preserving full player and neighbor state for exact deterministic continuation;
+- portable versioned JSON save export and local validated loading (`src/save.js`), plus automatic same-browser active-game persistence (`src/autosave.js`) that restores paused on reload, offers **Exit to menu** / **Resume** without deleting progress, and warns before starting a **New game**, keeping portable JSON export/import independent;
 - deterministic simulation tests run by Netlify before deploy.
 
 Still designed but not yet implemented in MVP-0:

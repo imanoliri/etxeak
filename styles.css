@@ -1768,8 +1768,21 @@ select {
 
 .setup-save-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-end;
   margin-top: 12px;
+}
+
+.setup-autosave-note {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.save-status-error {
+  color: #9b2c25;
+  font-weight: 700;
 }
 
 /* --- New etxe & marriage wife selection UI --- */
