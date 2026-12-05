@@ -258,8 +258,9 @@ If seasonal food is insufficient, the household first sacrifices slaughterable s
   - fields → food;
   - pasture → livestock and food;
   - forest → wood;
-  - mine → stone.
-- Resource values are **food = 1, wood = 2, stone = 3, livestock = 3**.
+  - mine → stone;
+  - port (or positive gold reserve) → gold.
+- Resource values are **food = 1, wood = 2, stone = 3, livestock = 3, gold = 10**.
 - Pasture-producing families can sell livestock as well as food.
 - Barter uses **equal intrinsic value**: the total value of what the player receives is the target value to pay.
 - The player chooses one valued resource type to pay with; payment is `ceil(target value / payment-resource value)`, so indivisible units always round against the player.
@@ -269,7 +270,7 @@ If seasonal food is insufficient, the household first sacrifices slaughterable s
 - Every trade also consumes **1 food per started 50 km** between that family and the player's nearest etxe — except when **both families have a completed open-sea port**, in which case transport food cost drops to **0** while barter exchange prices and quantities remain unchanged. This transport food is a separate sunk cost and never contributes to barter value.
 - A successful trade records that family as traded-with for the current calendar year; multiple trades in the same year still count as one relationship year for marriage discounts.
 - Distance uses the same geographic coordinates as the map, but trade calculations are simulation/domain logic rather than Leaflet state.
-- Static trade contacts have no finite stock in MVP-0. Dynamic inventories, prices, bargaining, markets, and autonomous trade belong to later systems.
+- Static trade contacts have no finite stock for ordinary resources in MVP-0, while gold requests check the partner's live `stores.gold` reserve and both inventories settle `gold` on trade. Dynamic markets, bargaining, and autonomous trade belong to later systems.
 
 ## Construction and development
 

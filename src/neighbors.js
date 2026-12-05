@@ -66,6 +66,7 @@ export function getPartnerFamily(state, scenarioId, scenarios = []) {
     assets: neighbor.assets ?? [],
     people: neighbor.people ?? [],
     projects: neighbor.projects ?? [],
+    stores: neighbor.stores,
     marriageNames: staticScenario?.marriageNames
   };
 }

@@ -12,9 +12,16 @@ import {
   tradeWithFamily
 } from "../src/commerce.js";
 import { advanceSeason, createGame } from "../src/simulation.js";
+import { receiveLivestock } from "../src/livestock.js";
 
 test("commerce uses the configured resource values", () => {
-  assert.deepEqual(RESOURCE_VALUES, { food: 1, wood: 2, stone: 3, livestock: 3 });
+  assert.deepEqual(RESOURCE_VALUES, {
+    food: 1,
+    wood: 2,
+    stone: 3,
+    livestock: 3,
+    gold: 10
+  });
 });
 
 test("trade partners only sell valued resources their assets produce", () => {
@@ -194,4 +201,162 @@ test("trading other resources to buy food has zero food transport cost and works
   assert.ok(nonFoodQuote.transportFoodCost > 0);
   const blocked = tradeWithFamily(state, partner, "wood", "livestock", 1);
   assert.equal(blocked.ok, false);
+});
+
+test("gold can be offered and requested with port/gold partners and settles both inventories", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const livePartner = state.neighbors.find((n) => n.scenarioId === STARTING_SCENARIOS[1].id);
+  livePartner.assets.push({
+    id: "partner-port",
+    type: "port",
+    name: "Partner Port",
+    coords: livePartner.residences[0].coords,
+    completed: true
+  });
+  livePartner.stores.gold = 2;
+
+  const partnerView = {
+    ...STARTING_SCENARIOS[1],
+    assets: livePartner.assets,
+    stores: livePartner.stores
+  };
+  assert.ok(getScenarioProducedResources(partnerView).includes("gold"));
+
+  // Buy 1 gold with wood (10 value -> 5 wood + transport food)
+  state.stores.food = 50;
+  state.stores.wood = 20;
+  state.stores.gold = 0;
+
+  const buyQuote = getTradeQuote(state, partnerView, "wood", "gold", 1);
+  assert.equal(buyQuote.ok, true);
+  assert.equal(buyQuote.giveAmount, 5);
+  assert.equal(buyQuote.receiveAmount, 1);
+  assert.equal(buyQuote.targetValue, 10);
+
+  const buyRes = tradeWithFamily(state, partnerView, "wood", "gold", 1);
+  assert.equal(buyRes.ok, true);
+  assert.equal(state.stores.gold, 1);
+  assert.equal(state.stores.wood, 15);
+  assert.equal(livePartner.stores.gold, 1);
+  assert.equal(livePartner.stores.wood, STARTING_SCENARIOS[1].stores.wood + 5);
+
+  // Insufficient partner gold is rejected
+  const tooMuchGold = getTradeQuote(state, partnerView, "wood", "gold", 2);
+  assert.equal(tooMuchGold.ok, false);
+  assert.match(tooMuchGold.message, /gold available/i);
+
+  // Sell 1 gold for 3 livestock (target value 9 <= gold value 10)
+  const sellQuote = getTradeQuote(state, partnerView, "gold", "livestock", 3);
+  assert.equal(sellQuote.ok, true);
+  assert.equal(sellQuote.giveAmount, 1);
+  assert.equal(sellQuote.overpayValue, 1);
+
+  const sellRes = tradeWithFamily(state, partnerView, "gold", "livestock", 3);
+  assert.equal(sellRes.ok, true);
+  assert.equal(state.stores.gold, 0);
+  assert.equal(livePartner.stores.gold, 2);
+  assert.equal(state.stores.livestock, STARTING_SCENARIOS[0].stores.livestock + 3);
+
+  // Offering gold when player has 0 gold is rejected cleanly
+  const broke = tradeWithFamily(state, partnerView, "gold", "wood", 1);
+  assert.equal(broke.ok, false);
+  assert.match(broke.message, /gold/i);
+});
+
+test("gold port-to-port sea trade remains free of transport food", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  state.assets.push({
+    id: "player-port",
+    type: "port",
+    name: "Player Port",
+    coords: state.residences[0].coords,
+    completed: true
+  });
+  state.stores.gold = 2;
+  state.stores.food = 0;
+
+  const partner = {
+    ...STARTING_SCENARIOS[1],
+    assets: [
+      ...STARTING_SCENARIOS[1].assets,
+      {
+        id: "partner-port",
+        type: "port",
+        name: "Partner Port",
+        coords: STARTING_SCENARIOS[1].center,
+        completed: true
+      }
+    ],
+    stores: { food: 20, wood: 20, stone: 20, livestock: 10, gold: 2 }
+  };
+
+  const quote = getTradeQuote(state, partner, "gold", "wood", 5);
+  assert.equal(quote.ok, true);
+  assert.equal(quote.seaTradeFree, true);
+  assert.equal(quote.transportFoodCost, 0);
+
+  const res = tradeWithFamily(state, partner, "gold", "wood", 5);
+  assert.equal(res.ok, true);
+  assert.equal(state.stores.gold, 1);
+  assert.equal(partner.stores.gold, 3);
+});
+
+test("repeat buy/sell loops with gold never create resource value through rounding", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const livePartner = state.neighbors.find((n) => n.scenarioId === STARTING_SCENARIOS[1].id);
+  livePartner.assets.push(
+    {
+      id: "partner-mine",
+      type: "mine",
+      name: "Partner Quarry",
+      coords: livePartner.residences[0].coords,
+      completed: true
+    },
+    {
+      id: "partner-port",
+      type: "port",
+      name: "Partner Port",
+      coords: livePartner.residences[0].coords,
+      completed: true
+    }
+  );
+  livePartner.stores.gold = 100;
+
+  const partnerView = {
+    ...STARTING_SCENARIOS[1],
+    assets: livePartner.assets,
+    stores: livePartner.stores
+  };
+
+  state.stores.food = 500;
+  state.stores.wood = 200;
+  state.stores.stone = 200;
+  receiveLivestock(state, 50);
+  state.stores.gold = 10;
+
+  const totalValue = (s) =>
+    s.food * RESOURCE_VALUES.food +
+    s.wood * RESOURCE_VALUES.wood +
+    s.stone * RESOURCE_VALUES.stone +
+    s.livestock * RESOURCE_VALUES.livestock +
+    s.gold * RESOURCE_VALUES.gold;
+
+  let previousValue = totalValue(state.stores);
+  for (let i = 0; i < 4; i++) {
+    for (const resource of ["wood", "stone", "livestock", "food"]) {
+      const buyGold = tradeWithFamily(state, partnerView, resource, "gold", 1);
+      assert.equal(buyGold.ok, true);
+      const afterBuy = totalValue(state.stores);
+      assert.ok(afterBuy <= previousValue);
+      previousValue = afterBuy;
+
+      const sellGold = tradeWithFamily(state, partnerView, "gold", resource, 1);
+      assert.equal(sellGold.ok, true);
+      const afterSell = totalValue(state.stores);
+      assert.ok(afterSell <= previousValue);
+      previousValue = afterSell;
+    }
+  }
+
+  assert.ok(state.stores.gold <= 10);
 });

@@ -665,12 +665,13 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
         <strong>${partnerScenario.placeName}</strong>
         <span>${distanceKm.toFixed(1)} km from your nearest etxe</span>
         <span>Produces: ${produced.map((resource) => resourceEmoji(resource)).join(" ")}</span>
+        ${partnerScenario.stores?.gold != null ? `<span>Gold reserve: 🪙${partnerScenario.stores.gold}</span>` : ""}
         <span>Trade relationship: ${tradeYears} year${tradeYears === 1 ? "" : "s"}</span>
       </div>
     </section>
     <section class="panel-section">
       <h3>Trade</h3>
-      <p class="muted">Values: 🌾1 · 🪵2 · 🪨3 · 🐑3. Equal-value barter; payment rounds up to whole units. Transport: 🌾${transportFoodCost} (1 per started 50 km, free via ports, linked road, or buying 🌾).</p>
+      <p class="muted">Values: 🌾1 · 🪵2 · 🪨3 · 🐑3 · 🪙10. Equal-value barter; payment rounds up to whole units. Transport: 🌾${transportFoodCost} (1 per started 50 km, free via ports, linked road, or buying 🌾).</p>
       <div class="trade-controls">
         <label>Give<select id="trade-give">${giveOptions}</select></label>
         <label>Receive<select id="trade-receive">${receiveOptions}</select></label>
