@@ -244,7 +244,7 @@ At minimum, the simulation should support enough resource flow to make seasonal 
 - food;
 - seed/planting reserves where required;
 - livestock;
-- gold (`🪙`, earned at annual rollover from completed ports — `1 gold/yr` per completed owned port — as a standalone MVP-0 baseline distinct from later Era 3 hiriak/bureaucracy `#53` and Era 4 expedition routes `#13`);
+- gold (`🪙`, earned at annual rollover from completed ports at `1 gold/yr` per completed owned port and from completed road links to other families' original founding etxeak at `1 gold/yr` per qualifying foreign founding etxe);
 - construction materials;
 - outputs required by enabled productive assets.
 

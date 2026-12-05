@@ -189,90 +189,14 @@ export function findNearestBuildAnchor(state, coords, options = {}) {
   return bestAnchor ? { anchor: bestAnchor, distanceKm: bestDistanceKm } : null;
 }
 
-export function isResidenceConnectedToCoords(state, residence, coords, maxDistanceKm = 1.5) {
-  if (!residence?.coords || !coords) return false;
-  if (haversineKm(residence.coords, coords) <= maxDistanceKm) return true;
-
+function buildCompletedRoadGraph(state) {
   const roads = Array.isArray(state?.roads) ? state.roads : [];
-  if (roads.length === 0) return false;
+  if (roads.length === 0) return null;
 
   const nodes = [];
   const edges = [];
   const segmentRefs = [];
 
-  for (let i = 0; i < roads.length; i += 1) {
-    const road = roads[i];
-    if (!Array.isArray(road?.from) || !Array.isArray(road?.to)) continue;
-    const fromIdx = nodes.length;
-    nodes.push(road.from);
-    const toIdx = nodes.length;
-    nodes.push(road.to);
-    edges.push([fromIdx, toIdx]);
-    segmentRefs.push({ fromIdx, toIdx, from: road.from, to: road.to });
-  }
-
-  if (nodes.length === 0) return false;
-
-  const adj = Array.from({ length: nodes.length }, () => []);
-  for (const [a, b] of edges) {
-    adj[a].push(b);
-    adj[b].push(a);
-  }
-  for (let i = 0; i < nodes.length; i += 1) {
-    for (let j = i + 1; j < nodes.length; j += 1) {
-      if (haversineKm(nodes[i], nodes[j]) <= ROAD_LINK_TOLERANCE_KM) {
-        adj[i].push(j);
-        adj[j].push(i);
-      }
-    }
-    for (const seg of segmentRefs) {
-      if (i === seg.fromIdx || i === seg.toIdx) continue;
-      if (projectPointToSegmentKm(nodes[i], seg.from, seg.to).distanceKm <= ROAD_JUNCTION_SNAP_KM) {
-        adj[i].push(seg.fromIdx, seg.toIdx);
-        adj[seg.fromIdx].push(i);
-        adj[seg.toIdx].push(i);
-      }
-    }
-  }
-
-  const visited = new Set();
-  const queue = [];
-
-  for (let i = 0; i < nodes.length; i += 1) {
-    if (haversineKm(residence.coords, nodes[i]) <= maxDistanceKm) {
-      visited.add(i);
-      queue.push(i);
-    }
-  }
-
-  while (queue.length > 0) {
-    const idx = queue.shift();
-    if (haversineKm(nodes[idx], coords) <= maxDistanceKm) {
-      return true;
-    }
-    for (const next of adj[idx]) {
-      if (!visited.has(next)) {
-        visited.add(next);
-        queue.push(next);
-      }
-    }
-  }
-
-  return false;
-}
-
-export function areStartingEtxeakConnectedByRoad(state, partnerScenario) {
-  const startCoords = state?.residences?.[0]?.coords;
-  const partnerStart = partnerScenario?.residences?.[0]?.coords ?? partnerScenario?.center;
-  const roads = state?.roads;
-
-  if (!startCoords || !partnerStart || !Array.isArray(roads) || roads.length === 0) {
-    return false;
-  }
-
-  const nodes = [];
-  const edges = [];
-  const segmentRefs = [];
   for (const road of roads) {
     if (!Array.isArray(road?.from) || !Array.isArray(road?.to)) continue;
     const fromIdx = nodes.length;
@@ -283,7 +207,7 @@ export function areStartingEtxeakConnectedByRoad(state, partnerScenario) {
     segmentRefs.push({ fromIdx, toIdx, from: road.from, to: road.to });
   }
 
-  if (nodes.length === 0) return false;
+  if (nodes.length === 0) return null;
 
   const adj = Array.from({ length: nodes.length }, () => []);
   for (const [a, b] of edges) {
@@ -307,11 +231,17 @@ export function areStartingEtxeakConnectedByRoad(state, partnerScenario) {
     }
   }
 
+  return { nodes, adj };
+}
+
+function areCoordsConnectedInGraph(graph, startCoords, startRadiusKm, targetCoords, targetRadiusKm) {
+  if (!graph || !Array.isArray(startCoords) || !Array.isArray(targetCoords)) return false;
+  const { nodes, adj } = graph;
   const visited = new Set();
   const queue = [];
 
   for (let i = 0; i < nodes.length; i += 1) {
-    if (haversineKm(startCoords, nodes[i]) <= ROAD_LINK_TOLERANCE_KM) {
+    if (haversineKm(startCoords, nodes[i]) <= startRadiusKm) {
       visited.add(i);
       queue.push(i);
     }
@@ -319,7 +249,7 @@ export function areStartingEtxeakConnectedByRoad(state, partnerScenario) {
 
   while (queue.length > 0) {
     const idx = queue.shift();
-    if (haversineKm(nodes[idx], partnerStart) <= ROAD_LINK_TOLERANCE_KM) {
+    if (haversineKm(nodes[idx], targetCoords) <= targetRadiusKm) {
       return true;
     }
     for (const next of adj[idx]) {
@@ -329,6 +259,67 @@ export function areStartingEtxeakConnectedByRoad(state, partnerScenario) {
       }
     }
   }
-
   return false;
+}
+
+export function isResidenceConnectedToCoords(state, residence, coords, maxDistanceKm = 1.5) {
+  if (!residence?.coords || !coords) return false;
+  if (haversineKm(residence.coords, coords) <= maxDistanceKm) return true;
+  const graph = buildCompletedRoadGraph(state);
+  return areCoordsConnectedInGraph(graph, residence.coords, maxDistanceKm, coords, maxDistanceKm);
+}
+
+export function areStartingEtxeakConnectedByRoad(state, partnerScenario) {
+  const startCoords = state?.residences?.[0]?.coords;
+  const partnerStart = partnerScenario?.residences?.[0]?.coords ?? partnerScenario?.center;
+  if (!startCoords || !partnerStart) return false;
+  const graph = buildCompletedRoadGraph(state);
+  return areCoordsConnectedInGraph(
+    graph,
+    startCoords,
+    ROAD_LINK_TOLERANCE_KM,
+    partnerStart,
+    ROAD_LINK_TOLERANCE_KM
+  );
+}
+
+export function getConnectedForeignFoundingEtxeak(state, partnerScenarios = []) {
+  if (!state) return [];
+  const graph = buildCompletedRoadGraph(state);
+  if (!graph) return [];
+
+  const playerResidences = (state.residences ?? []).filter(
+    (residence) => Array.isArray(residence?.coords) && residence.coords.length >= 2
+  );
+  if (playerResidences.length === 0) return [];
+
+  const seenPartnerIds = new Set();
+  const connected = [];
+
+  for (const partner of partnerScenarios ?? []) {
+    if (!partner || !partner.id || partner.id === state.scenarioId) continue;
+    if (seenPartnerIds.has(partner.id)) continue;
+    const partnerFoundingCoords = partner.residences?.[0]?.coords ?? partner.center;
+    if (!Array.isArray(partnerFoundingCoords) || partnerFoundingCoords.length < 2) continue;
+
+    const isLinked = playerResidences.some((residence) =>
+      areCoordsConnectedInGraph(
+        graph,
+        residence.coords,
+        ROAD_LINK_TOLERANCE_KM,
+        partnerFoundingCoords,
+        ROAD_LINK_TOLERANCE_KM
+      )
+    );
+    if (isLinked) {
+      seenPartnerIds.add(partner.id);
+      connected.push({
+        id: partner.id,
+        familyName: partner.familyName ?? partner.id,
+        coords: [...partnerFoundingCoords]
+      });
+    }
+  }
+
+  return connected;
 }

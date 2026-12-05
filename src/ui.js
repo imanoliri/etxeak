@@ -1983,13 +1983,33 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
       : "";
 
     const annualBreakdownHtml =
-      breakdown.key === "gold" && breakdown.annualBreakdown
+      breakdown.key === "gold"
         ? `<section class="panel-section">
-            <h3>Annual rollover (${breakdown.annualBreakdown.year})</h3>
-            <div class="etxe-roster-card">
-              <span>Completed ports: +${breakdown.annualBreakdown.ports} gold</span>
-              <strong>Total credited: +${breakdown.annualBreakdown.total} gold</strong>
-            </div>
+            <h3>Road links to foreign founding etxeak (${(breakdown.linkedForeign ?? []).length})</h3>
+            ${
+              (breakdown.linkedForeign ?? []).length
+                ? breakdown.linkedForeign
+                    .map(
+                      (entry) => `<div class="resource-site-card">
+                        <div class="etxe-head">
+                          <strong>${entry.familyName}</strong>
+                          <span class="resource-status-pill is-ok">+1 gold/year</span>
+                        </div>
+                      </div>`
+                    )
+                    .join("")
+                : '<p class="muted">No completed road link to another family’s original founding etxe yet.</p>'
+            }
+            ${
+              breakdown.annualBreakdown
+                ? `<div class="etxe-roster-card" style="margin-top:8px">
+                    <strong>Annual rollover (${breakdown.annualBreakdown.year})</strong>
+                    <span>Completed ports: +${breakdown.annualBreakdown.ports ?? 0} gold</span>
+                    <span>Foreign founding road links: +${breakdown.annualBreakdown.roadLinks ?? 0} gold</span>
+                    <strong>Total credited: +${breakdown.annualBreakdown.total ?? 0} gold</strong>
+                  </div>`
+                : ""
+            }
           </section>`
         : "";
 

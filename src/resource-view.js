@@ -10,6 +10,8 @@ import {
 } from "./simulation.js";
 import { getLivestockSummary, hasBreedingPair } from "./livestock.js";
 import { isEtxeInheritable } from "./households.js";
+import { getConnectedForeignFoundingEtxeak } from "./roads.js";
+import { STARTING_SCENARIOS } from "./scenarios.js";
 
 const RESOURCE_META = {
   food: { title: "Food", kicker: "RESOURCE", assetType: "field", occupation: "Farmer", unitLabel: "fields" },
@@ -136,8 +138,10 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
 
   if (resourceKey === "gold") {
     const completedPorts = (state.assets ?? []).filter((asset) => asset.type === "port");
+    const linkedForeign = getConnectedForeignFoundingEtxeak(state, STARTING_SCENARIOS);
     const last = state.annualIncome?.lastYearBreakdown ?? null;
     const annualPortGold = completedPorts.length;
+    const annualRoadGold = linkedForeign.length;
     const projects = (state.projects ?? []).filter((project) => project.type === "port");
     const sites = completedPorts.map((asset) => {
       const owner = residencesById.get(asset.residenceId);
@@ -159,13 +163,14 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
       metrics: [
         { label: "In stores", value: String(state.stores?.gold ?? 0) },
         { label: "Completed ports", value: `${completedPorts.length} (+${annualPortGold}/yr)` },
+        { label: "Foreign road links", value: `${linkedForeign.length} (+${annualRoadGold}/yr)` },
         {
           label: "Last annual payout",
           value: last ? `+${last.total} (${last.year})` : "None yet"
-        },
-        { label: "Unfinished ports", value: String(projects.length) }
+        }
       ],
       sites,
+      linkedForeign,
       workers: [],
       projects,
       annualBreakdown: last

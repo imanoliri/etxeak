@@ -3,6 +3,7 @@ import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
 import {
   findNearestBuildAnchor,
+  getConnectedForeignFoundingEtxeak,
   isResidenceConnectedToCoords,
   resolveRoadStart,
   ROAD_LINK_TOLERANCE_KM
@@ -703,7 +704,9 @@ export function advanceSeason(state, options = {}) {
 
   if (completedSeason === "Winter") {
     resolveAnnualLivestockAging(state, messages);
-    resolveAnnualGoldIncome(state, messages, completedYear);
+    resolveAnnualGoldIncome(state, messages, completedYear, {
+      scenarios: options.scenarios ?? STARTING_SCENARIOS
+    });
     state.date.year += 1;
     state.date.seasonIndex = 0;
     resolveAnnualDemography(state, messages);
@@ -748,7 +751,12 @@ function captureHudResources(state) {
   };
 }
 
-export function resolveAnnualGoldIncome(state, messages = [], payoutYear = state?.date?.year ?? 1100) {
+export function resolveAnnualGoldIncome(
+  state,
+  messages = [],
+  payoutYear = state?.date?.year ?? 1100,
+  options = {}
+) {
   if (!state) return 0;
   state.stores ??= {};
   state.stores.gold = Math.max(0, Math.trunc(state.stores.gold ?? 0));
@@ -759,7 +767,12 @@ export function resolveAnnualGoldIncome(state, messages = [], payoutYear = state
 
   const completedPorts = (state.assets ?? []).filter((asset) => asset.type === "port");
   const portGold = completedPorts.length;
-  const totalGold = portGold;
+  const partnerScenarios =
+    options.scenarios ??
+    (Array.isArray(state.neighbors) && state.neighbors.length > 0 ? state.neighbors : STARTING_SCENARIOS);
+  const linkedForeign = getConnectedForeignFoundingEtxeak(state, partnerScenarios);
+  const roadLinkGold = linkedForeign.length;
+  const totalGold = portGold + roadLinkGold;
 
   state.stores.gold += totalGold;
   state.annualIncome.lastPaidYear = payoutYear;
@@ -767,11 +780,25 @@ export function resolveAnnualGoldIncome(state, messages = [], payoutYear = state
     year: payoutYear,
     ports: portGold,
     portNames: completedPorts.map((asset) => asset.name),
+    roadLinks: roadLinkGold,
+    roadLinkedFamilies: linkedForeign.map((entry) => entry.familyName),
     total: totalGold
   };
 
   if (portGold > 0) {
     const text = `Annual port income (${payoutYear}): +${portGold} gold from ${portGold} completed port${portGold === 1 ? "" : "s"}.`;
+    messages.push(text);
+    recordChronicleEvent(state, {
+      category: "trade",
+      year: payoutYear,
+      seasonIndex: 3,
+      text
+    });
+  }
+
+  if (roadLinkGold > 0) {
+    const names = linkedForeign.map((entry) => entry.familyName).join(", ");
+    const text = `Annual road-link income (${payoutYear}): +${roadLinkGold} gold from ${roadLinkGold} linked foreign founding etxe${roadLinkGold === 1 ? "" : "ak"} (${names}).`;
     messages.push(text);
     recordChronicleEvent(state, {
       category: "trade",
