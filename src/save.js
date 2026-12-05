@@ -1,6 +1,7 @@
 import { ensureLivestockState } from "./livestock.js";
 import { ensureChronicleState } from "./chronicles.js";
 import { ensureProposalState } from "./proposals.js";
+import { ensureHeraldryState, isValidHeraldry } from "./heraldry.js";
 
 export const SAVE_FORMAT = "etxeak-save";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -21,8 +22,12 @@ export function exportSavePayload(state, meta = {}) {
   ensureLivestockState(snapshot);
   ensureChronicleState(snapshot);
   ensureProposalState(snapshot);
+  ensureHeraldryState(snapshot);
   if (Array.isArray(snapshot.neighbors)) {
-    snapshot.neighbors.forEach((neighbor) => ensureChronicleState(neighbor));
+    snapshot.neighbors.forEach((neighbor) => {
+      ensureChronicleState(neighbor);
+      ensureHeraldryState(neighbor);
+    });
   }
 
   return {
@@ -103,6 +108,9 @@ function validateFamilyState(state, label = "save") {
   for (const residence of state.residences) {
     if (!isPlainObject(residence) || typeof residence.id !== "string" || !residence.id || !isValidCoords(residence.coords)) {
       return `${label} contains an invalid etxe residence record.`;
+    }
+    if (residence.heraldry !== undefined && residence.heraldry !== null && !isValidHeraldry(residence.heraldry)) {
+      return `${label} contains an invalid heraldry coat of arms on ${residence.name ?? residence.id}.`;
     }
     residenceIds.add(residence.id);
   }
@@ -258,6 +266,7 @@ export function parseAndValidateSave(rawInput) {
   ensureLivestockState(cloned);
   ensureChronicleState(cloned);
   ensureProposalState(cloned);
+  ensureHeraldryState(cloned);
   (cloned.people ?? []).forEach((person) => {
     person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
   });
@@ -272,6 +281,7 @@ export function parseAndValidateSave(rawInput) {
       neighbor.counters.road ??= neighbor.roads.length + 1;
       ensureLivestockState(neighbor);
       ensureChronicleState(neighbor);
+      ensureHeraldryState(neighbor);
       (neighbor.people ?? []).forEach((person) => {
         person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
       });

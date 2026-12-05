@@ -1,3 +1,5 @@
+import { createFoundingHeraldry } from "./heraldry.js";
+
 export function getOtherFamiliesForDisplay(state, scenarios = []) {
   const activeId = state?.scenarioId ?? null;
 
@@ -13,7 +15,8 @@ export function getOtherFamiliesForDisplay(state, scenarios = []) {
           id: residence.id,
           name: residence.name,
           coords: [...residence.coords],
-          opened: Boolean(residence.opened)
+          opened: Boolean(residence.opened),
+          heraldry: residence.heraldry ?? null
         })),
         assets: (neighbor.assets ?? []).map((asset) => ({
           id: asset.id,
@@ -46,7 +49,8 @@ export function getOtherFamiliesForDisplay(state, scenarios = []) {
           id: "etxe-1",
           name: scenario.familyName,
           coords: [...scenario.center],
-          opened: true
+          opened: true,
+          heraldry: createFoundingHeraldry(scenario)
         }
       ],
       assets: (scenario.assets ?? []).map((asset) => ({

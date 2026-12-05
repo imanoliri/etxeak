@@ -3008,3 +3008,171 @@ iframe[title="Powered by Netlify"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* --- Procedural heraldry (markers, scenario cards, household & chronicles) --- */
+
+.marker-stack.is-heraldic-stack {
+  width: 54px;
+  min-height: 54px;
+}
+
+.marker-stack.is-heraldic-stack .marker-capacity {
+  position: static;
+  left: auto;
+  top: auto;
+  transform: none;
+  margin-top: -8px;
+}
+
+.game-marker.is-heraldic-home {
+  position: relative;
+  width: 45px;
+  height: 45px;
+  background: #f8f6ef;
+  border: 2.5px solid #17261f;
+  color: #17261f;
+  overflow: visible;
+}
+
+.game-marker.is-heraldic-home svg.heraldic-svg {
+  width: 30px;
+  height: 35px;
+  display: block;
+}
+
+.game-marker.is-heraldic-home.unopened {
+  background: rgba(248, 246, 239, 0.9);
+  border-style: dashed;
+  border-color: #5d6a62;
+}
+
+.game-marker.is-heraldic-home.is-other-family {
+  width: 36px;
+  height: 36px;
+  background: #e6e7e2 !important;
+  border: 2px solid #59655f !important;
+  opacity: 0.85;
+  filter: none;
+}
+
+.game-marker.is-heraldic-home.is-other-family svg.heraldic-svg {
+  width: 22px;
+  height: 26px;
+}
+
+.chronicle-etxe-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.marker-warn-pip {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #b85d19;
+  color: #fffaf0;
+  border: 1.5px solid #f8f6ef;
+  font-size: 0.62rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.scenario-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scenario-card-titles {
+  display: grid;
+  gap: 2px;
+}
+
+.scenario-crest {
+  flex: 0 0 auto;
+}
+
+.etxe-tab-shield {
+  flex: 0 0 auto;
+}
+
+.etxe-roster-hero {
+  display: grid;
+  grid-template-columns: 50px 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.etxe-roster-details {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.etxe-roster-crest {
+  display: block;
+}
+
+.etxe-heraldry-summary {
+  display: block;
+  font-size: 0.69rem;
+  font-weight: 650;
+  color: #4f341f;
+  line-height: 1.25;
+}
+
+.etxe-heraldry-card {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.chronicle-heraldry-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chronicle-arms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(23, 38, 31, 0.14);
+  border-radius: 10px;
+  padding: 6px 9px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.chronicle-arms-chip strong {
+  display: block;
+  font-size: 0.74rem;
+  line-height: 1.15;
+}
+
+.chronicle-arms-chip small {
+  display: block;
+  font-size: 0.64rem;
+  opacity: 0.68;
+}
+
+.chronicle-entry.has-crest {
+  grid-template-columns: 26px 1fr;
+  gap: 9px;
+  align-items: start;
+}
+
+.chronicle-entry-crest {
+  padding-top: 2px;
+}
+
+.chronicle-entry-body {
+  display: grid;
+  gap: 4px;
+}

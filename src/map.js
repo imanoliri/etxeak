@@ -5,6 +5,7 @@ import { getMapPeoplePlacements } from "./map-people.js";
 import { getEtxeWarningState, isEtxeInheritable } from "./households.js";
 import { getBuildAnchors } from "./roads.js";
 import { FIND_TYPES, evaluateResourceFinds } from "./finds.js";
+import { renderShieldSvg } from "./heraldry-svg.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
   [42.88, -2.42],
@@ -68,6 +69,36 @@ function divIcon(kind, className = "", badgeText = "", warningBadges = []) {
     html: `<div class="marker-stack${isHome ? " is-etxe-stack" : ""}"><div class="game-marker ${className}" data-kind="${kind}">${markerSvg(kind)}</div>${badgeText ? `<span class="marker-capacity">${badgeText}</span>` : ""}${warningsHtml}</div>`,
     iconSize: isHome ? [54, 54] : [38, 38],
     iconAnchor: isHome ? [27, 27] : [19, 19]
+  });
+}
+
+function heraldicMarkerIcon(
+  heraldry,
+  { className = "", badgeText = "", warningBadges = [], needsHeir = false, muted = false, unopened = false } = {}
+) {
+  const shieldHtml = renderShieldSvg(heraldry, {
+    width: muted ? 22 : 30,
+    height: muted ? 26 : 35,
+    compact: true,
+    muted,
+    unopened
+  });
+  const warnPip = needsHeir ? '<span class="marker-warn-pip" aria-hidden="true">!</span>' : "";
+  const warningsHtml =
+    Array.isArray(warningBadges) && warningBadges.length > 0
+      ? `<div class="marker-warnings">${warningBadges
+          .map(
+            (badge) =>
+              `<span class="marker-warning-badge is-${escapeHtml(badge.kind)}"><span aria-hidden="true">${escapeHtml(badge.icon ?? "⚠")}</span> ${escapeHtml(badge.label)}</span>`
+          )
+          .join("")}</div>`
+      : "";
+  const classes = ["is-heraldic-home", className].filter(Boolean).join(" ");
+  return window.L.divIcon({
+    className: "",
+    html: `<div class="marker-stack is-etxe-stack is-heraldic-stack"><div class="game-marker ${classes}" data-kind="heraldic-home">${shieldHtml}${warnPip}</div>${badgeText ? `<span class="marker-capacity">${badgeText}</span>` : ""}${warningsHtml}</div>`,
+    iconSize: muted ? [40, 40] : [54, 54],
+    iconAnchor: muted ? [20, 20] : [27, 27]
   });
 }
 
@@ -181,7 +212,11 @@ export function renderOtherFamilies(mapContext, otherFamilies = []) {
   for (const family of otherFamilies) {
     for (const residence of family.residences ?? []) {
       const marker = window.L.marker(residence.coords, {
-        icon: divIcon("home", `is-other-family ${residence.opened ? "" : "unopened"}`)
+        icon: heraldicMarkerIcon(residence.heraldry, {
+          className: `is-other-family ${residence.opened ? "" : "unopened"}`.trim(),
+          muted: Boolean(residence.opened),
+          unopened: !residence.opened
+        })
       });
       const activeProjects = (family.projects ?? []).length;
       const projectText = activeProjects > 0 ? ` · ${activeProjects} active project${activeProjects === 1 ? "" : "s"}` : "";
@@ -838,12 +873,13 @@ export function renderGameState(mapContext, state, handlers = {}) {
       .filter(Boolean)
       .join(" ");
     const marker = window.L.marker(residence.coords, {
-      icon: divIcon(
-        "home",
-        homeClass,
-        residence.opened ? `${residents}/${capacity}` : "new",
-        warning.badges
-      ),
+      icon: heraldicMarkerIcon(residence.heraldry, {
+        className: homeClass,
+        badgeText: residence.opened ? `${residents}/${capacity}` : "new",
+        warningBadges: warning.badges,
+        needsHeir: warning.hasWarning || needsHeir,
+        unopened: !residence.opened
+      }),
       zIndexOffset: warning.hasWarning ? 220 : 120
     });
     const warningPopup = warning.summary ? ` · ⚠ ${escapeHtml(warning.summary)}` : "";

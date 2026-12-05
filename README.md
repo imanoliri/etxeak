@@ -120,8 +120,8 @@ The unchosen families are not simulated as AI households. They serve as **static
 
 The current MVP-0 branch already supports:
 
-- choosing one of four provisional starting families;
-- viewing the chosen family's etxe and productive assets on the real map;
+- choosing one of four provisional starting families (each with a distinct founding coat of arms);
+- viewing the chosen family's etxeak (with procedural coats of arms derived at founding and preserved across generations) and productive assets on the real map;
 - viewing the family's genealogy and parent/child relationships;
 - automatically assigning working-age youths and new spouses to the **`Auto`** occupation (dynamically choosing whichever role has the most openings relative to total nearby work locations, breaking ties by `Builder → Miner → Forestry → Herder → Farmer`), with player overrides (`Auto`, explicit roles, or `Unassigned`);
 - changing working-age family members' occupations;
@@ -177,6 +177,7 @@ The fuller **Urumea MVP** comes later and adds other households, kinship between
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — simulation architecture and domain model
 - [FEATURES.md](FEATURES.md) — first-MVP design baseline
+- [docs/HERALDRY.md](docs/HERALDRY.md) — foundational procedural heraldry specification & [visual mockup sheet](docs/mockups/procedural-heraldry.html)
 - [FUTURE.md](FUTURE.md) — deliberately deferred ideas
 - [ROADMAP.md](ROADMAP.md) — development sequence from MVP-0 toward the fuller simulation
 - [AGENTS.md](AGENTS.md) — instructions for coding agents

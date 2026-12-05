@@ -55,6 +55,8 @@ import {
 import { buildResourceBreakdown, getPeopleOccupancy } from "./resource-view.js";
 import { formatFullName, formatShortName, getPersonSurnames } from "./names.js";
 import { inspectBuildingDemolition, inspectRoadRemoval } from "./demolition.js";
+import { createFoundingHeraldry, formatHeraldrySummary } from "./heraldry.js";
+import { renderShieldSvg } from "./heraldry-svg.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -213,10 +215,19 @@ export function renderScenarioSelection(scenarios, onChoose) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "scenario-card";
-    const fieldCount = scenario.assets.filter((asset) => asset.type === "field").length;
+    const crestHtml = renderShieldSvg(createFoundingHeraldry(scenario), {
+      width: 44,
+      height: 52,
+      className: "scenario-crest"
+    });
     card.innerHTML = `
-      <span class="scenario-place">${scenario.placeName}</span>
-      <strong>${scenario.familyName}</strong>
+      <div class="scenario-card-top">
+        ${crestHtml}
+        <div class="scenario-card-titles">
+          <span class="scenario-place">${scenario.placeName}</span>
+          <strong>${scenario.familyName}</strong>
+        </div>
+      </div>
       <span class="scenario-description">${scenario.description}</span>
       <span class="scenario-stats">
         <span title="People">👥 ${scenario.people.length}</span>
@@ -434,6 +445,13 @@ export function openFamilyPanel(state, handlers, options = {}) {
       const tabStatus = opened
         ? `${population}/${capacity}${warning.hasWarning ? ` · ⚠ ${warning.summary}` : ""}`
         : "unopened";
+      const miniShield = renderShieldSvg(residence.heraldry, {
+        width: 16,
+        height: 19,
+        compact: true,
+        unopened: !opened,
+        className: "etxe-tab-shield"
+      });
       return `
         <button
           type="button"
@@ -441,6 +459,7 @@ export function openFamilyPanel(state, handlers, options = {}) {
           data-select-etxe="${residence.id}"
           aria-pressed="${selected ? "true" : "false"}"
         >
+          ${miniShield}
           <strong>${residence.name}</strong>
           <span>${tabStatus}</span>
         </button>
@@ -467,14 +486,27 @@ export function openFamilyPanel(state, handlers, options = {}) {
       : inheritable
         ? `<button type="button" class="primary wide" data-inherit-etxe="${residence.id}">Arrange inheritance</button>`
         : "";
+    const rosterCrest = renderShieldSvg(residence.heraldry, {
+      width: 50,
+      height: 59,
+      unopened: !opened,
+      className: "etxe-roster-crest"
+    });
+    const armsLine = opened ? formatHeraldrySummary(residence.heraldry) : "Unblazoned until opened";
     selectedRosterHtml = `
       <div class="etxe-roster-card">
-        <div class="etxe-head">
-          <strong>${residence.name}</strong>
-          <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
+        <div class="etxe-roster-hero">
+          ${rosterCrest}
+          <div class="etxe-roster-details">
+            <div class="etxe-head">
+              <strong>${residence.name}</strong>
+              <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
+            </div>
+            <span class="muted">Founded ${residence.foundedYear}${inheritable ? ` · ${inheritanceShortReason ?? "Needs heir"}` : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
+            ${armsLine ? `<span class="etxe-heraldry-summary">${escapeSvgText(armsLine)}</span>` : ""}
+            ${selectedOutlook && opened ? `<span class="muted">${selectedOutlook.summary}</span>` : ""}
+          </div>
         </div>
-        <span class="muted">Founded ${residence.foundedYear}${inheritable ? ` · ${inheritanceShortReason ?? "Needs heir"}` : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
-        ${selectedOutlook && opened ? `<span class="muted">${selectedOutlook.summary}</span>` : ""}
         ${openAction}
       </div>
       <div class="etxe-roster-list">${rosterRows}</div>
@@ -1121,13 +1153,25 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       ? "Full — no births or additional residents"
       : `${capacity - sortedResidents.length} spaces · ${birthChancePct}% birth chance/yr${shortages > 0 ? ` (${shortages} hunger season${shortages === 1 ? "" : "s"})` : ""}`;
 
+  const armsLine = residence.opened ? formatHeraldrySummary(residence.heraldry) : "Unblazoned until opened";
+  const residenceCrest = renderShieldSvg(residence.heraldry, {
+    width: 48,
+    height: 57,
+    unopened: !residence.opened,
+    className: "etxe-roster-crest"
+  });
+
   setMarriagePanelMode(false);
   els.panelContent.innerHTML = `
     <section class="panel-section">
-      <div class="etxe-capacity-card">
-        <strong>👥 ${sortedResidents.length}/${capacity}</strong>
-        <span>${capacityStatusLine}</span>
-        <small>Gen ${summary?.generation ?? 1} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+      <div class="etxe-heraldry-card">
+        ${residenceCrest}
+        <div class="etxe-capacity-card">
+          <strong>👥 ${sortedResidents.length}/${capacity}</strong>
+          <span>${capacityStatusLine}</span>
+          <small>Gen ${summary?.generation ?? 1} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+          ${armsLine ? `<small class="etxe-heraldry-summary">${escapeSvgText(armsLine)}</small>` : ""}
+        </div>
       </div>
     </section>
     ${inheritanceCalloutHtml}
@@ -1406,8 +1450,37 @@ export function openChronicleModal(state, handlers = {}, filters = {}, options =
     )
   ].join("");
 
+  const residenceMap = new Map((state.residences ?? []).map((residence) => [residence.id, residence]));
+  const openedResidences = (state.residences ?? []).filter((residence) => residence.opened && residence.heraldry);
+  const armorialRibbonHtml = openedResidences.length
+    ? `<section class="chronicle-section">
+        <div class="chronicle-section-head">
+          <h3>House arms</h3>
+          <span class="muted">Etxe shields persisted from founding across generations</span>
+        </div>
+        <div class="chronicle-heraldry-ribbon">
+          ${openedResidences
+            .map(
+              (residence) => `<div class="chronicle-arms-chip" title="${escapeSvgText(formatHeraldrySummary(residence.heraldry))}">
+                ${renderShieldSvg(residence.heraldry, { width: 24, height: 28, compact: true })}
+                <div>
+                  <strong>${escapeSvgText(residence.name)}</strong>
+                  <small>Est. ${residence.openedYear ?? residence.foundedYear} · Gen ${residence.generation ?? 1}</small>
+                </div>
+              </div>`
+            )
+            .join("")}
+        </div>
+      </section>`
+    : "";
+
   const etxeRosterHtml = (timeline.etxeGroups ?? [])
     .map((group) => {
+      const groupResidence = group.residenceId ? residenceMap.get(group.residenceId) : null;
+      const groupCrest =
+        groupResidence?.heraldry && groupResidence.opened
+          ? renderShieldSvg(groupResidence.heraldry, { width: 18, height: 21, compact: true })
+          : "";
       const membersHtml = group.rows
         .map((row) => {
           const fullName = escapeSvgText(formatFullName(row.person));
@@ -1422,7 +1495,7 @@ export function openChronicleModal(state, handlers = {}, filters = {}, options =
         .join("");
       return `<div class="chronicle-etxe-group">
         <div class="chronicle-etxe-head">
-          <strong>${escapeSvgText(group.label)}</strong>
+          <span class="chronicle-etxe-title">${groupCrest}<strong>${escapeSvgText(group.label)}</strong></span>
           <span class="muted">${group.rows.length} record${group.rows.length === 1 ? "" : "s"}</span>
         </div>
         <div class="chronicle-etxe-people">${membersHtml}</div>
@@ -1434,6 +1507,11 @@ export function openChronicleModal(state, handlers = {}, filters = {}, options =
     ? events
         .map((ev) => {
           const cat = EVENT_CATEGORIES[ev.category] ?? EVENT_CATEGORIES.household;
+          const evResidence = ev.residenceId ? residenceMap.get(ev.residenceId) : null;
+          const evCrestHtml =
+            evResidence?.heraldry && evResidence.opened
+              ? `<div class="chronicle-entry-crest">${renderShieldSvg(evResidence.heraldry, { width: 22, height: 26, compact: true })}</div>`
+              : "";
           const chipsHtml = (ev.personIds ?? [])
             .map((id) => peopleMap.get(id))
             .filter(Boolean)
@@ -1442,19 +1520,23 @@ export function openChronicleModal(state, handlers = {}, filters = {}, options =
                 `<button type="button" class="chronicle-person-chip${personId === person.id ? " is-active" : ""}" data-chronicle-chip="${person.id}">${person.givenName}</button>`
             )
             .join("");
-          return `<article class="chronicle-entry">
-            <div class="chronicle-entry-meta">
-              <span class="chronicle-date">${formatChronicleDate(ev.year, ev.seasonIndex)}</span>
-              <span class="chronicle-cat" style="background:${cat.color}">${cat.label}</span>
-              ${chipsHtml}
+          return `<article class="chronicle-entry${evCrestHtml ? " has-crest" : ""}">
+            ${evCrestHtml}
+            <div class="chronicle-entry-body">
+              <div class="chronicle-entry-meta">
+                <span class="chronicle-date">${formatChronicleDate(ev.year, ev.seasonIndex)}</span>
+                <span class="chronicle-cat" style="background:${cat.color}">${cat.label}</span>
+                ${chipsHtml}
+              </div>
+              <p>${escapeSvgText(ev.text)}</p>
             </div>
-            <p>${escapeSvgText(ev.text)}</p>
           </article>`;
         })
         .join("")
     : '<p class="muted">No chronicle events match the current filter.</p>';
 
   els.chronicleContent.innerHTML = `
+    ${armorialRibbonHtml}
     <section class="chronicle-section">
       <div class="chronicle-section-head">
         <h3>Combined life &amp; occupation timeline</h3>
