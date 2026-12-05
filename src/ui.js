@@ -37,6 +37,7 @@ import {
   getMarriagePaymentResources,
   isEligibleFoundingSpouse,
   isEtxeInheritable,
+  planSuccessionRelocations,
   validateEtxeFounder
 } from "./households.js";
 import { computeSeasonDialState } from "./season-dial.js";
@@ -1527,6 +1528,29 @@ export function openMarriagePanel(
   const isInheritMode = options.mode === "inherit";
   const nextGen = (residence.generation ?? 1) + 1;
   const newEtxeName = `${man.surname} ${candidate.surname}`;
+  const slotsNeeded = man.residenceId === residence.id ? 1 : 2;
+  const relocationPlan = isInheritMode
+    ? planSuccessionRelocations(state, residence.id, man.id, slotsNeeded)
+    : { ok: true, overflow: 0, moves: [], reason: "" };
+  const relocationHtml = !isInheritMode || (relocationPlan.overflow === 0 && relocationPlan.ok)
+    ? ""
+    : relocationPlan.ok
+      ? `<section class="panel-section">
+          <h3>Space & relocation</h3>
+          <div class="etxe-capacity-card is-stacked" id="succession-relocation-preview">
+            <strong>Relocating ${relocationPlan.moves.length} resident${relocationPlan.moves.length === 1 ? "" : "s"} to fit succession${relocationPlan.usedEmployedFallback ? " (uses working-age fallback)" : ""}</strong>
+            ${relocationPlan.moves
+              .map(
+                (move) =>
+                  `<span><strong>${move.personName}</strong> (${move.age}) → <strong>${move.toResidenceName}</strong><br><small class="muted">${move.workImpact}</small></span>`
+              )
+              .join("")}
+          </div>
+        </section>`
+      : `<section class="panel-section">
+          <h3>Space & relocation</h3>
+          <p class="muted" id="succession-relocation-error">${relocationPlan.reason}</p>
+        </section>`;
   els.panelKicker.textContent = isInheritMode ? "INHERIT ETXE" : "OPEN ETXE";
   els.panelTitle.textContent = residence.name;
 
@@ -1563,6 +1587,7 @@ export function openMarriagePanel(
         <span class="marriage-discount-line">Required value ${requiredValue} · Base 10 − ${tradeYears} trade yr${tradeYears === 1 ? "" : "s"} (min 3)</span>
       </div>
     </section>
+    ${relocationHtml}
     <section class="panel-section">
       <h3>Pay marriage value</h3>
       <div class="payment-option-grid">${paymentCardsHtml}</div>
@@ -1580,7 +1605,10 @@ export function openMarriagePanel(
       const resource = button.dataset.paymentResource;
       button.classList.toggle("is-selected", resource === selectedPayment && Boolean(activeQuote?.affordable));
     });
-    if (activeQuote && activeQuote.ok && activeQuote.affordable) {
+    if (!relocationPlan.ok) {
+      confirm.disabled = true;
+      confirm.textContent = "Not enough room to relocate residents";
+    } else if (activeQuote && activeQuote.ok && activeQuote.affordable) {
       confirm.disabled = false;
       confirm.textContent = isInheritMode
         ? `Inherit ${residence.name} · ${activeQuote.icon}${activeQuote.amount}`
