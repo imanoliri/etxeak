@@ -44,6 +44,7 @@ import {
   EVENT_CATEGORIES,
   OCCUPATION_COLORS,
   buildLifeTimelineData,
+  computeInitialTimelineScrollLeft,
   formatChronicleDate,
   queryChronicleEvents
 } from "./chronicles.js";
@@ -1174,16 +1175,24 @@ function escapeSvgText(value) {
 }
 
 function renderLifeTimelineSvg(state, timeline, selectedPersonId = "all") {
-  const labelWidth = 148;
+  const labelWidth = 172;
   const rightPad = 24;
+  const groupHeaderHeight = 22;
   const trackHeight = 30;
   const headerHeight = 26;
   const bottomPad = 14;
   const totalTicks = Math.max(4, timeline.endTick - timeline.startTick);
-  const pxPerTick = Math.max(12, Math.min(44, Math.floor(660 / totalTicks)));
+  const pxPerTick = Math.max(14, Math.min(44, Math.floor(660 / totalTicks)));
   const plotWidth = Math.max(360, totalTicks * pxPerTick);
   const svgWidth = labelWidth + plotWidth + rightPad;
-  const svgHeight = headerHeight + Math.max(1, timeline.rows.length) * trackHeight + bottomPad;
+  const groups = Array.isArray(timeline.etxeGroups) && timeline.etxeGroups.length > 0
+    ? timeline.etxeGroups
+    : [{ id: "all", label: state.familyName, rows: timeline.rows }];
+  const totalRowsHeight = groups.reduce(
+    (sum, group) => sum + groupHeaderHeight + group.rows.length * trackHeight,
+    0
+  );
+  const svgHeight = headerHeight + Math.max(trackHeight, totalRowsHeight) + bottomPad;
   const tickToX = (tick) =>
     labelWidth + ((tick - timeline.startTick) / totalTicks) * plotWidth;
 
@@ -1198,62 +1207,77 @@ function renderLifeTimelineSvg(state, timeline, selectedPersonId = "all") {
     .join("");
 
   const presentX = tickToX(timeline.currentTick).toFixed(1);
-  const rowsHtml = timeline.rows
-    .map((row, rowIndex) => {
-      const y = headerHeight + rowIndex * trackHeight;
-      const barY = y + 6;
-      const barH = 16;
-      const midY = barY + barH / 2;
-      const isSelected = selectedPersonId === row.person.id;
-      const nameText = `${row.person.givenName}${row.alive ? ` (${row.person.age})` : ` †${row.diedYear ?? ""}`}`;
+  let cursorY = headerHeight;
+  const rowsHtml = groups
+    .map((group) => {
+      const groupY = cursorY;
+      cursorY += groupHeaderHeight;
+      const groupHeadHtml = `<g class="chronicle-etxe-band">
+        <rect x="0" y="${groupY}" width="${svgWidth}" height="${groupHeaderHeight}" fill="rgba(23, 38, 31, 0.06)" />
+        <text x="10" y="${groupY + 15}" class="chronicle-etxe-band-label">${escapeSvgText(group.label)} (${group.rows.length})</text>
+      </g>`;
+      const memberHtml = group.rows
+        .map((row) => {
+          const y = cursorY;
+          cursorY += trackHeight;
+          const barY = y + 6;
+          const barH = 16;
+          const midY = barY + barH / 2;
+          const isSelected = selectedPersonId === row.person.id;
+          const nameText = row.alive
+            ? `${row.person.givenName} (${row.person.age})`
+            : `${row.person.givenName} · ${row.deathSummary ?? "Deceased"}`;
 
-      const barsHtml = row.spells
-        .map((spell) => {
-          const x1 = tickToX(spell.startTick);
-          const x2 = tickToX(spell.endTick);
-          const w = Math.max(6, x2 - x1);
-          const color = OCCUPATION_COLORS[spell.occupation] ?? OCCUPATION_COLORS.Unassigned;
-          const safeTitle = escapeSvgText(
-            `${row.person.givenName} ${row.person.surname}: ${spell.occupation} (${spell.startLabel} – ${spell.endLabel})`
-          );
-          const textHtml =
-            w >= 54
-              ? `<text x="${(x1 + 5).toFixed(1)}" y="${midY + 3.5}" class="chronicle-bar-label">${escapeSvgText(spell.occupation)}</text>`
-              : "";
-          return `<g class="chronicle-spell">
-            <rect x="${x1.toFixed(1)}" y="${barY}" width="${w.toFixed(1)}" height="${barH}" rx="4" fill="${color}" />
-            ${textHtml}
-            <title>${safeTitle}</title>
+          const barsHtml = row.spells
+            .map((spell) => {
+              const x1 = tickToX(spell.startTick);
+              const x2 = tickToX(spell.endTick);
+              const w = Math.max(6, x2 - x1);
+              const color = OCCUPATION_COLORS[spell.occupation] ?? OCCUPATION_COLORS.Unassigned;
+              const safeTitle = escapeSvgText(
+                `${formatFullName(row.person)}: ${spell.occupation} (${spell.startLabel} – ${spell.endLabel})`
+              );
+              const textHtml =
+                w >= 54
+                  ? `<text x="${(x1 + 5).toFixed(1)}" y="${midY + 3.5}" class="chronicle-bar-label">${escapeSvgText(spell.occupation)}</text>`
+                  : "";
+              return `<g class="chronicle-spell">
+                <rect x="${x1.toFixed(1)}" y="${barY}" width="${w.toFixed(1)}" height="${barH}" rx="4" fill="${color}" />
+                ${textHtml}
+                <title>${safeTitle}</title>
+              </g>`;
+            })
+            .join("");
+
+          const eventsHtml = row.events
+            .map((ev) => {
+              const cx = tickToX(ev.tick);
+              const meta = EVENT_CATEGORIES[ev.category] ?? EVENT_CATEGORIES.household;
+              const tip = escapeSvgText(`${formatChronicleDate(ev.year, ev.seasonIndex)} · ${ev.text}`);
+              if (ev.category === "birth") {
+                return `<polygon points="${cx.toFixed(1)},${midY - 5} ${(cx + 5).toFixed(1)},${midY} ${cx.toFixed(1)},${midY + 5} ${(cx - 5).toFixed(1)},${midY}" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.4"><title>${tip}</title></polygon>`;
+              }
+              if (ev.category === "death") {
+                return `<g class="chronicle-pin-death">
+                  <circle cx="${cx.toFixed(1)}" cy="${midY}" r="5" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.3" />
+                  <path d="M${(cx - 2.3).toFixed(1)} ${midY - 2.3}L${(cx + 2.3).toFixed(1)} ${midY + 2.3}M${(cx + 2.3).toFixed(1)} ${midY - 2.3}L${(cx - 2.3).toFixed(1)} ${midY + 2.3}" stroke="#fbf8f1" stroke-width="1.4" />
+                  <title>${tip}</title>
+                </g>`;
+              }
+              return `<circle cx="${cx.toFixed(1)}" cy="${midY}" r="4.2" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.3"><title>${tip}</title></circle>`;
+            })
+            .join("");
+
+          return `<g class="chronicle-svg-row${isSelected ? " is-selected" : ""}${row.alive ? "" : " is-deceased"}" data-timeline-person="${escapeSvgText(row.person.id)}" role="button" tabindex="0">
+            <rect x="0" y="${y}" width="${svgWidth}" height="${trackHeight}" class="chronicle-row-bg" />
+            <text x="10" y="${midY + 4}" class="chronicle-person-label">${escapeSvgText(nameText)}<title>${escapeSvgText(`${formatFullName(row.person)}${row.deathSummary ? ` (${row.deathSummary})` : ""} — click to filter events`)}</title></text>
+            <line x1="${labelWidth}" y1="${midY}" x2="${svgWidth - rightPad}" y2="${midY}" class="chronicle-row-guide" />
+            ${barsHtml}
+            ${eventsHtml}
           </g>`;
         })
         .join("");
-
-      const eventsHtml = row.events
-        .map((ev) => {
-          const cx = tickToX(ev.tick);
-          const meta = EVENT_CATEGORIES[ev.category] ?? EVENT_CATEGORIES.household;
-          const tip = escapeSvgText(`${formatChronicleDate(ev.year, ev.seasonIndex)} · ${ev.text}`);
-          if (ev.category === "birth") {
-            return `<polygon points="${cx.toFixed(1)},${midY - 5} ${(cx + 5).toFixed(1)},${midY} ${cx.toFixed(1)},${midY + 5} ${(cx - 5).toFixed(1)},${midY}" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.4"><title>${tip}</title></polygon>`;
-          }
-          if (ev.category === "death") {
-            return `<g class="chronicle-pin-death">
-              <circle cx="${cx.toFixed(1)}" cy="${midY}" r="5" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.3" />
-              <path d="M${(cx - 2.3).toFixed(1)} ${midY - 2.3}L${(cx + 2.3).toFixed(1)} ${midY + 2.3}M${(cx + 2.3).toFixed(1)} ${midY - 2.3}L${(cx - 2.3).toFixed(1)} ${midY + 2.3}" stroke="#fbf8f1" stroke-width="1.4" />
-              <title>${tip}</title>
-            </g>`;
-          }
-          return `<circle cx="${cx.toFixed(1)}" cy="${midY}" r="4.2" fill="${meta.color}" stroke="#fbf8f1" stroke-width="1.3"><title>${tip}</title></circle>`;
-        })
-        .join("");
-
-      return `<g class="chronicle-svg-row${isSelected ? " is-selected" : ""}${row.alive ? "" : " is-deceased"}" data-timeline-person="${escapeSvgText(row.person.id)}" role="button" tabindex="0">
-        <rect x="0" y="${y}" width="${svgWidth}" height="${trackHeight}" class="chronicle-row-bg" />
-        <text x="10" y="${midY + 4}" class="chronicle-person-label">${escapeSvgText(nameText)}<title>${escapeSvgText(`${formatFullName(row.person)} — click to filter events`)}</title></text>
-        <line x1="${labelWidth}" y1="${midY}" x2="${svgWidth - rightPad}" y2="${midY}" class="chronicle-row-guide" />
-        ${barsHtml}
-        ${eventsHtml}
-      </g>`;
+      return groupHeadHtml + memberHtml;
     })
     .join("");
 
@@ -1264,8 +1288,11 @@ function renderLifeTimelineSvg(state, timeline, selectedPersonId = "all") {
   </svg>`;
 }
 
-export function openChronicleModal(state, handlers = {}, filters = {}) {
+export function openChronicleModal(state, handlers = {}, filters = {}, options = {}) {
   if (!els.chronicleOverlay || !els.chronicleContent || !state) return;
+
+  const existingWrap = els.chronicleContent.querySelector(".chronicle-graph-wrap");
+  const prevScrollLeft = options.preserveScroll && existingWrap ? existingWrap.scrollLeft : null;
 
   const personId = filters.personId ?? "all";
   const categoryGroup = filters.categoryGroup ?? "all";
@@ -1283,10 +1310,34 @@ export function openChronicleModal(state, handlers = {}, filters = {}) {
   const personOptionsHtml = [
     `<option value="all" ${personId === "all" ? "selected" : ""}>All family (${timeline.rows.length})</option>`,
     ...timeline.rows.map(
-      ({ person, alive }) =>
-        `<option value="${person.id}" ${personId === person.id ? "selected" : ""}>${escapeSvgText(formatFullName(person))}${alive ? "" : " †"}</option>`
+      ({ person, alive, deathSummary }) =>
+        `<option value="${person.id}" ${personId === person.id ? "selected" : ""}>${escapeSvgText(formatFullName(person))}${alive ? "" : ` (${deathSummary})`}</option>`
     )
   ].join("");
+
+  const etxeRosterHtml = (timeline.etxeGroups ?? [])
+    .map((group) => {
+      const membersHtml = group.rows
+        .map((row) => {
+          const fullName = escapeSvgText(formatFullName(row.person));
+          const status = row.alive
+            ? `Age ${row.person.age} · ${row.person.occupation}`
+            : escapeSvgText(row.deathSummary ?? "Deceased");
+          return `<button type="button" class="chronicle-etxe-person${personId === row.person.id ? " is-active" : ""}${row.alive ? "" : " is-deceased"}" data-timeline-person="${escapeSvgText(row.person.id)}">
+            <strong>${fullName}</strong>
+            <span>${status}</span>
+          </button>`;
+        })
+        .join("");
+      return `<div class="chronicle-etxe-group">
+        <div class="chronicle-etxe-head">
+          <strong>${escapeSvgText(group.label)}</strong>
+          <span class="muted">${group.rows.length} record${group.rows.length === 1 ? "" : "s"}</span>
+        </div>
+        <div class="chronicle-etxe-people">${membersHtml}</div>
+      </div>`;
+    })
+    .join("");
 
   const eventsHtml = events.length
     ? events
@@ -1316,10 +1367,16 @@ export function openChronicleModal(state, handlers = {}, filters = {}) {
     <section class="chronicle-section">
       <div class="chronicle-section-head">
         <h3>Combined life &amp; occupation timeline</h3>
-        <span class="muted">Click a person row to filter events · hover bars or pins for dates</span>
+        <span class="muted">Click a person row to filter events · scroll left for earlier years</span>
       </div>
       <div class="chronicle-legend">${occupationLegend}</div>
       <div class="chronicle-graph-wrap">${renderLifeTimelineSvg(state, timeline, personId)}</div>
+    </section>
+    <section class="chronicle-section">
+      <div class="chronicle-section-head">
+        <h3>People by etxe</h3>
+      </div>
+      <div class="chronicle-etxe-groups">${etxeRosterHtml}</div>
     </section>
     <section class="chronicle-section">
       <div class="chronicle-filters">
@@ -1337,6 +1394,19 @@ export function openChronicleModal(state, handlers = {}, filters = {}) {
       <div class="chronicle-list">${eventsHtml}</div>
     </section>
   `;
+
+  const graphWrap = els.chronicleContent.querySelector(".chronicle-graph-wrap");
+  if (graphWrap) {
+    if (prevScrollLeft !== null) {
+      graphWrap.scrollLeft = prevScrollLeft;
+    } else {
+      const targetLeft = computeInitialTimelineScrollLeft(graphWrap.scrollWidth, graphWrap.clientWidth);
+      graphWrap.scrollLeft = targetLeft;
+      window.requestAnimationFrame(() => {
+        graphWrap.scrollLeft = computeInitialTimelineScrollLeft(graphWrap.scrollWidth, graphWrap.clientWidth);
+      });
+    }
+  }
 
   els.chronicleContent.querySelector("[data-chronicle-person]")?.addEventListener("change", (event) => {
     handlers.onChangeFilter?.({ personId: event.target.value, categoryGroup });

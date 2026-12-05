@@ -195,9 +195,84 @@ function chooseYearStep(spanYears) {
   return 10;
 }
 
+export function formatDeathSummary(person) {
+  if (!person || person.alive) return null;
+  const diedYear = Number.isInteger(person.diedYear) ? person.diedYear : null;
+  let age = null;
+  if (Number.isFinite(person.ageAtDeath) && person.ageAtDeath >= 0) {
+    age = Math.trunc(person.ageAtDeath);
+  } else if (diedYear !== null && Number.isFinite(person.bornYear)) {
+    age = Math.max(0, Math.trunc(diedYear - person.bornYear));
+  } else if (Number.isFinite(person.age) && person.age >= 0) {
+    age = Math.trunc(person.age);
+  }
+
+  if (diedYear !== null && age !== null) {
+    return `Died ${diedYear}, age ${age}`;
+  }
+  if (diedYear !== null) {
+    return `Died ${diedYear}`;
+  }
+  if (age !== null) {
+    return `Deceased, age ${age}`;
+  }
+  return "Deceased";
+}
+
+export function groupTimelineRowsByEtxe(state, rows = []) {
+  const residences = state?.residences ?? [];
+  const residenceMeta = new Map(
+    residences.map((residence, index) => [residence.id, { residence, order: index }])
+  );
+  const groups = new Map();
+
+  for (const row of rows) {
+    const person = row?.person;
+    if (!person) continue;
+    const refId = person.diedResidenceId ?? person.residenceId ?? null;
+    const known = Boolean(refId && residenceMeta.has(refId));
+    let key;
+    let label;
+    let order;
+    let residenceId = null;
+
+    if (known) {
+      const meta = residenceMeta.get(refId);
+      key = `etxe:${refId}`;
+      label = meta.residence.name || refId;
+      order = meta.order;
+      residenceId = refId;
+    } else if (typeof person.residenceName === "string" && person.residenceName.trim()) {
+      const cleanName = person.residenceName.trim();
+      key = `named:${cleanName}`;
+      label = cleanName;
+      order = 10000;
+    } else {
+      key = "unknown";
+      label = "Unknown etxe";
+      order = 99999;
+    }
+
+    if (!groups.has(key)) {
+      groups.set(key, { id: key, label, residenceId, known, order, rows: [] });
+    }
+    groups.get(key).rows.push(row);
+  }
+
+  return [...groups.values()]
+    .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))
+    .map(({ order: _order, ...group }) => group);
+}
+
+export function computeInitialTimelineScrollLeft(scrollWidth, clientWidth) {
+  const sw = Number.isFinite(scrollWidth) ? scrollWidth : 0;
+  const cw = Number.isFinite(clientWidth) ? clientWidth : 0;
+  return Math.max(0, Math.round(sw - cw));
+}
+
 export function buildLifeTimelineData(state) {
   if (!state) {
-    return { startTick: 0, endTick: 4, currentTick: 0, yearTicks: [], rows: [] };
+    return { startTick: 0, endTick: 4, currentTick: 0, yearTicks: [], rows: [], etxeGroups: [] };
   }
 
   const chronicle = ensureChronicleState(state);
@@ -250,23 +325,32 @@ export function buildLifeTimelineData(state) {
       };
     });
 
-    const bornYear = person.bornYear ?? Math.max(1000, currentYear - person.age);
+    const bornYear = Number.isFinite(person.bornYear)
+      ? person.bornYear
+      : Number.isFinite(person.age)
+        ? Math.max(1000, currentYear - person.age)
+        : null;
+    const deathSummary = person.alive ? null : formatDeathSummary(person);
     return {
       person,
       alive: Boolean(person.alive),
       bornYear,
       diedYear: person.diedYear ?? null,
+      deathSummary,
       spells,
       events: (eventsByPerson.get(person.id) ?? []).slice().sort((a, b) => a.tick - b.tick)
     };
   });
+
+  const etxeGroups = groupTimelineRowsByEtxe(state, rows);
 
   return {
     startTick,
     endTick,
     currentTick,
     yearTicks,
-    rows
+    rows,
+    etxeGroups
   };
 }
 

@@ -385,7 +385,7 @@ function refresh() {
     openResourcePanel(state, openResourcePanelKey, resourceHandlers, lastSeasonSummary);
   }
   if (chronicleOpen) {
-    openChronicleModal(state, chronicleHandlers, chronicleFilters);
+    openChronicleModal(state, chronicleHandlers, chronicleFilters, { preserveScroll: true });
   }
 }
 
@@ -581,7 +581,7 @@ const chronicleHandlers = {
   onChangeFilter(nextFilters) {
     chronicleFilters = { ...chronicleFilters, ...nextFilters };
     if (state && chronicleOpen) {
-      openChronicleModal(state, chronicleHandlers, chronicleFilters);
+      openChronicleModal(state, chronicleHandlers, chronicleFilters, { preserveScroll: true });
     }
   }
 };

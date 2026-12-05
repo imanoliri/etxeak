@@ -2285,6 +2285,60 @@ iframe[title="Powered by Netlify"] {
   padding: 8px 6px;
 }
 
+.chronicle-etxe-band-label {
+  font-size: 11px;
+  font-weight: 800;
+  fill: #17261f;
+  letter-spacing: 0.04em;
+}
+
+.chronicle-etxe-groups {
+  display: grid;
+  gap: 10px;
+}
+
+.chronicle-etxe-group {
+  border: 1px solid rgba(23, 38, 31, 0.13);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.65);
+  padding: 10px 12px;
+}
+
+.chronicle-etxe-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.chronicle-etxe-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chronicle-etxe-person {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 6px 9px;
+  border: 1px solid rgba(23, 38, 31, 0.16);
+  border-radius: 9px;
+  background: #f8f6ef;
+  color: #17261f;
+  font-size: 0.74rem;
+}
+
+.chronicle-etxe-person.is-active {
+  border-color: #17261f;
+  background: rgba(23, 38, 31, 0.1);
+}
+
+.chronicle-etxe-person.is-deceased {
+  opacity: 0.84;
+}
+
 .chronicle-svg {
   display: block;
   min-width: 100%;

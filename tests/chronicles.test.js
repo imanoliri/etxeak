@@ -15,11 +15,16 @@ import {
 import {
   buildLifeTimelineData,
   closeOccupationSpell,
+  computeInitialTimelineScrollLeft,
   ensureChronicleState,
+  formatDeathSummary,
+  groupTimelineRowsByEtxe,
   queryChronicleEvents,
   recordChronicleEvent,
   toTimelineTick
 } from "../src/chronicles.js";
+import fs from "node:fs";
+import path from "node:path";
 
 test("createGame initializes chronicle with founding event and initial occupation spells", () => {
   const state = createGame(STARTING_SCENARIOS[0]);
@@ -127,4 +132,70 @@ test("save/load preserves chronicle bit-for-bit and upgrades legacy saves missin
   ensureChronicleState(upgraded.state);
   assert.ok(upgraded.state.chronicle.events.some((ev) => ev.text === "Legacy seasonal note."));
   assert.ok(upgraded.state.chronicle.occupationSpells.p1.length >= 1);
+});
+
+test("Chronicles groups living and deceased people by etxe, formats age at death, and opens scrolled to latest date", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  state.stores.wood = 40;
+  state.stores.stone = 20;
+  const founder = state.people.find((p) => p.id === "p3");
+  setOccupation(state, founder.id, "Builder");
+  assert.equal(startProject(state, "etxe", [43.265, -1.976]).ok, true);
+  for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
+  const etxe2 = state.residences.find((r) => !r.opened);
+  assert.ok(etxe2);
+  assert.equal(establishEtxeWithMarriage(state, etxe2.id, founder.id, STARTING_SCENARIOS[1], "wood").ok, true);
+
+  // Mark one deceased in etxe-1 with exact age at death, one deceased in etxe-2, and a legacy record missing age/etxe
+  const p1 = state.people.find((p) => p.id === "p1");
+  p1.alive = false;
+  p1.diedYear = 1162;
+  p1.ageAtDeath = 47;
+  p1.diedResidenceId = "etxe-1";
+
+  const bride = state.people.find((p) => p.residenceId === etxe2.id && p.sex === "F");
+  bride.alive = false;
+  bride.diedYear = 1140;
+  bride.bornYear = 1110;
+  bride.ageAtDeath = undefined;
+  bride.diedResidenceId = etxe2.id;
+
+  state.people.push({
+    id: "p-legacy",
+    givenName: "Otxoa",
+    surname: "Legacy",
+    sex: "M",
+    age: undefined,
+    bornYear: undefined,
+    alive: false,
+    diedYear: 1125,
+    residenceId: "etxe-missing"
+  });
+
+  const timeline = buildLifeTimelineData(state);
+  assert.equal(timeline.etxeGroups.length, 3);
+  assert.equal(timeline.etxeGroups[0].residenceId, "etxe-1");
+  assert.equal(timeline.etxeGroups[1].residenceId, etxe2.id);
+  assert.equal(timeline.etxeGroups[2].label, "Unknown etxe");
+  assert.equal(timeline.etxeGroups[2].known, false);
+
+  const p1Row = timeline.etxeGroups[0].rows.find((r) => r.person.id === "p1");
+  assert.equal(p1Row.deathSummary, "Died 1162, age 47");
+
+  const brideRow = timeline.etxeGroups[1].rows.find((r) => r.person.id === bride.id);
+  assert.equal(brideRow.deathSummary, "Died 1140, age 30");
+
+  const legacyRow = timeline.etxeGroups[2].rows.find((r) => r.person.id === "p-legacy");
+  assert.equal(legacyRow.deathSummary, "Died 1125");
+  assert.equal(formatDeathSummary(legacyRow.person), "Died 1125");
+
+  // Timeline initial scroll starts at rightmost (latest) date and preserves scroll on updates
+  assert.equal(computeInitialTimelineScrollLeft(1280, 740), 540);
+  assert.equal(computeInitialTimelineScrollLeft(500, 740), 0);
+
+  const uiJs = fs.readFileSync(path.join(process.cwd(), "src", "ui.js"), "utf8");
+  const mainJs = fs.readFileSync(path.join(process.cwd(), "src", "main.js"), "utf8");
+  assert.match(uiJs, /computeInitialTimelineScrollLeft/);
+  assert.match(uiJs, /options\.preserveScroll/);
+  assert.match(mainJs, /preserveScroll:\s*true/);
 });
