@@ -167,6 +167,7 @@ export function createMap(onMapClick) {
     previewLayer,
     commerceLayer,
     placementLayer,
+    roadPreviewLine: null,
     isPlacing: false
   };
 }
@@ -315,13 +316,62 @@ export function clearMineralDeposits(mapContext) {
   mapContext.depositsLayer.clearLayers();
 }
 
-export function showPlacementTerrain(mapContext, type, state) {
+export function updateRoadHoverPreview(mapContext, startCoords, hoverCoords, state = null) {
+  if (!mapContext?.map) return;
+  if (mapContext.roadPreviewLine) {
+    mapContext.placementLayer.removeLayer(mapContext.roadPreviewLine);
+    mapContext.roadPreviewLine = null;
+  }
+  if (!Array.isArray(startCoords) || !Array.isArray(hoverCoords)) return;
+  const distKm = window.L.latLng(startCoords).distanceTo(window.L.latLng(hoverCoords)) / 1000;
+  const siteValid =
+    distKm <= ETXE_WORK_RADIUS_KM &&
+    distKm >= 0.04 &&
+    evaluateBuildSite("road", hoverCoords, state?.date?.year ?? 1100).valid;
+  mapContext.roadPreviewLine = window.L.polyline([startCoords, hoverCoords], {
+    pane: "roadsPane",
+    color: siteValid ? "#2f7441" : "#b5433f",
+    weight: 5,
+    opacity: 0.9,
+    dashArray: "7 6",
+    interactive: false
+  }).addTo(mapContext.placementLayer);
+}
+
+export function showPlacementTerrain(mapContext, type, state, options = {}) {
   mapContext.isPlacing = true;
   mapContext.map.closePopup?.();
   mapContext.map.getContainer?.()?.classList.add("is-placing");
   renderMineralDeposits(mapContext, state, { interactive: false });
   renderPortSites(mapContext, state, { interactive: false });
   mapContext.placementLayer.clearLayers();
+  mapContext.roadPreviewLine = null;
+
+  if (type === "road" && !options.roadStart) {
+    const anchors = getBuildAnchors(state, { includePlannedRoads: true });
+    for (const anchor of anchors) {
+      window.L.circleMarker(anchor.coords, {
+        radius: 10,
+        color: "#17261f",
+        weight: 2.5,
+        fillColor: "#f3c75f",
+        fillOpacity: 0.72,
+        interactive: false
+      }).addTo(mapContext.placementLayer);
+    }
+    for (const road of state?.roads ?? []) {
+      if (!Array.isArray(road?.from) || !Array.isArray(road?.to)) continue;
+      window.L.polyline([road.from, road.to], {
+        pane: "roadsPane",
+        color: "#f3c75f",
+        weight: 10,
+        opacity: 0.55,
+        interactive: false
+      }).addTo(mapContext.placementLayer);
+    }
+    return;
+  }
+
   window.L.rectangle(
     [[CAMPAIGN_BOUNDS.south, CAMPAIGN_BOUNDS.west], [CAMPAIGN_BOUNDS.north, CAMPAIGN_BOUNDS.east]],
     { stroke: false, fillColor: "#b5433f", fillOpacity: 0.16, interactive: false }
@@ -330,8 +380,12 @@ export function showPlacementTerrain(mapContext, type, state) {
   const latitudeStep = 0.002;
   const longitudeStep = 0.0025;
   const renderedCells = new Set();
+  const placementAnchors =
+    type === "road" && options.roadStart
+      ? [{ coords: options.roadStart.coords }]
+      : getBuildAnchors(state, { includePlannedRoads: type === "road" });
 
-  for (const anchor of getBuildAnchors(state, { includePlannedRoads: type === "road" })) {
+  for (const anchor of placementAnchors) {
     const latitudeRange = ETXE_WORK_RADIUS_KM / 110.574;
     const longitudeRange = ETXE_WORK_RADIUS_KM / (111.32 * Math.cos((anchor.coords[0] * Math.PI) / 180));
     for (let latitude = anchor.coords[0] - latitudeRange; latitude <= anchor.coords[0] + latitudeRange; latitude += latitudeStep) {
@@ -372,6 +426,17 @@ export function showPlacementTerrain(mapContext, type, state) {
         rectangle.addTo(mapContext.placementLayer);
       }
     }
+  }
+
+  if (type === "road" && options.roadStart) {
+    window.L.circleMarker(options.roadStart.coords, {
+      radius: 9,
+      color: "#17261f",
+      weight: 3,
+      fillColor: "#f3c75f",
+      fillOpacity: 1,
+      interactive: false
+    }).addTo(mapContext.placementLayer);
   }
 
   if (type === "mine") {
@@ -417,6 +482,7 @@ export function showPlacementTerrain(mapContext, type, state) {
 
 export function clearPlacementTerrain(mapContext, state = null) {
   mapContext.isPlacing = false;
+  mapContext.roadPreviewLine = null;
   mapContext.map.getContainer?.()?.classList.remove("is-placing");
   mapContext.placementLayer.clearLayers();
   if (state) {
