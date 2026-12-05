@@ -24,7 +24,8 @@ const RESOURCE_EMOJI = {
   food: "🌾",
   wood: "🪵",
   stone: "🪨",
-  livestock: "🐑"
+  livestock: "🐑",
+  gold: "🪙"
 };
 
 
@@ -77,8 +78,8 @@ function heraldicMarkerIcon(
   { className = "", badgeText = "", warningBadges = [], needsHeir = false, muted = false, unopened = false } = {}
 ) {
   const shieldHtml = renderShieldSvg(heraldry, {
-    width: muted ? 22 : 30,
-    height: muted ? 26 : 35,
+    width: muted ? 20 : 24,
+    height: muted ? 24 : 28,
     compact: true,
     muted,
     unopened
@@ -97,8 +98,8 @@ function heraldicMarkerIcon(
   return window.L.divIcon({
     className: "",
     html: `<div class="marker-stack is-etxe-stack is-heraldic-stack"><div class="game-marker ${classes}" data-kind="heraldic-home">${shieldHtml}${warnPip}</div>${badgeText ? `<span class="marker-capacity">${badgeText}</span>` : ""}${warningsHtml}</div>`,
-    iconSize: muted ? [40, 40] : [54, 54],
-    iconAnchor: muted ? [20, 20] : [27, 27]
+    iconSize: muted ? [34, 34] : [38, 38],
+    iconAnchor: muted ? [17, 17] : [19, 19]
   });
 }
 
@@ -311,8 +312,11 @@ export function renderResourceFinds(mapContext, state, options = {}) {
   mapContext.findsLayer.clearLayers();
   if (!state) return;
 
+  if (options.onSelectFind) {
+    mapContext.onSelectFind = options.onSelectFind;
+  }
   const interactive = options.interactive ?? !mapContext.isPlacing;
-  const onSelectFind = options.onSelectFind ?? null;
+  const onSelectFind = options.onSelectFind ?? mapContext.onSelectFind ?? null;
   for (const evaluation of evaluateResourceFinds(state, ETXE_WORK_RADIUS_KM)) {
     const { find, reachable, reason } = evaluation;
     if (find.collected) continue;
@@ -659,6 +663,7 @@ export function clearActiveGameLayers(mapContext) {
   mapContext.otherFamiliesLayer.clearLayers();
   mapContext.depositsLayer.clearLayers();
   mapContext.portsLayer.clearLayers();
+  mapContext.findsLayer.clearLayers();
   mapContext.previewLayer.clearLayers();
   mapContext.commerceLayer.clearLayers();
   mapContext.placementLayer.clearLayers();
@@ -757,6 +762,7 @@ export function renderGameState(mapContext, state, handlers = {}) {
       if (tooltip) line.bindTooltip(tooltip, { sticky: true });
       if (options.interactive && handlers.onRoad) {
         line.on("click", (event) => {
+          if (mapContext.isPlacing) return;
           window.L.DomEvent.stopPropagation(event);
           handlers.onRoad(road.id);
         });
@@ -829,6 +835,7 @@ export function renderGameState(mapContext, state, handlers = {}) {
     });
     if (handlers.onProject) {
       track.on("click", (event) => {
+        if (mapContext.isPlacing) return;
         window.L.DomEvent.stopPropagation(event);
         handlers.onProject(project.id);
       });
@@ -886,7 +893,10 @@ export function renderGameState(mapContext, state, handlers = {}) {
     marker.bindPopup(
       `<strong>${escapeHtml(residence.name)}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${warningPopup}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
     );
-    marker.on("click", () => handlers.onResidence?.(residence.id));
+    marker.on("click", () => {
+      if (mapContext.isPlacing) return;
+      handlers.onResidence?.(residence.id);
+    });
     marker.addTo(mapContext.gameLayer);
   });
 
@@ -901,7 +911,10 @@ export function renderGameState(mapContext, state, handlers = {}) {
     });
     const failureText = sowingFailed ? " · sowing failed: no seed" : "";
     marker.bindTooltip(`${asset.name}${failureText}`, { direction: "top" });
-    marker.on("click", () => handlers.onAsset?.(asset.id));
+    marker.on("click", () => {
+      if (mapContext.isPlacing) return;
+      handlers.onAsset?.(asset.id);
+    });
     marker.addTo(mapContext.gameLayer);
   });
 
@@ -918,6 +931,7 @@ export function renderGameState(mapContext, state, handlers = {}) {
     );
     if (handlers.onProject) {
       marker.on("click", (event) => {
+        if (mapContext.isPlacing) return;
         window.L.DomEvent.stopPropagation(event);
         handlers.onProject(project.id);
       });
@@ -949,6 +963,7 @@ export function renderGameState(mapContext, state, handlers = {}) {
       offset: [offsetPx[0], offsetPx[1] - 12]
     });
     marker.on("click", (event) => {
+      if (mapContext.isPlacing) return;
       window.L.DomEvent.stopPropagation(event);
       handlers.onPerson?.(person.id);
     });
