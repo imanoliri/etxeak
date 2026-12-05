@@ -1331,6 +1331,90 @@ function hasActiveParentCouple(state, residence, livingPeople = getLivingPeople(
   return hasFather && hasMother;
 }
 
+export const BASELINE_MALE_BIRTH_PROB = 0.5;
+export const MAX_MALE_BIRTH_PROB = 0.68;
+
+function isEligibleMaleSuccessor(person, headIds) {
+  return Boolean(
+    person &&
+    person.alive &&
+    person.sex === "M" &&
+    person.age >= WORK_AGE &&
+    person.role !== "head" &&
+    !person.headOfResidenceId &&
+    !person.spouseId &&
+    !headIds.has(person.id)
+  );
+}
+
+export function computeMaleBirthProbability(state) {
+  if (!state) return BASELINE_MALE_BIRTH_PROB;
+  const living = getLivingPeople(state);
+  const byId = new Map(living.map((person) => [person.id, person]));
+  const residences = state.residences ?? [];
+  const headIds = new Set(residences.flatMap((residence) => residence.headPersonIds ?? []));
+
+  const eligibleFounders = living.filter((person) => isEligibleMaleSuccessor(person, headIds));
+  const unopenedResidences = residences.filter((residence) => residence.opened === false);
+  const openedResidences = residences.filter((residence) => residence.opened !== false);
+
+  let urgentNeedCount = unopenedResidences.length;
+  let longestHealthyWindowYears = 0;
+  for (const residence of openedResidences) {
+    const heads = (residence.headPersonIds ?? []).map((id) => byId.get(id)).filter(Boolean);
+    const mother = heads.find(
+      (person) =>
+        person.sex === "F" &&
+        person.age >= MOTHER_MIN_BIRTH_AGE &&
+        person.age <= MOTHER_MAX_BIRTH_AGE
+    );
+    const father = heads.find((person) => person.sex === "M");
+    if (!mother || !father) {
+      urgentNeedCount += 1;
+      continue;
+    }
+    const yearsUntilTransition = Math.max(0, 48 - Math.max(mother.age, father.age));
+    longestHealthyWindowYears = Math.max(longestHealthyWindowYears, yearsUntilTransition);
+    if (yearsUntilTransition <= 8) {
+      urgentNeedCount += 1;
+    }
+  }
+
+  const youngBoys = living.filter(
+    (person) =>
+      person.sex === "M" &&
+      person.age < WORK_AGE &&
+      person.role !== "head" &&
+      !person.headOfResidenceId &&
+      !person.spouseId &&
+      !headIds.has(person.id)
+  );
+  const horizonYears = Math.max(8, longestHealthyWindowYears);
+  const timelyBoys = youngBoys.filter((boy) => WORK_AGE - boy.age <= horizonYears);
+
+  const requiredSupply = Math.max(1, urgentNeedCount);
+  const totalTimelySupply = eligibleFounders.length + timelyBoys.length;
+
+  if (
+    eligibleFounders.length >= requiredSupply &&
+    totalTimelySupply >= Math.max(1, Math.ceil(openedResidences.length * 0.5))
+  ) {
+    return BASELINE_MALE_BIRTH_PROB;
+  }
+  if (totalTimelySupply >= requiredSupply && urgentNeedCount === 0) {
+    return BASELINE_MALE_BIRTH_PROB;
+  }
+
+  if (eligibleFounders.length === 0 && timelyBoys.length === 0) {
+    return MAX_MALE_BIRTH_PROB;
+  }
+
+  const deficit = Math.max(0, requiredSupply - totalTimelySupply);
+  const founderShortageBonus = eligibleFounders.length === 0 ? 0.08 : 0;
+  const nudge = Math.min(0.18, founderShortageBonus + deficit * 0.05);
+  return Number(Math.min(MAX_MALE_BIRTH_PROB, BASELINE_MALE_BIRTH_PROB + nudge).toFixed(4));
+}
+
 function resolveAnnualDemography(state, messages) {
   const livingBefore = getLivingPeople(state);
   const previouslyActiveResidenceIds = new Set(
@@ -1415,7 +1499,8 @@ function resolveAnnualDemography(state, messages) {
     if (!hasResidenceCapacity(state, residence.id)) continue;
     if (random(state) >= annualBirthChance(shortageSeasons)) continue;
 
-    const sex = random(state) < 0.5 ? "F" : "M";
+    const femaleProb = 1 - computeMaleBirthProbability(state);
+    const sex = random(state) < femaleProb ? "F" : "M";
     const givenName = pickNewbornGivenName(sex, state, random(state));
     const childSurnames = buildChildSurnames(headFather, headMother);
     const primarySurname = childSurnames[0] ?? headFather.surname;

@@ -471,6 +471,7 @@ MVP-0 tracks food shortages across the current calendar year.
 - every season in which household food remains insufficient after emergency slaughter increments yearly shortage pressure;
 - at year end, each shortage season adds age-sensitive mortality risk;
 - each shortage season reduces the annual household birth chance by 8 percentage points from the current 32% prototype baseline, reaching zero after four shortage seasons (normal non-zero seasonal food balance does not penalize births);
+- newborn sex (`computeMaleBirthProbability`) uses the `0.5` baseline whenever existing founding/inheritance eligibility rules show adequate male founders or timely maturing boys on the way, applying a hidden bounded male-birth nudge (up to `0.68`) only under genuine lineage shortage and returning to `0.5` once coverage clears;
 - after annual demography resolves, the yearly shortage counter resets;
 - these are provisional gameplay rates, not final historical calibration.
 
