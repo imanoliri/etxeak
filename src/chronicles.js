@@ -114,7 +114,7 @@ export function ensureChronicleState(state) {
 
 export function recordChronicleEvent(
   state,
-  { category = "household", text, personIds = [], year, seasonIndex } = {}
+  { category = "household", text, personIds = [], residenceId = null, year, seasonIndex } = {}
 ) {
   if (!state || !text) return null;
   const chronicle = ensureChronicleState(state);
@@ -130,6 +130,9 @@ export function recordChronicleEvent(
     text,
     personIds: [...new Set((personIds ?? []).filter(Boolean))]
   };
+  if (residenceId) {
+    entry.residenceId = residenceId;
+  }
   chronicle.events.push(entry);
   return entry;
 }

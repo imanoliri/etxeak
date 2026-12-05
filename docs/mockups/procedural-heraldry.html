@@ -1,0 +1,2810 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etxeak #70 · Procedural Heraldry Investigation &amp; Visual Mockups</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 18px 48px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #ece8dc;
+    color: #17261f;
+    line-height: 1.45;
+  }
+  .sheet {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    gap: 20px;
+  }
+  .hero {
+    background: #17261f;
+    color: #f8f6ef;
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: grid;
+    gap: 10px;
+    box-shadow: 0 12px 30px rgba(17, 27, 22, 0.22);
+  }
+  .hero .kicker {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #e2b74b;
+  }
+  .hero h1 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+    line-height: 1.12;
+  }
+  .hero p { margin: 0; opacity: 0.88; font-size: 0.92rem; max-width: 82ch; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .hero-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(248, 246, 239, 0.12);
+    border: 1px solid rgba(248, 246, 239, 0.2);
+  }
+
+  .section {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.15);
+    border-radius: 16px;
+    padding: 20px 22px;
+    box-shadow: 0 8px 24px rgba(17, 27, 22, 0.08);
+    display: grid;
+    gap: 14px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1px solid rgba(23, 38, 31, 0.12);
+    padding-bottom: 10px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.28rem;
+  }
+  .section-head span {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.65;
+  }
+  .muted { color: rgba(23, 38, 31, 0.7); font-size: 0.84rem; margin: 0; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82em;
+    background: rgba(23, 38, 31, 0.07);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .baseline-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .house-card {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 14px;
+    padding: 14px;
+    display: grid;
+    gap: 12px;
+  }
+  .house-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .house-card-head .kicker {
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #7a4b2a;
+    margin-bottom: 2px;
+  }
+  .house-card-head h3 {
+    margin: 0 0 2px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.08rem;
+  }
+  .scale-strip {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    background: #f5f2e8;
+    border: 1px solid rgba(23, 38, 31, 0.1);
+    padding: 6px 8px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .scale-item {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+  }
+  .scale-item span { font-size: 0.6rem; font-weight: 700; opacity: 0.68; }
+  .house-card-body {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  .shield-stage {
+    display: grid;
+    place-items: center;
+    background: #f7f4eb;
+    border: 1px solid rgba(23, 38, 31, 0.08);
+    border-radius: 12px;
+    padding: 8px 4px;
+  }
+  .trait-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .trait-chip {
+    border-radius: 8px;
+    padding: 5px 7px;
+    border: 1px solid rgba(23, 38, 31, 0.12);
+    background: #fbfaf6;
+    display: grid;
+    gap: 1px;
+  }
+  .trait-chip.is-retained { background: #eef6ef; border-color: rgba(36, 89, 58, 0.28); }
+  .trait-chip.is-mutated { background: #fdf5df; border-color: rgba(182, 130, 20, 0.42); }
+  .trait-chip.is-dropped { background: #faecea; border-color: rgba(158, 42, 43, 0.28); }
+  .trait-name { font-size: 0.72rem; font-weight: 750; color: #17261f; }
+  .trait-origin { font-size: 0.63rem; opacity: 0.72; line-height: 1.2; }
+  .house-card-foot {
+    font-size: 0.73rem;
+    color: rgba(23, 38, 31, 0.78);
+    border-top: 1px dashed rgba(23, 38, 31, 0.14);
+    padding-top: 8px;
+  }
+
+  .cross-row {
+    background: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(23, 38, 31, 0.12);
+    border-radius: 14px;
+    padding: 14px;
+    display: grid;
+    gap: 12px;
+  }
+  .cross-head h3 { margin: 0 0 3px; font-family: Georgia, "Times New Roman", serif; font-size: 1.02rem; }
+  .cross-equation {
+    display: grid;
+    grid-template-columns: 112px 24px 112px 24px 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+  .parent-mini {
+    background: #fff;
+    border: 1px solid rgba(23, 38, 31, 0.12);
+    border-radius: 12px;
+    padding: 10px 8px;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+  .parent-mini strong { font-size: 0.74rem; line-height: 1.2; }
+  .parent-mini span { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.65; font-weight: 750; }
+  .eq-op { text-align: center; font-family: Georgia, serif; font-size: 1.35rem; font-weight: 700; opacity: 0.5; }
+
+  .pedigree-panel { display: grid; gap: 12px; }
+  .pedigree-gen { display: grid; gap: 8px; }
+  .gen-pill {
+    justify-self: start;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #17261f;
+    color: #f8f6ef;
+  }
+  .pedigree-nodes { display: grid; gap: 10px; }
+  .pedigree-nodes.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pedigree-nodes.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ped-node {
+    background: #fff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 12px;
+    padding: 10px;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+  .ped-node.is-highlight { border-color: #9e2a2b; box-shadow: 0 0 0 2px rgba(158, 42, 43, 0.15); }
+  .ped-node strong { font-size: 0.84rem; font-family: Georgia, serif; }
+  .ped-node small { font-size: 0.7rem; opacity: 0.74; }
+  .pedigree-connector {
+    text-align: center;
+    font-size: 0.76rem;
+    font-weight: 750;
+    color: #7a4b2a;
+    padding: 4px 0;
+  }
+  .pedigree-children-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 14px;
+  }
+  .ped-outcome { display: grid; gap: 8px; align-content: start; }
+  .trace-ledger { display: grid; gap: 5px; }
+  .trace-row {
+    font-size: 0.75rem;
+    padding: 7px 10px;
+    border-radius: 9px;
+    border-left: 4px solid #17261f;
+    background: #fff;
+  }
+  .trace-row.is-retained { border-left-color: #24593a; background: #eef6ef; }
+  .trace-row.is-adopted { border-left-color: #234b7a; background: #eef3fa; }
+  .trace-row.is-dropped { border-left-color: #9e2a2b; background: #faecea; }
+
+  .map-strip {
+    position: relative;
+    border: 1px solid rgba(23, 38, 31, 0.2);
+    border-radius: 14px;
+    overflow: hidden;
+    background: #dfe4d2;
+    padding: 18px 14px;
+  }
+  .map-terrain-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .map-markers-row {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+  }
+  .map-sample {
+    background: rgba(248, 246, 239, 0.92);
+    border: 1px solid rgba(23, 38, 31, 0.16);
+    border-radius: 12px;
+    padding: 12px;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 6px;
+  }
+  .map-marker-shell {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    margin-bottom: 8px;
+  }
+  .map-marker-shell.is-player {
+    background: #f8f6ef;
+    border: 2.5px solid #17261f;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  }
+  .map-marker-shell.is-neighbor {
+    background: #e6e7e2;
+    border: 2px solid #59655f;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  }
+  .map-marker-shell.is-needs-heir {
+    box-shadow: 0 0 0 3px #f8f6ef, 0 0 0 6px #e6b85c, 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  .map-marker-shell.is-unopened {
+    background: rgba(248, 246, 239, 0.85);
+    border: 2px dashed #5d6a62;
+  }
+  .map-warn-pip {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #b85d19;
+    color: #fffaf0;
+    border: 2px solid #f8f6ef;
+    font-size: 0.68rem;
+    font-weight: 900;
+    display: grid;
+    place-items: center;
+  }
+  .map-cap-pill {
+    position: absolute;
+    bottom: -11px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.35);
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-size: 0.6rem;
+    font-weight: 850;
+    white-space: nowrap;
+  }
+  .map-neighbor-pill {
+    position: absolute;
+    bottom: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(245, 243, 236, 0.88);
+    border: 1px solid rgba(23, 38, 31, 0.3);
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-size: 0.56rem;
+    font-weight: 750;
+    color: #36433c;
+    white-space: nowrap;
+  }
+  .map-sample strong { font-size: 0.82rem; }
+  .map-sample small { font-size: 0.71rem; opacity: 0.76; line-height: 1.3; }
+
+  .ui-mock-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 14px;
+  }
+  .ui-mock-panel {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.18);
+    border-radius: 16px;
+    padding: 14px;
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+  .ui-mock-chrome {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 1px solid rgba(23, 38, 31, 0.1);
+    padding-bottom: 8px;
+  }
+  .ui-kicker {
+    display: block;
+    font-size: 0.58rem;
+    font-weight: 850;
+    letter-spacing: 0.12em;
+    opacity: 0.6;
+  }
+  .ui-mock-chrome h4 { margin: 2px 0 0; font-family: Georgia, serif; font-size: 1.05rem; }
+  .ui-close { font-size: 1.25rem; opacity: 0.5; line-height: 1; }
+  .ui-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ui-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid rgba(23, 38, 31, 0.18);
+    border-radius: 999px;
+    padding: 4px 9px;
+    background: #fff;
+    font-size: 0.7rem;
+  }
+  .ui-tab.is-selected { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+  .ui-tab.is-warn { border-color: rgba(182, 107, 34, 0.55); background: #fff7e6; }
+  .ui-roster-card {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    gap: 10px;
+    align-items: center;
+    background: rgba(23, 38, 31, 0.055);
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .ui-crest-box { display: grid; place-items: center; }
+  .ui-roster-meta { display: grid; gap: 3px; }
+  .ui-roster-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; }
+  .ui-muted { font-size: 0.7rem; opacity: 0.68; }
+  .ui-provenance-line { font-size: 0.71rem; font-weight: 650; color: #3d2c1e; }
+  .ui-person-mini {
+    display: grid;
+    gap: 5px;
+    background: #fff;
+    border: 1px solid rgba(23, 38, 31, 0.1);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 0.75rem;
+  }
+  .ui-pedigree-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid rgba(23, 38, 31, 0.12);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .ui-ribbon-item { display: inline-flex; align-items: center; gap: 5px; font-size: 0.71rem; font-weight: 700; }
+  .ui-arrow { opacity: 0.45; font-weight: 700; }
+  .ui-chronicle-entries { display: grid; gap: 7px; }
+  .ui-chronicle-entry {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 9px;
+    align-items: start;
+    background: #fff;
+    border: 1px solid rgba(23, 38, 31, 0.1);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .ui-chronicle-entry p { margin: 3px 0 0; font-size: 0.73rem; line-height: 1.35; }
+  .ui-entry-meta { display: flex; align-items: center; gap: 6px; }
+  .ui-date { font-size: 0.67rem; font-weight: 800; opacity: 0.72; }
+  .ui-cat { font-size: 0.6rem; font-weight: 750; color: #fff; background: #9c3e52; padding: 1px 7px; border-radius: 999px; }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+  }
+  .spec-box {
+    background: #fff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 0.8rem;
+  }
+  .spec-box h3 { margin: 0 0 6px; font-family: Georgia, serif; font-size: 0.96rem; }
+  .spec-box pre {
+    margin: 6px 0 0;
+    background: #17261f;
+    color: #f4efe2;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 0.7rem;
+    overflow-x: auto;
+    line-height: 1.4;
+  }
+  .decision-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    background: #fff;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+  }
+  .decision-table th, .decision-table td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(23, 38, 31, 0.1);
+    vertical-align: top;
+  }
+  .decision-table th { background: rgba(23, 38, 31, 0.06); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  @media (max-width: 780px) {
+    .baseline-grid { grid-template-columns: 1fr; }
+    .cross-equation { grid-template-columns: 1fr; }
+    .eq-op { display: none; }
+    .pedigree-nodes.cols-3, .pedigree-nodes.cols-2 { grid-template-columns: 1fr; }
+    .house-card-body { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="hero">
+      <span class="kicker">IMANALIRI / ETXEAK #70 · MVP 0 DESIGN INVESTIGATION</span>
+      <h1>Procedural Heraldry for Etxe Lineages</h1>
+      <p>
+        A deterministic, rule-of-tincture heraldry system that treats every coat of arms as living family history—combining recognizable parent elements, occasional distinguishing marks that descend or vanish, and zero clutter at 30px map-icon scale.
+      </p>
+      <div class="pill-row">
+        <span class="hero-pill">4 Founding Houses</span>
+        <span class="hero-pill">3 Gen-2 Crosses (All 4 Included)</span>
+        <span class="hero-pill">Gen-3 Grandchild + Sibling Trace</span>
+        <span class="hero-pill">Rule-of-Tincture Verified</span>
+        <span class="hero-pill">Foundational Design Reference · #70</span>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>1. Founding House Baselines (1100)</h2>
+        <span>4 Starting Scenarios · Full &amp; Icon Scales</span>
+      </div>
+      <p class="muted">
+        Each founding house in <code>src/scenarios.js</code> carries a distinct 6-trait baseline (shield shape, field division, dark color, light metal, primary charge, and no initial cadency mark). Notice that every shield passes contrast checks down to 20px.
+      </p>
+      <div class="baseline-grid">
+        
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 1 · EST. 1100</span>
+          <h3>Irizar Etxezarreta</h3>
+          <p class="muted">Hernani · Urumea · Seed <code>110011</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-2">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-2-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-2-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-2)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-2-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-2-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-3">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-3-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-3-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-3)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-3-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-3-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-1">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-1-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-1-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-1)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-1-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+      <g clip-path="url(#clip-sh-1-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Gules · Crimson</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Or · Gold</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Per Pale (Gules / Or)</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Oak (Haritza)</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Iberian Shield</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">No mark</span>
+    <span class="trait-origin">None</span>
+  </div>
+        </div>
+      </div>
+      
+    </article>
+  
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 1 · EST. 1100</span>
+          <h3>Oiarbide Aranburu</h3>
+          <p class="muted">Oiartzun valley · Seed <code>110022</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-5">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-5-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-5-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-5)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#24593A"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-5-bend-b)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#24593A" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-5-bend-t)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-6">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-6-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-6-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-6)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#24593A"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-6-bend-b)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#24593A" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-6-bend-t)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-4">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-4-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-4-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-4)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#24593A"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-4-bend-b)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#24593A" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g clip-path="url(#clip-sh-4-bend-t)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Vert · Forest</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Argent · Silver</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Per Bend (Vert / Argent)</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Wolf (Otsoa)</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Heater Shield</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">No mark</span>
+    <span class="trait-origin">None</span>
+  </div>
+        </div>
+      </div>
+      
+    </article>
+  
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 1 · EST. 1100</span>
+          <h3>Aldaz Goienetxe</h3>
+          <p class="muted">Goizueta · upper Urumea · Seed <code>110033</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-8">
+          <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-8)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#E2B74B" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        
+      </g>
+      <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-9">
+          <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-9)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#E2B74B" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        
+      </g>
+      <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-7">
+          <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-7)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#E2B74B" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="33" cy="25.5" r="1.5" fill="#17261f"/>
+             <path d="M 41,28 Q 46,32 43,38 M 44,36 Q 48,40 45,45" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Azure · Slate Blue</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Or · Gold</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Chevron (Azure / Or)</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Lion (Lehoia)</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Pointed Shield</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">No mark</span>
+    <span class="trait-origin">None</span>
+  </div>
+        </div>
+      </div>
+      
+    </article>
+  
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 1 · EST. 1100</span>
+          <h3>Zubia Ormaetxea</h3>
+          <p class="muted">Tolosa · Oria · Seed <code>110044</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-11">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-11)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#252A2E"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#252A2E" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-12">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-12)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#252A2E"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#252A2E" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-10">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-10)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#252A2E"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#252A2E" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="31" r="1.4" fill="#17261f"/>
+             <path d="M 46,49 L 80,43 M 46,50 L 67,52" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Sable · Iron</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Argent · Silver</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Fess (Sable / Argent)</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Dragon (Herensuge)</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">Square-Base Shield</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-baseline">
+    <span class="trait-name">No mark</span>
+    <span class="trait-origin">None</span>
+  </div>
+        </div>
+      </div>
+      
+    </article>
+  
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>2. Generation 2 Crosses (All 4 Houses)</h2>
+        <span>Split-Signature &amp; Quarterly Fusion</span>
+      </div>
+      <p class="muted">
+        <code>deriveChildHeraldry(paternal, maternal, foundingSeed)</code> guarantees <strong>1 signature anchor from each parent</strong> and a seeded roll for mode + distinguishing mark—preventing blank resets and multi-ancestor clutter.
+      </p>
+      
+      <div class="cross-row">
+        <div class="cross-head">
+          <h3>Cross A · Split-Signature Mode A + New Mark</h3>
+          <p class="muted">Paternal anchors Color + Charge; Maternal anchors Division + Metal; 35% mutation rolls an Argent Mullet.</p>
+        </div>
+        <div class="cross-equation">
+          <div class="parent-mini">
+            
+    <svg class="heraldic-svg " width="58" height="69" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-13">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-13-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-13-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-13)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-13-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+      <g clip-path="url(#clip-sh-13-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Irizar Etxezarreta</strong>
+            <span>Paternal</span>
+          </div>
+          <span class="eq-op">×</span>
+          <div class="parent-mini">
+            
+    <svg class="heraldic-svg " width="58" height="69" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-14">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-14-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-14-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-14)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#24593A"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-14-bend-b)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#24593A" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g clip-path="url(#clip-sh-14-bend-t)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Oiarbide Aranburu</strong>
+            <span>Maternal</span>
+          </div>
+          <span class="eq-op">=</span>
+          <div class="child-result">
+            
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 2 · EST. 1114</span>
+          <h3>Irizar Olaberria</h3>
+          <p class="muted">Hernani · South Ridge · Seed <code>20004</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-16">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-16-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-16-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-16)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-16-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-16-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-17">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-17-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-17-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-17)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-17-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-17-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-15">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-15-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-15-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-15)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-15-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+      <g clip-path="url(#clip-sh-15-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Gules · Crimson</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Argent · Silver</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Per Bend (Gules / Argent)</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Oak (Haritza)</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Iberian Shield</span>
+    <span class="trait-origin">Irizar Etxezarreta</span>
+  </div>
+          <div class="trait-chip is-mutated">
+    <span class="trait-name">6-Point Mullet</span>
+    <span class="trait-origin">New in 1114</span>
+  </div>
+        </div>
+      </div>
+      <footer class="house-card-foot"><strong>Dropped cleanly (anti-clutter):</strong> Wolf (Otsoa) (Oiarbide Aranburu) · Per Pale (Irizar Etxezarreta) · Vert (Oiarbide Aranburu)</footer>
+    </article>
+  
+          </div>
+        </div>
+      </div>
+    
+      <div class="cross-row">
+        <div class="cross-head">
+          <h3>Cross B · Split-Signature Mode B + New Bordure</h3>
+          <p class="muted">Paternal anchors Color + Division; Maternal anchors Charge + Metal; 35% mutation rolls an Argent Bordure.</p>
+        </div>
+        <div class="cross-equation">
+          <div class="parent-mini">
+            
+    <svg class="heraldic-svg " width="58" height="69" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-18">
+          <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-18)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#E2B74B" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="33" cy="25.5" r="1.5" fill="#17261f"/>
+             <path d="M 41,28 Q 46,32 43,38 M 44,36 Q 48,40 45,45" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Aldaz Goienetxe</strong>
+            <span>Paternal</span>
+          </div>
+          <span class="eq-op">×</span>
+          <div class="parent-mini">
+            
+    <svg class="heraldic-svg " width="58" height="69" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-19">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-19)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#252A2E"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#252A2E" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="31" r="1.4" fill="#17261f"/>
+             <path d="M 46,49 L 80,43 M 46,50 L 67,52" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Zubia Ormaetxea</strong>
+            <span>Maternal</span>
+          </div>
+          <span class="eq-op">=</span>
+          <div class="child-result">
+            
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 2 · EST. 1116</span>
+          <h3>Aldaz Elorza</h3>
+          <p class="muted">Goizueta · Lower Ford · Seed <code>20289</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-21">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-21)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#F4EFE2" stroke-width="14"/>
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="2.2" transform="translate(50 60) scale(0.88) translate(-50 -60)"/>
+      
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-22">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-22)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#F4EFE2" stroke-width="14"/>
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="2.2" transform="translate(50 60) scale(0.88) translate(-50 -60)"/>
+      
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-20">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-20)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="31" r="1.4" fill="#17261f"/>
+             <path d="M 46,49 L 80,43 M 46,50 L 67,52" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#F4EFE2" stroke-width="12"/>
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="1.6" transform="translate(50 60) scale(0.88) translate(-50 -60)"/>
+      
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Azure · Slate Blue</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Argent · Silver</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Chevron (Azure / Argent)</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Dragon (Herensuge)</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Square-Base Shield</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-mutated">
+    <span class="trait-name">Bordure</span>
+    <span class="trait-origin">New in 1116</span>
+  </div>
+        </div>
+      </div>
+      <footer class="house-card-foot"><strong>Dropped cleanly (anti-clutter):</strong> Lion (Lehoia) (Aldaz Goienetxe) · Fess (Zubia Ormaetxea) · Sable (Zubia Ormaetxea)</footer>
+    </article>
+  
+          </div>
+        </div>
+      </div>
+    
+      <div class="cross-row">
+        <div class="cross-head">
+          <h3>Cross C · Quarterly Fusion (1-Level Cap)</h3>
+          <p class="muted">Eligible when parents differ in color and neither is already quarterly (~25%): Q1/Q4 Paternal, Q2/Q3 Maternal.</p>
+        </div>
+        <div class="cross-equation">
+          <div class="parent-mini">
+            
+    <svg class="heraldic-svg " width="58" height="69" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-23">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-23-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-23-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-23)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#24593A"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-23-bend-b)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#24593A" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g clip-path="url(#clip-sh-23-bend-t)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Oiarbide Aranburu</strong>
+            <span>Paternal</span>
+          </div>
+          <span class="eq-op">×</span>
+          <div class="parent-mini">
+            
+    <svg class="heraldic-svg " width="58" height="69" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-24">
+          <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-24)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#234B7A"/>
+      <polygon points="0,92 50,66 100,92 100,108 50,82 0,108" fill="#E2B74B" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(17, -2) scale(0.66)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="33" cy="25.5" r="1.5" fill="#17261f"/>
+             <path d="M 41,28 Q 46,32 43,38 M 44,36 Q 48,40 45,45" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 10,6 L 90,6 L 90,54 C 90,82 68,105 50,117 C 32,105 10,82 10,54 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Aldaz Goienetxe</strong>
+            <span>Maternal</span>
+          </div>
+          <span class="eq-op">=</span>
+          <div class="child-result">
+            
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 2 · EST. 1118</span>
+          <h3>Oiarbide Urkiola</h3>
+          <p class="muted">Oiartzun · High Meadow · Seed <code>20027</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-26">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-26)">
+        
+      <rect x="0" y="0" width="50" height="58" fill="#24593A"/>
+      <rect x="50" y="0" width="50" height="58" fill="#234B7A"/>
+      <rect x="0" y="58" width="50" height="62" fill="#234B7A"/>
+      <rect x="50" y="58" width="50" height="62" fill="#24593A"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="2.2"/>
+      <line x1="0" y1="58" x2="100" y2="58" stroke="#17261f" stroke-width="2.2"/>
+    
+        
+      <g transform="translate(8, 7) scale(0.42)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g transform="translate(50, 7) scale(0.42)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g transform="translate(10, 56) scale(0.40)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g transform="translate(49, 56) scale(0.40)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-27">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-27)">
+        
+      <rect x="0" y="0" width="50" height="58" fill="#24593A"/>
+      <rect x="50" y="0" width="50" height="58" fill="#234B7A"/>
+      <rect x="0" y="58" width="50" height="62" fill="#234B7A"/>
+      <rect x="50" y="58" width="50" height="62" fill="#24593A"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="2.2"/>
+      <line x1="0" y1="58" x2="100" y2="58" stroke="#17261f" stroke-width="2.2"/>
+    
+        
+      <g transform="translate(8, 7) scale(0.42)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g transform="translate(50, 7) scale(0.42)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g transform="translate(10, 56) scale(0.40)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g transform="translate(49, 56) scale(0.40)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-25">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-25)">
+        
+      <rect x="0" y="0" width="50" height="58" fill="#24593A"/>
+      <rect x="50" y="0" width="50" height="58" fill="#234B7A"/>
+      <rect x="0" y="58" width="50" height="62" fill="#234B7A"/>
+      <rect x="50" y="58" width="50" height="62" fill="#24593A"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.6"/>
+      <line x1="0" y1="58" x2="100" y2="58" stroke="#17261f" stroke-width="1.6"/>
+    
+        
+      <g transform="translate(8, 7) scale(0.42)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g transform="translate(50, 7) scale(0.42)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="33" cy="25.5" r="1.5" fill="#17261f"/>
+             <path d="M 41,28 Q 46,32 43,38 M 44,36 Q 48,40 45,45" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g transform="translate(10, 56) scale(0.40)">
+      <path d="M 34,22 L 41,17 L 44,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 L 34,22 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="33" cy="25.5" r="1.5" fill="#17261f"/>
+             <path d="M 41,28 Q 46,32 43,38 M 44,36 Q 48,40 45,45" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g transform="translate(49, 56) scale(0.40)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Vert · Forest</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Or · Gold</span>
+    <span class="trait-origin">Aldaz Goienetxe</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Quarterly (Vert & Azure)</span>
+    <span class="trait-origin">Oiarbide Aranburu × Aldaz Goienetxe (Quarterly)</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Wolf (Otsoa) + Lion (Lehoia)</span>
+    <span class="trait-origin">Oiarbide Aranburu (Q1/Q4) & Aldaz Goienetxe (Q2/Q3)</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Heater Shield</span>
+    <span class="trait-origin">Oiarbide Aranburu</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">No mark</span>
+    <span class="trait-origin">None</span>
+  </div>
+        </div>
+      </div>
+      <footer class="house-card-foot"><strong>Dropped cleanly (anti-clutter):</strong> Per Bend (Oiarbide Aranburu) · Chevron (Aldaz Goienetxe)</footer>
+    </article>
+  
+          </div>
+        </div>
+      </div>
+    
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>3. Generation 3 Grandchild Trace &amp; Sibling Comparison</h2>
+        <span>Retained · Adopted · Mutated · Dropped</span>
+      </div>
+      <p class="muted">
+        Tracing <strong>Irizar Etxezarreta</strong> + <strong>Oiarbide Aranburu</strong> → <strong>Irizar Olaberria (1114)</strong> → crossed with <strong>Zubia Ormaetxea</strong> → <strong>Irizar Ibarra (1138)</strong> vs. sibling branch <strong>Irizar Lizardi (1142)</strong>.
+      </p>
+      
+    <div class="pedigree-panel">
+      <div class="pedigree-gen">
+        <span class="gen-pill">Gen 1 · Founding Houses (1100)</span>
+        <div class="pedigree-nodes cols-3">
+          <div class="ped-node">
+            
+    <svg class="heraldic-svg " width="54" height="64" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-28">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-28-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-28-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-28)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-28-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+      <g clip-path="url(#clip-sh-28-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Irizar Etxezarreta</strong>
+            <small>Gules · Iberian · Per-Pale · Oak</small>
+          </div>
+          <div class="ped-node">
+            
+    <svg class="heraldic-svg " width="54" height="64" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-29">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-29-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-29-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-29)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#24593A"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-29-bend-b)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#24593A" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g clip-path="url(#clip-sh-29-bend-t)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="40.5" r="1.5" fill="#17261f"/>
+             <path d="M 35,43 Q 40,48 37,54 M 48,47 Q 55,48 63,50" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    
+        
+        <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Oiarbide Aranburu</strong>
+            <small>Vert · Heater · Per-Bend · Wolf</small>
+          </div>
+          <div class="ped-node">
+            
+    <svg class="heraldic-svg " width="54" height="64" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-30">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-30)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#252A2E"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#252A2E" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="31" r="1.4" fill="#17261f"/>
+             <path d="M 46,49 L 80,43 M 46,50 L 67,52" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Zubia Ormaetxea</strong>
+            <small>Sable · Square-Base · Fess · Dragon</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="pedigree-connector">▼ Cross A (1114) merges Irizar × Oiarbide + mutates Argent Mullet</div>
+
+      <div class="pedigree-gen">
+        <span class="gen-pill">Gen 2 · Parents of Gen 3 (1114 &amp; 1100)</span>
+        <div class="pedigree-nodes cols-2">
+          <div class="ped-node is-highlight">
+            
+    <svg class="heraldic-svg " width="64" height="76" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-31">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-31-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-31-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-31)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-31-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+      <g clip-path="url(#clip-sh-31-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Irizar Olaberria (Paternal)</strong>
+            <small>Gules + Iberian + Oak · Per-Bend + Argent · <em>+Mullet (1114)</em></small>
+          </div>
+          <div class="ped-node">
+            
+    <svg class="heraldic-svg " width="64" height="76" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-32">
+          <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-32)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#252A2E"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#252A2E" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="31" r="1.4" fill="#17261f"/>
+             <path d="M 46,49 L 80,43 M 46,50 L 67,52" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,82 C 92,101 76,113 50,114 C 24,113 8,101 8,82 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+            <strong>Zubia Ormaetxea (Maternal)</strong>
+            <small>Sable · Square-Base · Fess · Argent · Dragon</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="pedigree-connector">▼ Gen 3 Children (Same Parents, Different Founding Seeds)</div>
+
+      <div class="pedigree-children-grid">
+        <div class="ped-outcome">
+          
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 3 PRIMARY TRACE · EST. 1138</span>
+          <h3>Irizar Ibarra</h3>
+          <p class="muted">Urumea · River Crossing · Seed <code>30008</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-34">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-34-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-34-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-34)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-34-bend-b)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-34-bend-t)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-35">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-35-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-35-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-35)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-35-bend-b)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-35-bend-t)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-33">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-33-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-33-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-33)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-33-bend-b)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="31" r="1.4" fill="#17261f"/>
+             <path d="M 46,49 L 80,43 M 46,50 L 67,52" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+      <g clip-path="url(#clip-sh-33-bend-t)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="27" cy="31" r="1.4" fill="#17261f"/>
+             <path d="M 46,49 L 80,43 M 46,50 L 67,52" fill="none" stroke="#17261f" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-retained">
+    <span class="trait-name">Gules · Crimson</span>
+    <span class="trait-origin">Irizar Olaberria</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Argent · Silver</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Per Bend (Gules / Argent)</span>
+    <span class="trait-origin">Irizar Olaberria</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Dragon (Herensuge)</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Iberian Shield</span>
+    <span class="trait-origin">Irizar Olaberria</span>
+  </div>
+          <div class="trait-chip is-retained">
+    <span class="trait-name">6-Point Mullet</span>
+    <span class="trait-origin">Retained from Irizar Olaberria</span>
+  </div>
+        </div>
+      </div>
+      <footer class="house-card-foot"><strong>Dropped cleanly (anti-clutter):</strong> Oak (Haritza) (Irizar Olaberria) · Fess (Zubia Ormaetxea) · Sable (Zubia Ormaetxea)</footer>
+    </article>
+  
+          <div class="trace-ledger">
+            <div class="trace-row is-retained"><strong>Retained (Gen 1 → 2 → 3):</strong> Gules color &amp; Iberian shape (Irizar) + Per-Bend &amp; Argent (Oiarbide via Gen 2)</div>
+            <div class="trace-row is-retained"><strong>Carried Detail (Gen 2 → 3):</strong> 6-Point Mullet retained from Irizar Olaberria (55% retention rule)</div>
+            <div class="trace-row is-adopted"><strong>Adopted from Mother (Zubia):</strong> Dragon (Herensuge) charge (Split-B maternal anchor)</div>
+            <div class="trace-row is-dropped"><strong>Dropped Cleanly (No Pile-up):</strong> Oak charge &amp; Fess division omitted so shield stays crisp at 30px</div>
+          </div>
+        </div>
+
+        <div class="ped-outcome">
+          
+    <article class="house-card">
+      <header class="house-card-head">
+        <div>
+          <span class="kicker">GEN 3 SIBLING COMPARISON · EST. 1142</span>
+          <h3>Irizar Lizardi</h3>
+          <p class="muted">Hernani · East Terrace · Seed <code>30010</code></p>
+        </div>
+        <div class="scale-strip" title="In-game map icon (30px) &amp; UI chip (20px)">
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="30" height="35" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-37">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-37)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#9E2A2B"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>30px</span></div>
+          <div class="scale-item">
+    <svg class="heraldic-svg " width="20" height="23" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-38">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-38)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#9E2A2B"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  <span>20px</span></div>
+        </div>
+      </header>
+      <div class="house-card-body">
+        <div class="shield-stage">
+    <svg class="heraldic-svg " width="104" height="124" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-36">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#clip-sh-36)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#9E2A2B"/>
+      <rect x="0" y="29" width="100" height="60" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5"/>
+    
+        <g transform="translate(16, 17) scale(0.68)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+        
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
+        <div class="trait-grid">
+          <div class="trait-chip is-retained">
+    <span class="trait-name">Gules · Crimson</span>
+    <span class="trait-origin">Irizar Olaberria</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Argent · Silver</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Fess (Gules / Argent)</span>
+    <span class="trait-origin">Zubia Ormaetxea</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Oak (Haritza)</span>
+    <span class="trait-origin">Irizar Olaberria</span>
+  </div>
+          <div class="trait-chip is-inherited">
+    <span class="trait-name">Iberian Shield</span>
+    <span class="trait-origin">Irizar Olaberria</span>
+  </div>
+          <div class="trait-chip is-dropped">
+    <span class="trait-name">No mark</span>
+    <span class="trait-origin">Dropped (6-Point Mullet from Irizar Olaberria)</span>
+  </div>
+        </div>
+      </div>
+      <footer class="house-card-foot"><strong>Dropped cleanly (anti-clutter):</strong> Dragon (Herensuge) (Zubia Ormaetxea) · Per Bend (Irizar Olaberria) · Sable (Zubia Ormaetxea) · 6-Point Mullet (mark from Irizar Olaberria)</footer>
+    </article>
+  
+          <div class="trace-ledger">
+            <div class="trace-row is-retained"><strong>Retained (Gen 1 → 2 → 3):</strong> Gules color, Oak charge, Iberian shape (Irizar) &amp; Argent metal</div>
+            <div class="trace-row is-adopted"><strong>Adopted from Mother (Zubia):</strong> Fess horizontal division (Split-A maternal anchor)</div>
+            <div class="trace-row is-dropped"><strong>Lost Distinguishing Detail:</strong> Gen-2 Mullet was dropped (25% drop roll), reverting to clean undifferenced arms</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>4. Map-Icon Legibility &amp; Ownership / Warning Separation</h2>
+        <span>30px In-Game Scale on Topographic Terrain</span>
+      </div>
+      <p class="muted">
+        Map markers keep heraldic tinctures cleanly inside the shield while using external frames for gameplay state: dark-forest ownership ring for player etxeak, muted slate for neighbors, and an amber halo + external <code>!</code> pip for succession warnings.
+      </p>
+      
+    <div class="map-strip">
+      <svg class="map-terrain-bg" viewBox="0 0 900 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="900" height="220" fill="#dfe4d2"/>
+        <path d="M 0,160 Q 160,110 310,145 T 620,130 T 900,155 L 900,220 L 0,220 Z" fill="#cfd8bf"/>
+        <path d="M 0,70 Q 200,25 420,65 T 900,45 L 900,0 L 0,0 Z" fill="#d3dac4"/>
+        <path d="M 0,120 Q 180,95 360,115 T 720,105 T 900,118" fill="none" stroke="#c0ccb0" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <path d="M 0,175 Q 240,145 480,170 T 900,165" fill="none" stroke="#c0ccb0" stroke-width="1.5"/>
+        <path d="M 40,210 C 210,170 350,185 520,130 C 660,85 780,110 900,72" fill="none" stroke="#7da9bd" stroke-width="7" stroke-linecap="round" opacity="0.65"/>
+        <path d="M 185,112 L 420,112 L 620,112" fill="none" stroke="#17261f" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+        <path d="M 185,112 L 420,112 L 620,112" fill="none" stroke="#fff8e6" stroke-width="3.2" stroke-linecap="round"/>
+      </svg>
+
+      <div class="map-markers-row">
+        <div class="map-sample">
+          <div class="map-marker-shell is-player">
+            
+    <svg class="heraldic-svg " width="28" height="33" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-39">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-39-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-39-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-39)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-39-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-39-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  
+            <span class="map-cap-pill">7/8</span>
+          </div>
+          <strong>Player Etxe</strong>
+          <small>Dark-forest + ivory outer ring separates player ownership from shield colors; capacity pill sits cleanly below.</small>
+        </div>
+
+        <div class="map-sample">
+          <div class="map-marker-shell is-neighbor">
+            
+    <svg class="heraldic-svg " width="26" height="31" viewBox="0 0 100 120" style="filter: saturate(0.32) opacity(0.76);" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-40">
+          <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-40-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-40-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-40)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#24593A"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-40-bend-b)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#24593A" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-40-bend-t)">
+      <path d="M 13,44 Q 20,40 26,37 L 31,28 L 33,35 L 38,29 L 40,37 Q 48,42 60,42 Q 69,42 74,47 C 81,42 86,35 87,27 C 90,34 86,44 79,51 L 76,55 Q 78,61 76,66 L 80,73 L 76,84 L 71,84 L 74,73 L 69,65 L 65,72 L 67,83 L 62,83 L 59,70 L 57,62 Q 50,60 44,62 L 45,73 L 43,84 L 38,84 L 40,73 L 37,63 Q 31,66 25,65 L 19,67 L 20,62 L 26,61 Q 31,59 34,54 Q 29,51 25,49 L 18,49 L 23,46 L 13,44 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,46 C 92,78 72,102 50,115 C 28,102 8,78 8,46 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  
+            <span class="map-neighbor-pill">Oiarbide Aranburu</span>
+          </div>
+          <strong>Neighbor Etxe (Read-Only)</strong>
+          <small>Desaturated muted slate frame keeps rival arms identifiable without competing with player sites.</small>
+        </div>
+
+        <div class="map-sample">
+          <div class="map-marker-shell is-player is-needs-heir">
+            
+    <svg class="heraldic-svg " width="28" height="33" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-41">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-41-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-41-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-41)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-41-bend-b)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-41-bend-t)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  
+            <span class="map-warn-pip" title="Needs heir">!</span>
+            <span class="map-cap-pill">3/8</span>
+          </div>
+          <strong>Needs-Heir Warning</strong>
+          <small>Detached amber halo (<code>#e6b85c</code>) + external <code>!</code> pip guarantees red/gold shields never mask warnings.</small>
+        </div>
+
+        <div class="map-sample">
+          <div class="map-marker-shell is-unopened">
+            
+      <svg class="heraldic-svg " width="28" height="33" viewBox="0 0 100 120" aria-hidden="true">
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="#ebe6d8" stroke="#6f7a72" stroke-width="4" stroke-dasharray="7 5"/>
+        <path d="M 50,42 V 74 M 34,58 H 66" stroke="#859088" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+      </svg>
+    
+            <span class="map-cap-pill">new</span>
+          </div>
+          <strong>Unopened Etxe</strong>
+          <small>Dashed parchment outline until a founding couple opens the house and locks its procedural shield.</small>
+        </div>
+      </div>
+    </div>
+  
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>5. Household Screen &amp; Chronicles Integration</h2>
+        <span>Matches Etxeak Parchment &amp; Georgia Palette</span>
+      </div>
+      <p class="muted">
+        In the Household panel, shields anchor each <code>.etxe-tab</code> and <code>.etxe-roster-card</code> with a 1-line armorial provenance summary. In Chronicles, a lineage ribbon and marriage entries display crests separately from occupation timeline bars.
+      </p>
+      
+    <div class="ui-mock-grid">
+      <div class="ui-mock-panel">
+        <div class="ui-mock-chrome">
+          <div>
+            <span class="ui-kicker">FAMILY · HOUSEHOLD SCREEN</span>
+            <h4>Irizar Etxezarreta</h4>
+          </div>
+          <span class="ui-close">×</span>
+        </div>
+        <div class="ui-tabs">
+          <span class="ui-tab">
+    <svg class="heraldic-svg " width="16" height="19" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-43">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-43-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-43-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-43)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-43-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-43-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+   <strong>Irizar Etxezarreta</strong> <small>6/8</small></span>
+          <span class="ui-tab is-selected">
+    <svg class="heraldic-svg " width="16" height="19" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-44">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-44-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-44-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-44)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-44-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-44-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+   <strong>Irizar Olaberria</strong> <small>5/8</small></span>
+          <span class="ui-tab is-warn">
+    <svg class="heraldic-svg " width="16" height="19" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-45">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-45-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-45-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-45)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-45-bend-b)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-45-bend-t)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+   <strong>Irizar Ibarra</strong> <small>Needs heir</small></span>
+        </div>
+        <div class="ui-roster-card">
+          <div class="ui-crest-box">
+            
+    <svg class="heraldic-svg " width="52" height="62" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-46">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-46-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-46-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-46)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-46-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+      <g clip-path="url(#clip-sh-46-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M 50,64 V 37 M 50,54 L 36,43 M 50,51 L 64,41" fill="none" stroke="#17261f" stroke-width="1.9" stroke-linecap="round"/>
+             <circle cx="50" cy="31" r="2.3" fill="#17261f"/>
+             <circle cx="34" cy="47" r="2.1" fill="#17261f"/>
+             <circle cx="66" cy="46" r="2.1" fill="#17261f"/>
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3"/>
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="3.6" stroke-linejoin="round"/>
+    </svg>
+  
+          </div>
+          <div class="ui-roster-meta">
+            <div class="ui-roster-top">
+              <strong>Irizar Olaberria</strong>
+              <span>5/8 residents</span>
+            </div>
+            <span class="ui-muted">Founded 1114 · Gen 2 · 1.5 km work radius</span>
+            <span class="ui-provenance-line">Arms: Gules &amp; Oak (Irizar) · Per-Bend &amp; Argent (Oiarbide) · +Argent Mullet (1114)</span>
+          </div>
+        </div>
+        <div class="ui-person-mini">
+          <div><strong>Gartzea Irizar</strong> · <small>31 · Head · Farmer</small></div>
+          <div><strong>Katalin Oiarbide</strong> · <small>27 · Head · Herder</small></div>
+        </div>
+      </div>
+
+      <div class="ui-mock-panel">
+        <div class="ui-mock-chrome">
+          <div>
+            <span class="ui-kicker">CHRONICLE &amp; LIFE TIMELINE</span>
+            <h4>Lineage Armorial Record</h4>
+          </div>
+          <span class="ui-close">×</span>
+        </div>
+        <div class="ui-pedigree-ribbon">
+          <div class="ui-ribbon-item">
+            
+    <svg class="heraldic-svg " width="22" height="26" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-47">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-47-pale-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+      <clipPath id="clip-sh-47-pale-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-47)">
+        
+      <rect x="0" y="0" width="50" height="120" fill="#9E2A2B"/>
+      <rect x="50" y="0" width="50" height="120" fill="#E2B74B"/>
+      <line x1="50" y1="0" x2="50" y2="120" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-47-pale-l)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#E2B74B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-47-pale-r)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  
+            <span>1100 · Irizar Etxezarreta</span>
+          </div>
+          <span class="ui-arrow">→</span>
+          <div class="ui-ribbon-item">
+            
+    <svg class="heraldic-svg " width="22" height="26" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-48">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-48-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-48-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-48)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-48-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-48-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  
+            <span>1114 · Irizar Olaberria</span>
+          </div>
+          <span class="ui-arrow">→</span>
+          <div class="ui-ribbon-item">
+            
+    <svg class="heraldic-svg " width="22" height="26" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-49">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-49-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-49-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-49)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-49-bend-b)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-49-bend-t)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  
+            <span>1138 · Irizar Ibarra</span>
+          </div>
+        </div>
+        <div class="ui-chronicle-entries">
+          <div class="ui-chronicle-entry">
+            <div class="ui-entry-crest">
+    <svg class="heraldic-svg " width="26" height="31" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-50">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-50-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-50-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-50)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-50-bend-b)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-50-bend-t)">
+      <path d="M 16,33 L 26,29 L 30,23 L 33,28 L 38,23 L 37,31 C 41,37 44,43 45,49 C 53,33 67,21 85,18 Q 77,34 80,43 Q 69,40 67,52 Q 58,48 54,58 C 66,60 72,68 70,76 C 68,82 74,83 78,76 L 80,69 L 77,67 L 86,60 L 85,71 L 82,70 C 79,84 68,90 61,83 C 58,77 61,69 54,67 L 55,89 L 45,89 L 50,83 L 48,70 L 40,69 Q 34,75 30,82 L 22,82 L 27,75 Q 32,69 37,64 L 35,56 C 35,47 32,42 26,39 L 18,39 L 24,35 L 16,33 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  </div>
+            <div>
+              <div class="ui-entry-meta"><span class="ui-date">Spring 1138</span><span class="ui-cat is-marriage">Marriage</span></div>
+              <p><strong>Irizar Ibarra</strong> opened by Lope Irizar &amp; Milia Zubia. Arms retained <em>Gules</em>, <em>Per-Bend</em> &amp; <em>Argent Mullet</em>, adopting <em>Dragon</em> from Zubia.</p>
+            </div>
+          </div>
+          <div class="ui-chronicle-entry">
+            <div class="ui-entry-crest">
+    <svg class="heraldic-svg " width="26" height="31" viewBox="0 0 100 120" aria-hidden="true">
+      <defs>
+        <clipPath id="clip-sh-51">
+          <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z"/>
+        </clipPath>
+      <clipPath id="clip-sh-51-bend-b"><polygon points="0,0 100,115 100,120 0,120"/></clipPath>
+      <clipPath id="clip-sh-51-bend-t"><polygon points="0,0 100,0 100,115"/></clipPath>
+    
+      </defs>
+      <g clip-path="url(#clip-sh-51)">
+        
+      <rect x="0" y="0" width="100" height="120" fill="#F4EFE2"/>
+      <polygon points="0,0 100,0 100,115" fill="#9E2A2B"/>
+      <line x1="0" y1="0" x2="100" y2="115" stroke="#17261f" stroke-width="1.4"/>
+    
+        
+      <g clip-path="url(#clip-sh-51-bend-b)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#9E2A2B" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+      <g clip-path="url(#clip-sh-51-bend-t)">
+      <path d="M 44,61 L 43,78 L 28,93 L 38,91 L 46,84 L 50,96 L 54,84 L 62,91 L 72,93 L 57,78 L 56,61 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 50,20 C 57,20 61,24 61,29 C 68,26 75,31 73,38 C 81,40 83,49 77,54 C 80,61 73,67 65,65 C 61,69 55,69 50,66 C 45,69 39,69 35,65 C 27,67 20,61 23,54 C 17,49 19,40 27,38 C 25,31 32,26 39,29 C 39,24 43,20 50,20 Z" fill="#F4EFE2" stroke="#17261f" stroke-width="2.6" stroke-linejoin="round"/>
+      
+    </g>
+    
+        <polygon points="74.0,12.8 76.0,18.4 82.0,17.4 78.1,22.0 82.0,26.6 76.0,25.6 74.0,31.2 72.0,25.6 66.0,26.6 69.9,22.0 66.0,17.4 72.0,18.4" fill="#F4EFE2" stroke="#17261f" stroke-width="1.8" stroke-linejoin="round"/>
+        
+      </g>
+      <path d="M 8,6 L 92,6 L 92,64 C 92,94 74,114 50,114 C 26,114 8,94 8,64 Z" fill="none" stroke="#17261f" stroke-width="5.2" stroke-linejoin="round"/>
+    </svg>
+  </div>
+            <div>
+              <div class="ui-entry-meta"><span class="ui-date">Autumn 1114</span><span class="ui-cat is-marriage">Marriage</span></div>
+              <p><strong>Irizar Olaberria</strong> founded by Gartzea Irizar &amp; Katalin Oiarbide. Raised an <em>Argent Mullet</em> mark over <em>Gules per-bend Argent</em>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>6. Procedural Persistence Schema &amp; Open Review Decisions</h2>
+        <span>Foundational Persistence &amp; Rules Reference</span>
+      </div>
+      <div class="spec-grid">
+        <div class="spec-box">
+          <h3>Persisted <code>residence.heraldry</code> &amp; RNG Isolation</h3>
+          <p class="muted">
+            Computed once at game start (for <code>etxe-1</code> and neighbor capitals) and once inside <code>establishEtxeWithMarriage</code> using a dedicated seed derived from <code>state.counters.residence</code> and parent IDs—never touching <code>state.rngState</code> or rerolling on save reload. Succession (<code>inheritEtxeWithMarriage</code>) keeps the ancestral etxe shield by default.
+          </p>
+          <pre>{
+  "shape": "iberian",
+  "division": "per-bend",
+  "color": "gules",
+  "metal": "argent",
+  "charge": "dragon",
+  "secondaryCharge": null,
+  "secondaryColor": null,
+  "mark": "mullet",
+  "foundingSeed": 30008,
+  "provenance": { "mode": "Split-B", ... }
+}</pre>
+        </div>
+        <div class="spec-box">
+          <h3>Inheritance Weights &amp; Rule of Tincture</h3>
+          <ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:5px;">
+            <li><strong>Mode Roll:</strong> ~25% Quarterly Fusion (only if colors differ and neither parent is already quarterly), ~37.5% Split-A, ~37.5% Split-B.</li>
+            <li><strong>Shape Roll:</strong> 65% Paternal / 35% Maternal.</li>
+            <li><strong>Distinguishing Mark:</strong> If unblazoned: 35% new mark / 65% none. If parent carries a mark: 55% retain / 25% drop / 20% replace.</li>
+            <li><strong>Contrast Guard:</strong> Primary field colors are strictly dark; charges/ordinaries are strictly light Metal (or dark on a broad Metal Fess).</li>
+          </ul>
+        </div>
+      </div>
+
+      <table class="decision-table">
+        <thead>
+          <tr><th>Open Decision</th><th>Recommended Default</th><th>Alternatives for Review</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1. Artwork Style</strong></td><td>Clean vector SVG shields with <code>compact</code> Map-LOD outlines</td><td>Woodcut/engraved texture lines or painted crest ornaments</td></tr>
+          <tr><td><strong>2. Map Marker Format</strong></td><td>Shield crest inside ownership circle + capacity pill below</td><td>Raw unframed shield pin on map or keep house icon on map &amp; show crest in panels only</td></tr>
+          <tr><td><strong>3. Succession Arms</strong></td><td>Keep etxe's ancestral arms intact on inheritance</td><td>Allow optional maternal quarter/mark update on Gen 2+ succession</td></tr>
+          <tr><td><strong>4. Mutation &amp; Quarterly Rates</strong></td><td>35% new mark / 55% retain / 25% drop · 25% quarterly (1-level cap)</td><td>Lower mark rate (20%) or reserve quarterly strictly for cross-house alliances</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
+import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
 import { getEtxeWarningState } from "./households.js";
@@ -127,7 +128,8 @@ export function createGame(scenario, options = {}) {
         opened: true,
         openedYear: 1100,
         headPersonIds: scenario.people.filter((person) => person.role === "head").map((person) => person.id),
-        capacity: scenario.etxeCapacity ?? ETXE_CAPACITY
+        capacity: scenario.etxeCapacity ?? ETXE_CAPACITY,
+        heraldry: createFoundingHeraldry(scenario)
       }
     ],
     assets: clone(scenario.assets),
@@ -189,10 +191,12 @@ export function createGame(scenario, options = {}) {
   }
 
   ensureChronicleState(state);
+  ensureHeraldryState(state);
   ensureProposalState(state);
   syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
   recordChronicleEvent(state, {
     category: "household",
+    residenceId: "etxe-1",
     personIds: state.residences[0]?.headPersonIds ?? [],
     text: `${state.familyName} chronicle begins in ${state.placeName}.`
   });
@@ -1174,7 +1178,8 @@ function completeProject(state, project, messages, builderIds = []) {
       opened: false,
       openedYear: null,
       headPersonIds: [],
-      capacity: ETXE_CAPACITY
+      capacity: ETXE_CAPACITY,
+      heraldry: null
     };
     state.residences.push(residence);
     messages.push(`${residence.name} was completed. Choose a working-age man and a wife family to open it.`);

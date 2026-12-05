@@ -22,6 +22,7 @@ import {
 import { ensureLivestockState, removeLivestock } from "./livestock.js";
 import { getPersonSurnames, pickMarriageGivenName, pickMarriageSurname } from "./names.js";
 import { recordChronicleEvent, recordOccupationSpell } from "./chronicles.js";
+import { createFoundingHeraldry, deriveChildHeraldry, fnv1a32 } from "./heraldry.js";
 
 export const BASE_BRIDE_VALUE = 10;
 export const MIN_BRIDE_VALUE = 3;
@@ -325,6 +326,18 @@ export function establishEtxeWithMarriage(
     state.stores[paymentResource] -= quote.amount;
   }
 
+  const paternalResidence =
+    state.residences.find((entry) => entry.id === man.residenceId) ?? state.residences[0];
+  const paternalArms =
+    paternalResidence?.heraldry ??
+    createFoundingHeraldry({ id: state.scenarioId, familyName: state.familyName });
+  const maternalArms =
+    partnerScenario?.residences?.[0]?.heraldry ??
+    createFoundingHeraldry(partnerScenario);
+  const foundingSeed = fnv1a32(
+    `${state.scenarioId}|${residence.id}|${man.id}|${partnerScenario.id}|${state.date.year}`
+  );
+
   man.residenceId = residence.id;
   man.headOfResidenceId = residence.id;
 
@@ -356,6 +369,20 @@ export function establishEtxeWithMarriage(
   residence.headPersonIds = [man.id, woman.id];
   residence.originMarriageScenarioId = partnerScenario.id;
   residence.name = man.surname + " " + woman.surname;
+  residence.heraldry = deriveChildHeraldry(
+    {
+      id: paternalResidence?.id ?? state.scenarioId,
+      familyName: paternalResidence?.name ?? state.familyName,
+      arms: paternalArms
+    },
+    {
+      id: partnerScenario.id,
+      familyName: partnerScenario.familyName,
+      arms: maternalArms
+    },
+    foundingSeed,
+    { familyName: residence.name, foundedYear: state.date.year }
+  );
 
   const overpayText =
     quote.overpayValue > 0
@@ -388,6 +415,7 @@ export function establishEtxeWithMarriage(
   });
   recordChronicleEvent(state, {
     category: "marriage",
+    residenceId: residence.id,
     personIds: [man.id, woman.id],
     text: message
   });
@@ -745,6 +773,7 @@ export function inheritEtxeWithMarriage(
   });
   recordChronicleEvent(state, {
     category: "marriage",
+    residenceId: residence.id,
     personIds: [man.id, woman.id],
     text: message
   });
