@@ -2139,12 +2139,91 @@ select {
 }
 
 .top-hud-stack .resource-bar,
-.top-hud-stack .season-feedback {
+.top-hud-stack .season-feedback,
+.top-hud-stack .proposal-banner {
   position: static;
   top: auto;
   left: auto;
   transform: none;
   width: 100%;
+}
+
+.proposal-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid rgba(156, 102, 24, 0.45);
+  border-radius: 12px;
+  background: rgba(254, 248, 228, 0.96);
+  padding: 6px 10px;
+  box-shadow: 0 4px 14px rgba(18, 28, 22, 0.12);
+  font-size: 0.72rem;
+}
+
+.proposal-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(23, 38, 31, 0.05);
+}
+
+.proposal-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid rgba(23, 38, 31, 0.16);
+  border-radius: 12px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.proposal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.proposal-badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #224433;
+  color: #f8f5ec;
+}
+
+.proposal-badge.is-founding {
+  background: #255e7a;
+}
+
+.proposal-badge.is-proactive {
+  background: #9c6618;
+}
+
+.proposal-fields {
+  display: grid;
+  gap: 6px;
+}
+
+.proposal-fields label {
+  display: grid;
+  gap: 3px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.proposal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.proposal-actions > button {
+  flex: 1 1 0;
 }
 
 .top-hud-stack .placement-banner {

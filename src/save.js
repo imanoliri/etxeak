@@ -1,5 +1,6 @@
 import { ensureLivestockState } from "./livestock.js";
 import { ensureChronicleState } from "./chronicles.js";
+import { ensureProposalState } from "./proposals.js";
 
 export const SAVE_FORMAT = "etxeak-save";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -19,6 +20,7 @@ export function exportSavePayload(state, meta = {}) {
   snapshot.finds = Array.isArray(snapshot.finds) ? snapshot.finds : [];
   ensureLivestockState(snapshot);
   ensureChronicleState(snapshot);
+  ensureProposalState(snapshot);
   if (Array.isArray(snapshot.neighbors)) {
     snapshot.neighbors.forEach((neighbor) => ensureChronicleState(neighbor));
   }
@@ -184,6 +186,14 @@ function validateFamilyState(state, label = "save") {
       }
     }
   }
+  if (state.proposals !== undefined) {
+    if (!isPlainObject(state.proposals)) {
+      return `${label} contains an invalid proposals state.`;
+    }
+    if (state.proposals.items !== undefined && !Array.isArray(state.proposals.items)) {
+      return `${label} contains an invalid proposals items list.`;
+    }
+  }
   if (!isPlainObject(state.counters)) {
     return `${label} is missing ID counters.`;
   }
@@ -247,6 +257,7 @@ export function parseAndValidateSave(rawInput) {
   cloned.counters.road ??= cloned.roads.length + 1;
   ensureLivestockState(cloned);
   ensureChronicleState(cloned);
+  ensureProposalState(cloned);
   (cloned.people ?? []).forEach((person) => {
     person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
   });
