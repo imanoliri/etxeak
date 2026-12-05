@@ -48,6 +48,7 @@ import {
   queryChronicleEvents
 } from "./chronicles.js";
 import { buildResourceBreakdown, getPeopleOccupancy } from "./resource-view.js";
+import { formatFullName, formatShortName, getPersonSurnames } from "./names.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -1095,7 +1096,10 @@ export function openPersonPanel(state, personId, handlers = {}, seasonSummary = 
   const statusText = placement?.statusText ?? (residence ? `At ${residence.name}` : "In household");
 
   els.panelKicker.textContent = kind === "baby" ? "BABY" : kind === "child" ? "CHILD" : "PERSON";
-  els.panelTitle.textContent = `${person.givenName} ${person.surname}`;
+  els.panelTitle.textContent = formatShortName(person);
+
+  const fullSurnames = getPersonSurnames(person);
+  const fullNameLine = fullSurnames.length > 1 ? `<span class="muted">Full name: ${escapeAttr(formatFullName(person))}</span>` : "";
 
   const autoPreview = person.occupation === "Auto" ? previewAutoOccupations(state) : null;
   const plannedAuto = autoPreview?.get(person.id) ?? person.autoOccupation ?? null;
@@ -1124,6 +1128,7 @@ export function openPersonPanel(state, personId, handlers = {}, seasonSummary = 
     <section class="panel-section">
       <div class="person-status-card">
         <strong>${statusText}</strong>
+        ${fullNameLine}
         <span class="muted">${roleHint}</span>
         <div class="person-status-actions">
           ${residenceButtonHtml}
@@ -1244,7 +1249,7 @@ function renderLifeTimelineSvg(state, timeline, selectedPersonId = "all") {
 
       return `<g class="chronicle-svg-row${isSelected ? " is-selected" : ""}${row.alive ? "" : " is-deceased"}" data-timeline-person="${escapeSvgText(row.person.id)}" role="button" tabindex="0">
         <rect x="0" y="${y}" width="${svgWidth}" height="${trackHeight}" class="chronicle-row-bg" />
-        <text x="10" y="${midY + 4}" class="chronicle-person-label">${escapeSvgText(nameText)}<title>${escapeSvgText(`${row.person.givenName} ${row.person.surname} — click to filter events`)}</title></text>
+        <text x="10" y="${midY + 4}" class="chronicle-person-label">${escapeSvgText(nameText)}<title>${escapeSvgText(`${formatFullName(row.person)} — click to filter events`)}</title></text>
         <line x1="${labelWidth}" y1="${midY}" x2="${svgWidth - rightPad}" y2="${midY}" class="chronicle-row-guide" />
         ${barsHtml}
         ${eventsHtml}
@@ -1279,7 +1284,7 @@ export function openChronicleModal(state, handlers = {}, filters = {}) {
     `<option value="all" ${personId === "all" ? "selected" : ""}>All family (${timeline.rows.length})</option>`,
     ...timeline.rows.map(
       ({ person, alive }) =>
-        `<option value="${person.id}" ${personId === person.id ? "selected" : ""}>${person.givenName} ${person.surname}${alive ? "" : " †"}</option>`
+        `<option value="${person.id}" ${personId === person.id ? "selected" : ""}>${escapeSvgText(formatFullName(person))}${alive ? "" : " †"}</option>`
     )
   ].join("");
 

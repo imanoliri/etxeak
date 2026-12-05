@@ -111,6 +111,12 @@ function validateFamilyState(state, label = "save") {
     if (person.alive && !residenceIds.has(person.residenceId)) {
       return `${label} references an unknown residence (${person.residenceId}) for ${person.givenName}.`;
     }
+    if (
+      person.surnames !== undefined &&
+      (!Array.isArray(person.surnames) || person.surnames.some((entry) => typeof entry !== "string"))
+    ) {
+      return `${label} contains invalid inherited surnames for ${person.givenName}.`;
+    }
   }
   if (!Array.isArray(state.assets)) {
     return `${label} is missing productive assets.`;

@@ -71,7 +71,7 @@ Every individual exists as a persistent entity, including children.
 Core fields:
 
 - stable ID
-- given name and surname/name components
+- given name and surname/name components (including ordered `surnames[]` up to 8 entries interleaved from father and mother for both sons and daughters, stored separately from `id` and household names)
 - sex
 - birth/death dates
 - biological/legal parents where known

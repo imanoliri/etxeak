@@ -17,7 +17,7 @@ import {
   getTradeYearsWithFamily
 } from "./commerce.js";
 import { ensureLivestockState, removeLivestock } from "./livestock.js";
-import { pickMarriageGivenName, pickMarriageSurname } from "./names.js";
+import { getPersonSurnames, pickMarriageGivenName, pickMarriageSurname } from "./names.js";
 import { recordChronicleEvent, recordOccupationSpell } from "./chronicles.js";
 
 export const BASE_BRIDE_VALUE = 10;
@@ -263,6 +263,7 @@ export function establishEtxeWithMarriage(
     id: "p" + state.counters.person++,
     givenName: bride.givenName,
     surname: bride.surname,
+    surnames: getPersonSurnames(bride),
     sex: "F",
     age: bride.age,
     role: "family",
@@ -424,6 +425,7 @@ export function inheritEtxeWithMarriage(
     id: "p" + state.counters.person++,
     givenName: bride.givenName,
     surname: bride.surname,
+    surnames: getPersonSurnames(bride),
     sex: "F",
     age: bride.age,
     bornYear: Math.max(1000, state.date.year - bride.age),

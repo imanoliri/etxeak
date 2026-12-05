@@ -18,7 +18,7 @@ Implemented on the current MVP-0 branch:
 
 - four data-driven starting-family scenarios;
 - interactive topographic/OSM map with scenario, etxe, asset, project, and clickable named individual person markers;
-- persistent individual people, parent/spouse links, and working-age restrictions;
+- persistent individual people, parent/spouse links, working-age restrictions, and ordered inherited surname lists (`person.surnames`, up to 8 alternating paternal/maternal surnames for sons and daughters alike, keeping compact views readable while exposing full surnames in person details and Chronicles);
 - a simple graphical family-tree view separating ancestry/kinship from current household membership, per-etxe household browsing (selecting any founding or newly built etxe by name displays its current living residents without forcing camera movement), plus a **Chronicle & Life Timeline** dialog recording household milestones and displaying every family member's occupations and life events together on an interactive timeline SVG graph with per-person and category filters (also directly reachable from any person's map card);
 - automatic `"Auto"` occupation type (also the default for new working-age youths and incoming spouses): dynamically fills whichever occupation has the most openings relative to total local work locations `(demand - occupied) / demand` in their etxe's `1.5 km` surroundings (including remaining `Builder` slots on active construction projects), breaking exact ties by `Builder > Miner > Forestry > Herder > Farmer`, while leaving explicitly `Unassigned` workers idle and allowing player overrides;
 - automatic occupation-to-asset labour allocation;
