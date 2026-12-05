@@ -6,7 +6,7 @@ import {
   isResidenceConnectedToCoords,
   ROAD_LINK_TOLERANCE_KM
 } from "./roads.js";
-import { pickNewbornGivenName } from "./names.js";
+import { buildChildSurnames, getPersonSurnames, pickNewbornGivenName } from "./names.js";
 import {
   closeOccupationSpell,
   ensureChronicleState,
@@ -152,6 +152,12 @@ export function createGame(scenario, options = {}) {
   });
 
   state.people.forEach((person) => {
+    if (!Array.isArray(person.surnames)) {
+      const normalized = getPersonSurnames(person);
+      if (normalized.length > 0) {
+        person.surnames = normalized;
+      }
+    }
     if (canWork(person) && person.occupation === "Unassigned") {
       person.occupation = "Auto";
     }
@@ -1274,10 +1280,13 @@ function resolveAnnualDemography(state, messages) {
 
     const sex = random(state) < 0.5 ? "F" : "M";
     const givenName = pickNewbornGivenName(sex, state, random(state));
+    const childSurnames = buildChildSurnames(headFather, headMother);
+    const primarySurname = childSurnames[0] ?? headFather.surname;
     const baby = {
       id: `p${state.counters.person++}`,
       givenName,
-      surname: headFather.surname,
+      surname: primarySurname,
+      surnames: childSurnames,
       sex,
       age: 0,
       bornYear: state.date.year,

@@ -94,3 +94,66 @@ export function pickMarriageSurname(state, partnerScenario, existingFromFamily =
   const index = (((Math.trunc(existingFromFamily) - 1) % candidates.length) + candidates.length) % candidates.length;
   return candidates[index];
 }
+
+export const MAX_INHERITED_SURNAMES = 8;
+
+function normalizeSurnameEntry(entry) {
+  let raw = "";
+  if (typeof entry === "string") {
+    raw = entry.trim();
+  } else if (entry && typeof entry === "object") {
+    const candidate = entry.value ?? entry.name ?? entry.text ?? "";
+    if (typeof candidate === "string") raw = candidate.trim();
+  }
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (lower === "unknown" || raw === "?" || raw === "—") return null;
+  return raw;
+}
+
+export function getPersonSurnames(person, maxCount = MAX_INHERITED_SURNAMES) {
+  if (!person || typeof person !== "object") return [];
+  if (Array.isArray(person.surnames)) {
+    const list = [];
+    for (const entry of person.surnames) {
+      const normalized = normalizeSurnameEntry(entry);
+      if (normalized) list.push(normalized);
+      if (list.length >= maxCount) break;
+    }
+    return list;
+  }
+  const single = normalizeSurnameEntry(person.surname);
+  return single ? [single] : [];
+}
+
+export function buildChildSurnames(father, mother, maxCount = MAX_INHERITED_SURNAMES) {
+  const fatherList = getPersonSurnames(father, maxCount);
+  const motherList = getPersonSurnames(mother, maxCount);
+  const result = [];
+  const limit = Math.max(fatherList.length, motherList.length);
+  for (let i = 0; i < limit && result.length < maxCount; i += 1) {
+    if (i < fatherList.length) {
+      result.push(fatherList[i]);
+      if (result.length >= maxCount) break;
+    }
+    if (i < motherList.length) {
+      result.push(motherList[i]);
+    }
+  }
+  return result;
+}
+
+export function formatShortName(person) {
+  if (!person) return "";
+  const given = String(person.givenName ?? "").trim();
+  const primarySurname = normalizeSurnameEntry(person.surname) ?? getPersonSurnames(person)[0] ?? "";
+  return [given, primarySurname].filter(Boolean).join(" ");
+}
+
+export function formatFullName(person) {
+  if (!person) return "";
+  const given = String(person.givenName ?? "").trim();
+  const surnames = getPersonSurnames(person);
+  if (surnames.length === 0) return given;
+  return `${given} ${surnames.join(" ")}`.trim();
+}
