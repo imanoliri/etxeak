@@ -9,7 +9,8 @@ export const RESOURCE_VALUES = Object.freeze({
   food: 1,
   wood: 2,
   stone: 3,
-  livestock: 3
+  livestock: 3,
+  gold: 10
 });
 export const TRADEABLE_RESOURCES = Object.keys(RESOURCE_VALUES);
 
@@ -17,14 +18,16 @@ const RESOURCE_LABELS = {
   food: "Food",
   wood: "Wood",
   stone: "Stone",
-  livestock: "Livestock"
+  livestock: "Livestock",
+  gold: "Gold"
 };
 
 const PRODUCED_BY_ASSET = {
   field: ["food"],
   forest: ["wood"],
   pasture: ["food", "livestock"],
-  mine: ["stone"]
+  mine: ["stone"],
+  port: ["gold"]
 };
 
 export function getResourceLabel(resource) {
@@ -39,9 +42,13 @@ export function getScenarioProducedResources(scenario) {
   const produced = new Set();
 
   for (const asset of scenario?.assets ?? []) {
+    if (asset?.completed === false) continue;
     for (const resource of PRODUCED_BY_ASSET[asset.type] ?? []) {
       if (RESOURCE_VALUES[resource]) produced.add(resource);
     }
+  }
+  if ((scenario?.stores?.gold ?? 0) > 0) {
+    produced.add("gold");
   }
 
   return TRADEABLE_RESOURCES.filter((resource) => produced.has(resource));
@@ -70,6 +77,49 @@ export function getTradeDistanceKm(state, partnerScenario) {
 export function getTransportFoodCost(distanceKm) {
   if (!Number.isFinite(distanceKm) || distanceKm < 0) return Infinity;
   return Math.ceil(distanceKm / TRADE_DISTANCE_STEP_KM);
+}
+
+function resolvePartnerTarget(state, partnerScenario) {
+  const liveNeighbor = Array.isArray(state?.neighbors)
+    ? state.neighbors.find((entry) => entry.scenarioId === partnerScenario?.id) ?? null
+    : null;
+  const partnerStores = partnerScenario?.stores ?? liveNeighbor?.stores ?? null;
+  const useLiveLivestock =
+    Boolean(liveNeighbor && Array.isArray(liveNeighbor.livestock)) &&
+    (!partnerScenario?.stores || partnerScenario.stores === liveNeighbor.stores);
+  return { liveNeighbor, partnerStores, useLiveLivestock };
+}
+
+function settlePartnerInventory(
+  state,
+  partnerScenario,
+  giveResource,
+  giveAmount,
+  receiveResource,
+  receiveAmount
+) {
+  const { liveNeighbor, partnerStores, useLiveLivestock } = resolvePartnerTarget(
+    state,
+    partnerScenario
+  );
+  if (!partnerStores) return;
+
+  if (giveResource === "livestock" && useLiveLivestock) {
+    receiveLivestock(liveNeighbor, giveAmount);
+  } else {
+    partnerStores[giveResource] = (partnerStores[giveResource] ?? 0) + giveAmount;
+  }
+
+  if (receiveResource === "gold") {
+    partnerStores.gold = Math.max(0, (partnerStores.gold ?? 0) - receiveAmount);
+  } else if (receiveResource === "livestock" && useLiveLivestock) {
+    removeLivestock(liveNeighbor, Math.min(receiveAmount, liveNeighbor.livestock.length));
+  } else if (partnerStores[receiveResource] != null) {
+    partnerStores[receiveResource] = Math.max(
+      0,
+      partnerStores[receiveResource] - receiveAmount
+    );
+  }
 }
 
 export function getTradeYearsWithFamily(state, partnerScenarioId) {
@@ -117,6 +167,21 @@ export function getTradeQuote(
   const normalizedBatchCount = Number(batchCount);
   if (!Number.isInteger(normalizedBatchCount) || normalizedBatchCount < 1) {
     return { ok: false, message: "Choose a valid trade amount." };
+  }
+
+  const { partnerStores } = resolvePartnerTarget(state, partnerScenario);
+  if (receiveResource === "gold" && partnerStores) {
+    const partnerGold = partnerStores.gold ?? 0;
+    if (partnerGold < normalizedBatchCount) {
+      return {
+        ok: false,
+        message:
+          partnerScenario.familyName +
+          " has only " +
+          partnerGold +
+          " gold available."
+      };
+    }
   }
 
   const targetValue = receiveValue * normalizedBatchCount;
@@ -214,7 +279,7 @@ export function tradeWithFamily(
       return { ok: false, message: "Not enough livestock for this trade." };
     }
   } else {
-    state.stores[giveResource] -= quote.giveAmount;
+    state.stores[giveResource] = (state.stores[giveResource] ?? 0) - quote.giveAmount;
   }
   state.stores.food -= quote.transportFoodCost;
 
@@ -224,6 +289,15 @@ export function tradeWithFamily(
     state.stores[receiveResource] =
       (state.stores[receiveResource] ?? 0) + quote.receiveAmount;
   }
+
+  settlePartnerInventory(
+    state,
+    partnerScenario,
+    giveResource,
+    quote.giveAmount,
+    receiveResource,
+    quote.receiveAmount
+  );
 
   recordTradeYear(state, partnerScenario.id);
 

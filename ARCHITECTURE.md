@@ -506,14 +506,14 @@ Commerce is intentionally shallow:
 
 - entering Commerce mode reveals the other scenario locations and fits the map to them;
 - a contact's saleable resources are derived from its configured productive assets;
-- valued resources are food = 1, wood = 2, stone = 3;
-- barter uses equal intrinsic resource value: food = 1, wood = 2, stone = 3, livestock = 3;
+- valued resources are food = 1, wood = 2, stone = 3, livestock = 3, gold = 10;
+- barter uses equal intrinsic resource value: food = 1, wood = 2, stone = 3, livestock = 3, gold = 10;
 - the total value of the requested received quantity is the target value;
 - the player pays with whole units of one selected valued resource, using `ceil(target value / payment-resource value)`, so any indivisible mismatch is lost by the player;
 - rounding is applied once to the whole requested trade, not separately per received unit;
 - transport is outside the barter value and additionally consumes 1 food per started 50 km from the player's nearest etxe, waived to 0 when both trading families have a completed port;
 - successful trades record distinct calendar years per partner family;
-- the contact has no simulated inventory, labour, demography, preferences, or price response.
+- when requesting gold from a tracked neighbor (`stores.gold`), availability is checked against their gold reserve and both player and partner inventories settle cleanly; otherwise contacts have no simulated labour, demography, or price response in commerce.
 
 The trade calculation lives in `src/commerce.js`, outside Leaflet/UI code. The map only displays partner locations and the UI only submits trade choices. Livestock trades delegate animal creation/removal to `src/livestock.js` so the trade abstraction cannot desynchronize explicit animal state.
 
