@@ -195,7 +195,8 @@ Whenever an opened etxe lacks an active father and childbearing-age mother (`18â
 1. Select **Arrange inheritance** from the etxe or Family panel.
 2. Choose an eligible unmarried working-age man from the family (`getEligibleEtxeHeirs`, prioritizing sons of the etxe's previous heads first, then other residents).
 3. Pick an eligible wife family on the map or panel and pay the marriage value.
-4. The etxe preserves its ancestral name, archives the previous head couple (`pastHeadCouples`), increments its `generation`, keeps any surviving former heads as resident elders, and establishes the heir couple as the new heads able to raise the next generation. Neighboring families follow the same inheritance rule automatically.
+4. **Space relocation on succession (`planSuccessionRelocations`):** When an otherwise valid inheritance would exceed the inheriting etxe's capacity by `1â€“2` places, the flow previews who would move, where (another opened etxe with real free capacity), and the work impact before confirming, relocating up to two non-participating working-age residents (youngest unemployed first, falling back visibly to youngest employed working-age residents if needed, while excluding children and blocking cleanly when no eligible adults or destination slots exist) and committing moves, succession, Chronicles entries, and worker re-sync atomically.
+5. The etxe preserves its ancestral name, archives the previous head couple (`pastHeadCouples`), increments its `generation`, keeps any surviving former heads as resident elders, and establishes the heir couple as the new heads able to raise the next generation. Neighboring families follow the same inheritance rule automatically.
 
 ## Occupations and work
 
