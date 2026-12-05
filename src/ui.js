@@ -29,6 +29,7 @@ import {
   getEligibleEtxeFounders,
   getEligibleEtxeHeirs,
   getEtxeHouseholdSummary,
+  getEtxeWarningState,
   getFamilyEtxeSummaries,
   getMarriageCandidate,
   getMarriageOptions,
@@ -390,15 +391,19 @@ export function openFamilyPanel(state, handlers, options = {}) {
   const etxeTabsHtml = etxeSummaries
     .map(({ residence, population, capacity, opened, inheritable }) => {
       const selected = residence.id === selectedId;
+      const warning = getEtxeWarningState(state, residence);
+      const tabStatus = opened
+        ? `${population}/${capacity}${warning.hasWarning ? ` · ⚠ ${warning.summary}` : ""}`
+        : "unopened";
       return `
         <button
           type="button"
-          class="etxe-tab ${selected ? "is-selected" : ""}${inheritable ? " is-inheritable" : ""}"
+          class="etxe-tab ${selected ? "is-selected" : ""}${inheritable || warning.hasWarning ? " is-inheritable" : ""}"
           data-select-etxe="${residence.id}"
           aria-pressed="${selected ? "true" : "false"}"
         >
           <strong>${residence.name}</strong>
-          <span>${opened ? `${population}/${capacity}${inheritable ? " · Needs heir" : ""}` : "unopened"}</span>
+          <span>${tabStatus}</span>
         </button>
       `;
     })
@@ -998,17 +1003,28 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   setMarriagePanelMode(false);
 
   const summary = getEtxeHouseholdSummary(state, residence.id);
+  const warning = getEtxeWarningState(state, residence);
   const sortedResidents = summary?.residents ?? residents;
   const heirsAvailable = summary?.inheritable ? getEligibleEtxeHeirs(state, residence.id).length : 0;
-  const inheritanceCalloutHtml = summary?.inheritable
-    ? `<section class="panel-section">
-        <div class="inheritance-callout">
-          <strong>Succession needed</strong>
-          <span class="muted">${summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`} ${heirsAvailable > 0 ? "Arrange inheritance so an heir and wife can carry on the etxe." : "No eligible unmarried working-age man is available yet."}</span>
-          ${heirsAvailable > 0 ? `<button type="button" class="primary wide" data-start-inheritance="${residence.id}">Arrange inheritance</button>` : ""}
-        </div>
-      </section>`
+  const warningBadgesHtml = warning.badges.length
+    ? `<div class="etxe-warning-badges">${warning.badges
+        .map(
+          (badge) =>
+            `<span class="etxe-warning-pill is-${badge.kind}"><span aria-hidden="true">${badge.icon}</span> ${badge.label}</span>`
+        )
+        .join("")}</div>`
     : "";
+  const inheritanceCalloutHtml =
+    summary?.inheritable || warning.hasWarning
+      ? `<section class="panel-section">
+          <div class="inheritance-callout">
+            <strong>${summary?.inheritable ? "Succession warning" : "Lineage warning"}</strong>
+            ${warningBadgesHtml}
+            <span class="muted">${summary?.inheritable ? (summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`) : `${residence.name} currently has no eligible unmarried male successor.`} ${summary?.inheritable && heirsAvailable > 0 ? "Arrange inheritance so an heir and wife can carry on the etxe." : warning.missingSuccessor ? "No eligible unmarried working-age man is available yet." : ""}</span>
+            ${summary?.inheritable && heirsAvailable > 0 ? `<button type="button" class="primary wide" data-start-inheritance="${residence.id}">Arrange inheritance</button>` : ""}
+          </div>
+        </section>`
+      : "";
   const assetTypeLabels = {
     field: "Field",
     forest: "Forest",

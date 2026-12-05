@@ -2,7 +2,7 @@ import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } fro
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
 import { getMapPeoplePlacements } from "./map-people.js";
-import { isEtxeInheritable } from "./households.js";
+import { getEtxeWarningState, isEtxeInheritable } from "./households.js";
 import { getBuildAnchors } from "./roads.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
@@ -51,12 +51,22 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-function divIcon(kind, className = "", badgeText = "") {
+function divIcon(kind, className = "", badgeText = "", warningBadges = []) {
+  const isHome = kind === "home";
+  const warningsHtml =
+    Array.isArray(warningBadges) && warningBadges.length > 0
+      ? `<div class="marker-warnings">${warningBadges
+          .map(
+            (badge) =>
+              `<span class="marker-warning-badge is-${escapeHtml(badge.kind)}"><span aria-hidden="true">${escapeHtml(badge.icon ?? "⚠")}</span> ${escapeHtml(badge.label)}</span>`
+          )
+          .join("")}</div>`
+      : "";
   return window.L.divIcon({
     className: "",
-    html: `<div class="marker-stack"><div class="game-marker ${className}" data-kind="${kind}">${markerSvg(kind)}</div>${badgeText ? `<span class="marker-capacity">${badgeText}</span>` : ""}</div>`,
-    iconSize: [38, 38],
-    iconAnchor: [19, 19]
+    html: `<div class="marker-stack${isHome ? " is-etxe-stack" : ""}"><div class="game-marker ${className}" data-kind="${kind}">${markerSvg(kind)}</div>${badgeText ? `<span class="marker-capacity">${badgeText}</span>` : ""}${warningsHtml}</div>`,
+    iconSize: isHome ? [54, 54] : [38, 38],
+    iconAnchor: isHome ? [27, 27] : [19, 19]
   });
 }
 
@@ -657,13 +667,29 @@ export function renderGameState(mapContext, state, handlers = {}) {
       interactive: false
     }).addTo(mapContext.gameLayer);
 
+    const warning = getEtxeWarningState(state, residence);
     const needsHeir = residence.opened && isEtxeInheritable(state, residence);
-    const homeClass = residence.opened ? (needsHeir ? "needs-heir" : "") : "unopened";
+    const homeClass = [
+      "etxe-marker",
+      residence.opened ? "" : "unopened",
+      warning.hasWarning || needsHeir ? "needs-heir" : "",
+      warning.missingHeads ? "has-missing-heads" : "",
+      warning.missingSuccessor ? "has-no-successor" : ""
+    ]
+      .filter(Boolean)
+      .join(" ");
     const marker = window.L.marker(residence.coords, {
-      icon: divIcon("home", homeClass, residence.opened ? `${residents}/${capacity}` : "new")
+      icon: divIcon(
+        "home",
+        homeClass,
+        residence.opened ? `${residents}/${capacity}` : "new",
+        warning.badges
+      ),
+      zIndexOffset: warning.hasWarning ? 220 : 120
     });
+    const warningPopup = warning.summary ? ` · ⚠ ${escapeHtml(warning.summary)}` : "";
     marker.bindPopup(
-      `<strong>${residence.name}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${needsHeir ? " · Needs heir" : ""}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
+      `<strong>${escapeHtml(residence.name)}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${warningPopup}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
     );
     marker.on("click", () => handlers.onResidence?.(residence.id));
     marker.addTo(mapContext.gameLayer);

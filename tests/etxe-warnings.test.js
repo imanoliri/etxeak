@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+import { STARTING_SCENARIOS } from "../src/scenarios.js";
+import { createGame } from "../src/simulation.js";
+import { getEtxeWarningState } from "../src/households.js";
+
+test("getEtxeWarningState distinguishes healthy, one-head, no-successor, combined, and unopened cases", () => {
+  // 1. Healthy: active couple and eligible unmarried working-age male (p3 age 15)
+  const healthyState = createGame(STARTING_SCENARIOS[0]);
+  const healthy = getEtxeWarningState(healthyState, "etxe-1");
+  assert.equal(healthy.opened, true);
+  assert.equal(healthy.hasWarning, false);
+  assert.equal(healthy.missingHeads, false);
+  assert.equal(healthy.missingSuccessor, false);
+  assert.equal(healthy.badges.length, 0);
+
+  // 2. One-head: father dies, eligible son p3 still exists
+  const oneHeadState = createGame(STARTING_SCENARIOS[0]);
+  oneHeadState.people.find((p) => p.id === "p1").alive = false;
+  const oneHead = getEtxeWarningState(oneHeadState, "etxe-1");
+  assert.equal(oneHead.hasWarning, true);
+  assert.equal(oneHead.missingHeads, true);
+  assert.equal(oneHead.missingHeadsLabel, "Missing head (1/2)");
+  assert.equal(oneHead.missingSuccessor, false);
+  assert.equal(oneHead.badges.length, 1);
+  assert.equal(oneHead.badges[0].kind, "missing-heads");
+
+  // 3. No-successor: active couple intact, no eligible unmarried working-age male
+  const noSuccessorState = createGame(STARTING_SCENARIOS[0]);
+  noSuccessorState.people.find((p) => p.id === "p3").alive = false;
+  const noSuccessor = getEtxeWarningState(noSuccessorState, "etxe-1");
+  assert.equal(noSuccessor.hasWarning, true);
+  assert.equal(noSuccessor.missingHeads, false);
+  assert.equal(noSuccessor.missingSuccessor, true);
+  assert.equal(noSuccessor.missingSuccessorLabel, "No eligible successor");
+  assert.equal(noSuccessor.badges.length, 1);
+  assert.equal(noSuccessor.badges[0].kind, "missing-successor");
+
+  // 4. Combined: both heads missing AND no eligible successor -> shows BOTH badges
+  const combinedState = createGame(STARTING_SCENARIOS[0]);
+  combinedState.people.find((p) => p.id === "p1").alive = false;
+  combinedState.people.find((p) => p.id === "p2").alive = false;
+  combinedState.people.find((p) => p.id === "p3").alive = false;
+  const combined = getEtxeWarningState(combinedState, "etxe-1");
+  assert.equal(combined.hasWarning, true);
+  assert.equal(combined.missingHeads, true);
+  assert.equal(combined.missingHeadsLabel, "No heads (0/2)");
+  assert.equal(combined.missingSuccessor, true);
+  assert.equal(combined.badges.length, 2);
+  assert.deepEqual(
+    combined.badges.map((b) => b.kind),
+    ["missing-heads", "missing-successor"]
+  );
+
+  // 5. Unopened etxe has no succession warning
+  healthyState.residences.push({
+    id: "etxe-2",
+    name: "Etxe 2",
+    coords: [43.265, -1.975],
+    opened: false,
+    headPersonIds: [],
+    capacity: 8
+  });
+  const unopened = getEtxeWarningState(healthyState, "etxe-2");
+  assert.equal(unopened.opened, false);
+  assert.equal(unopened.hasWarning, false);
+});
+
+test("etxe map markers are enlarged ~50% separately from assets and render warning badges", () => {
+  const repoRoot = process.cwd();
+  const stylesCss = fs.readFileSync(path.join(repoRoot, "styles.css"), "utf8");
+  const mapJs = fs.readFileSync(path.join(repoRoot, "src", "map.js"), "utf8");
+
+  assert.match(stylesCss, /\.game-marker\[data-kind="home"\],\s*\.game-marker\.etxe-marker\s*\{[\s\S]*?width:\s*45px;\s*height:\s*45px;/);
+  assert.match(stylesCss, /\.marker-warning-badge\.is-missing-successor/);
+  assert.match(mapJs, /getEtxeWarningState/);
+  assert.match(mapJs, /marker-warnings/);
+});

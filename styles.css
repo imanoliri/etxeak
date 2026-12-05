@@ -2504,11 +2504,85 @@ iframe[title="Powered by Netlify"] {
 /* --- Etxe inheritance cue & callout --- */
 
 .game-marker.needs-heir {
-  border-color: #e6b85c;
+  border-color: #f4c55b;
   box-shadow:
-    0 0 0 2.5px #f8f6ef,
-    0 0 0 5px rgba(212, 146, 36, 0.72),
-    0 4px 12px rgba(0, 0, 0, 0.28);
+    0 0 0 3px #f8f6ef,
+    0 0 0 6px rgba(204, 114, 24, 0.88),
+    0 6px 14px rgba(0, 0, 0, 0.34);
+}
+
+.game-marker[data-kind="home"],
+.game-marker.etxe-marker {
+  width: 45px;
+  height: 45px;
+  border-width: 2.5px;
+  box-shadow: 0 4px 12px rgba(17, 27, 22, 0.3);
+}
+
+.game-marker[data-kind="home"] svg,
+.game-marker.etxe-marker svg {
+  width: 27px;
+  height: 27px;
+}
+
+.marker-stack.is-etxe-stack {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.marker-warnings {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.marker-warning-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 1.5px solid #8a3112;
+  border-radius: 999px;
+  background: #fff3d6;
+  color: #6b220a;
+  font-size: 0.62rem;
+  font-weight: 850;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(17, 27, 22, 0.25);
+}
+
+.marker-warning-badge.is-missing-successor {
+  border-color: #7b1e26;
+  background: #fde7e4;
+  color: #64141b;
+}
+
+.etxe-warning-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.etxe-warning-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid rgba(138, 49, 18, 0.4);
+  border-radius: 999px;
+  background: #fff3d6;
+  color: #6b220a;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.etxe-warning-pill.is-missing-successor {
+  border-color: rgba(123, 30, 38, 0.4);
+  background: #fde7e4;
+  color: #64141b;
 }
 
 .inheritance-callout {

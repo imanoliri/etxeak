@@ -131,6 +131,72 @@ export function isEtxeInheritable(state, residenceOrId) {
   return getEtxeParentCoupleStatus(state, residenceOrId).inheritable;
 }
 
+export function getEtxeWarningState(state, residenceOrId) {
+  const residence =
+    typeof residenceOrId === "string"
+      ? (state?.residences ?? []).find((entry) => entry.id === residenceOrId)
+      : residenceOrId;
+  if (!residence || !residence.opened) {
+    return {
+      opened: false,
+      hasWarning: false,
+      missingHeads: false,
+      missingHeadsCount: 0,
+      missingHeadsLabel: null,
+      missingSuccessor: false,
+      missingSuccessorLabel: null,
+      badges: [],
+      summary: ""
+    };
+  }
+
+  const couple = getEtxeParentCoupleStatus(state, residence);
+  const heads = (residence.headPersonIds ?? [])
+    .map((id) => (state?.people ?? []).find((person) => person.id === id))
+    .filter(Boolean);
+  const livingMother = heads.find(
+    (person) => person.alive && person.sex === "F" && person.residenceId === residence.id
+  );
+  const livingHeadCount = (couple.father ? 1 : 0) + (livingMother ? 1 : 0);
+
+  let missingHeads = false;
+  let missingHeadsLabel = null;
+  if (!couple.active) {
+    missingHeads = true;
+    if (livingHeadCount === 0) {
+      missingHeadsLabel = "No heads (0/2)";
+    } else if (livingHeadCount === 1) {
+      missingHeadsLabel = "Missing head (1/2)";
+    } else {
+      missingHeadsLabel = "Needs next-gen heads";
+    }
+  }
+
+  const eligibleHeirs = getEligibleEtxeHeirs(state, residence.id);
+  const missingSuccessor = eligibleHeirs.length === 0;
+  const missingSuccessorLabel = missingSuccessor ? "No eligible successor" : null;
+
+  const badges = [];
+  if (missingHeads) {
+    badges.push({ kind: "missing-heads", icon: "⚠", label: missingHeadsLabel });
+  }
+  if (missingSuccessor) {
+    badges.push({ kind: "missing-successor", icon: "⚠", label: missingSuccessorLabel });
+  }
+
+  return {
+    opened: true,
+    hasWarning: badges.length > 0,
+    missingHeads,
+    missingHeadsCount: Math.max(0, 2 - livingHeadCount),
+    missingHeadsLabel,
+    missingSuccessor,
+    missingSuccessorLabel,
+    badges,
+    summary: badges.map((entry) => entry.label).join(" · ")
+  };
+}
+
 export function getEligibleEtxeHeirs(state, residenceId) {
   const residence = (state?.residences ?? []).find((entry) => entry.id === residenceId);
   const eligible = getEligibleEtxeFounders(state);
