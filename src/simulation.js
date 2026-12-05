@@ -4,6 +4,7 @@ import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
 import {
   findNearestBuildAnchor,
   isResidenceConnectedToCoords,
+  resolveRoadStart,
   ROAD_LINK_TOLERANCE_KM
 } from "./roads.js";
 import { buildChildSurnames, getPersonSurnames, pickNewbornGivenName } from "./names.js";
@@ -525,6 +526,18 @@ export function startProject(state, type, coords, options = {}) {
   }
 
   const anchorOptions = { includePlannedRoads: type === "road" };
+  let explicitRoadStart = null;
+  if (type === "road" && (options.fromCoords !== undefined || options.requireExplicitStart)) {
+    const startCheck = resolveRoadStart(state, options.fromCoords, {
+      includePlannedRoads: true,
+      snapToleranceKm: options.snapToleranceKm
+    });
+    if (!startCheck.ok) {
+      return { ok: false, message: startCheck.message };
+    }
+    explicitRoadStart = startCheck;
+  }
+
   let targetCoords = [...coords];
   if (type === "road") {
     const partners = (options.scenarios ?? STARTING_SCENARIOS).filter(
@@ -534,9 +547,15 @@ export function startProject(state, type, coords, options = {}) {
       (entry) => haversineKm(targetCoords, entry.center) <= ROAD_LINK_TOLERANCE_KM
     );
     if (nearbyPartner) {
-      const snappedNearest = findNearestBuildAnchor(state, nearbyPartner.center, anchorOptions);
-      if (snappedNearest && snappedNearest.distanceKm <= definition.maxDistanceKm) {
-        targetCoords = [...nearbyPartner.center];
+      if (explicitRoadStart) {
+        if (haversineKm(explicitRoadStart.coords, nearbyPartner.center) <= definition.maxDistanceKm) {
+          targetCoords = [...nearbyPartner.center];
+        }
+      } else {
+        const snappedNearest = findNearestBuildAnchor(state, nearbyPartner.center, anchorOptions);
+        if (snappedNearest && snappedNearest.distanceKm <= definition.maxDistanceKm) {
+          targetCoords = [...nearbyPartner.center];
+        }
       }
     }
   }
@@ -572,25 +591,50 @@ export function startProject(state, type, coords, options = {}) {
   let fromCoords = null;
   let dependsOnProjectId = null;
   if (definition.placement === "near-etxe") {
-    const nearestAnchor = findNearestBuildAnchor(state, targetCoords, anchorOptions);
-    if (!nearestAnchor || nearestAnchor.distanceKm > definition.maxDistanceKm) {
-      return {
-        ok: false,
-        message:
-          type === "field"
-            ? `A field must be within ${definition.maxDistanceKm} km of one of your etxeak or roads.`
-            : `${definition.label} must be within ${definition.maxDistanceKm} km of an existing etxe or road so builders can reach it.`
-      };
+    if (explicitRoadStart) {
+      const distKm = haversineKm(explicitRoadStart.coords, targetCoords);
+      if (distKm > definition.maxDistanceKm) {
+        return {
+          ok: false,
+          message: `Road destination must be within ${definition.maxDistanceKm} km of the chosen start.`
+        };
+      }
+      if (distKm < 0.04) {
+        return {
+          ok: false,
+          message: "Choose a road endpoint away from the starting point."
+        };
+      }
+      fromCoords = [...explicitRoadStart.coords];
+      if (explicitRoadStart.kind === "road-project") {
+        dependsOnProjectId = explicitRoadStart.projectId;
+      }
+      residenceId =
+        explicitRoadStart.residenceId ??
+        findNearestResidence(state, targetCoords)?.residence?.id ??
+        state.residences[0]?.id ??
+        null;
+    } else {
+      const nearestAnchor = findNearestBuildAnchor(state, targetCoords, anchorOptions);
+      if (!nearestAnchor || nearestAnchor.distanceKm > definition.maxDistanceKm) {
+        return {
+          ok: false,
+          message:
+            type === "field"
+              ? `A field must be within ${definition.maxDistanceKm} km of one of your etxeak or roads.`
+              : `${definition.label} must be within ${definition.maxDistanceKm} km of an existing etxe or road so builders can reach it.`
+        };
+      }
+      fromCoords = [...nearestAnchor.anchor.coords];
+      if (type === "road" && nearestAnchor.anchor.kind === "road-project") {
+        dependsOnProjectId = nearestAnchor.anchor.projectId;
+      }
+      residenceId =
+        nearestAnchor.anchor.residenceId ??
+        findNearestResidence(state, targetCoords)?.residence?.id ??
+        state.residences[0]?.id ??
+        null;
     }
-    fromCoords = [...nearestAnchor.anchor.coords];
-    if (type === "road" && nearestAnchor.anchor.kind === "road-project") {
-      dependsOnProjectId = nearestAnchor.anchor.projectId;
-    }
-    residenceId =
-      nearestAnchor.anchor.residenceId ??
-      findNearestResidence(state, targetCoords)?.residence?.id ??
-      state.residences[0]?.id ??
-      null;
   }
 
   Object.entries(definition.cost).forEach(([resource, amount]) => {
@@ -629,6 +673,14 @@ export function startProject(state, type, coords, options = {}) {
 
   state.projects.push(project);
   return { ok: true, project };
+}
+
+export function startRoadProject(state, fromCoords, toCoords, options = {}) {
+  return startProject(state, "road", toCoords, {
+    ...options,
+    fromCoords,
+    requireExplicitStart: true
+  });
 }
 
 export function isBuildTerrainEligible(type, coords) {

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
-import { advanceSeason, BUILD_TYPES, createGame, setOccupation, startProject } from "../src/simulation.js";
+import { advanceSeason, BUILD_TYPES, createGame, setOccupation, startProject, startRoadProject } from "../src/simulation.js";
 import { getTradeQuote, tradeWithFamily } from "../src/commerce.js";
-import { areStartingEtxeakConnectedByRoad } from "../src/roads.js";
+import { areStartingEtxeakConnectedByRoad, isResidenceConnectedToCoords, resolveRoadStart } from "../src/roads.js";
 import { parseAndValidateSave, serializeSave } from "../src/save.js";
 import { haversineKm } from "../src/geography.js";
 
@@ -230,5 +230,58 @@ test("multi-builder handoff, partner snap, and save/load preserve chained road d
   advanceSeason(parsed.state);
   assert.equal(parsed.state.projects.length, 0);
   assert.equal(areStartingEtxeakConnectedByRoad(parsed.state, partner), true);
+});
+
+test("explicit two-step road placement supports etxe, road endpoint, and road interior starts while rejecting free ground", () => {
+  const state = createGame(STARTING_SCENARIOS[0]); // [43.2641, -1.9748]
+  state.stores.wood = 60;
+
+  // Reject unconnected free-ground start without spending wood
+  const freeGroundStart = resolveRoadStart(state, [43.271, -1.969]);
+  assert.equal(freeGroundStart.ok, false);
+  const failedFreeStart = startRoadProject(state, [43.271, -1.969], [43.272, -1.968]);
+  assert.equal(failedFreeStart.ok, false);
+  assert.equal(state.stores.wood, 60);
+
+  // Valid start from etxe, invalid far endpoint -> spends 0 wood
+  const tooFarEnd = startRoadProject(state, state.residences[0].coords, [43.29, -1.95]);
+  assert.equal(tooFarEnd.ok, false);
+  assert.equal(state.stores.wood, 60);
+
+  // Valid start from etxe -> creates road-1
+  const fromEtxe = startRoadProject(state, state.residences[0].coords, [43.272, -1.9748]);
+  assert.equal(fromEtxe.ok, true, fromEtxe.message);
+  assert.equal(state.stores.wood, 46);
+  fromEtxe.project.workRequired = 1;
+  setOccupation(state, "p3", "Builder");
+  advanceSeason(state);
+  assert.equal(state.roads.length, 1);
+
+  // Valid start from road endpoint
+  const fromEndpoint = startRoadProject(state, [43.272, -1.9748], [43.279, -1.9748]);
+  assert.equal(fromEndpoint.ok, true, fromEndpoint.message);
+
+  // Valid start from road interior (T-junction midpoint along road-1)
+  const midpoint = [43.268, -1.9748];
+  const interiorStart = resolveRoadStart(state, midpoint);
+  assert.equal(interiorStart.ok, true);
+  assert.equal(interiorStart.kind, "road-junction");
+
+  const branchTarget = [43.268, -1.964];
+  const fromInterior = startRoadProject(state, midpoint, branchTarget);
+  assert.equal(fromInterior.ok, true, fromInterior.message);
+  fromEndpoint.project.workRequired = 1;
+  fromInterior.project.workRequired = 1;
+  setOccupation(state, "p3", "Builder");
+  setOccupation(state, "p4", "Builder");
+  advanceSeason(state);
+  advanceSeason(state);
+
+  assert.equal(state.roads.length, 3);
+  assert.equal(
+    isResidenceConnectedToCoords(state, state.residences[0], branchTarget, 0.2),
+    true,
+    "T-junction branch from road interior must connect cleanly to the starting etxe"
+  );
 });
 

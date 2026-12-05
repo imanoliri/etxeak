@@ -21,8 +21,10 @@ import {
   movePerson,
   setOccupation,
   slaughterAnimal,
-  startProject
+  startProject,
+  startRoadProject
 } from "./simulation.js";
+import { resolveRoadStart } from "./roads.js";
 import {
   clearActiveGameLayers,
   clearCommercePartners,
@@ -39,7 +41,8 @@ import {
   showCommercePartners,
   showMarriagePartners,
   showPlacementTerrain,
-  showScenarioPreviews
+  showScenarioPreviews,
+  updateRoadHoverPreview
 } from "./map.js";
 import {
   bindStaticActions,
@@ -75,6 +78,7 @@ const TIMER_TICK_MS = 50;
 
 let state = null;
 let placementType = null;
+let roadPlacementStart = null;
 let shiftHeld = false;
 let autoplaySeconds = DEFAULT_SEASON_SECONDS;
 let autoplayPaused = false;
@@ -97,6 +101,10 @@ let autosaveStatus = { ok: null, message: "" };
 let autosaveFailureNotified = false;
 
 const mapContext = createMap(handleMapClick);
+mapContext.map.on("mousemove", (event) => {
+  if (!state || placementType !== "road" || !roadPlacementStart) return;
+  updateRoadHoverPreview(mapContext, roadPlacementStart.coords, [event.latlng.lat, event.latlng.lng], state);
+});
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Shift") shiftHeld = true;
@@ -190,6 +198,7 @@ bindStaticActions({
   onNextSeason: handleNextSeason,
   onToggleAutoplay: toggleAutoplay,
   onTimerSeconds: setAutoplaySeconds,
+  onReselectRoadStart: reselectRoadStart,
   onCancelPlacement: cancelPlacement,
   onClosePanel: () => {
     familyPanelOpen = false;
@@ -781,12 +790,22 @@ function handleConfirmMarriage(
 function beginPlacement(type) {
   clearExternalFamilyMode();
   placementType = type;
-  showPlacementTerrain(mapContext, type, state);
-  showPlacement(type, state);
+  roadPlacementStart = null;
+  showPlacementTerrain(mapContext, type, state, { roadStart: null });
+  showPlacement(type, state, { roadStart: null });
+}
+
+function reselectRoadStart() {
+  if (!state || placementType !== "road") return;
+  roadPlacementStart = null;
+  showPlacementTerrain(mapContext, "road", state, { roadStart: null });
+  showPlacement("road", state, { roadStart: null });
+  showToast("Select a new starting etxe or road.");
 }
 
 function cancelPlacement() {
   placementType = null;
+  roadPlacementStart = null;
   clearPlacementTerrain(mapContext, state);
   hidePlacement();
 }
@@ -794,7 +813,23 @@ function cancelPlacement() {
 function handleMapClick(coords, options = {}) {
   if (!state || !placementType) return;
 
-  const result = startProject(state, placementType, coords);
+  if (placementType === "road" && !roadPlacementStart) {
+    const startCheck = resolveRoadStart(state, coords, { includePlannedRoads: true });
+    if (!startCheck.ok) {
+      showToast(startCheck.message);
+      return;
+    }
+    roadPlacementStart = startCheck;
+    showPlacementTerrain(mapContext, "road", state, { roadStart: roadPlacementStart });
+    showPlacement("road", state, { roadStart: roadPlacementStart });
+    showToast(`Road start set at ${roadPlacementStart.label}. Now click an endpoint within 1.5 km.`);
+    return;
+  }
+
+  const result =
+    placementType === "road"
+      ? startRoadProject(state, roadPlacementStart.coords, coords)
+      : startProject(state, placementType, coords);
   if (!result.ok) {
     showToast(result.message);
     return;
@@ -805,14 +840,24 @@ function handleMapClick(coords, options = {}) {
   hasUnsavedChanges = true;
   persistAutosave();
   if (keepPlacing) {
+    if (placementType === "road") {
+      roadPlacementStart = {
+        ok: true,
+        kind: "road-project",
+        projectId: result.project.id,
+        label: "planned road endpoint",
+        coords: [...result.project.coords]
+      };
+    }
     refresh();
-    showPlacementTerrain(mapContext, placementType, state);
-    showPlacement(placementType, state);
+    showPlacementTerrain(mapContext, placementType, state, { roadStart: roadPlacementStart });
+    showPlacement(placementType, state, { roadStart: roadPlacementStart });
     showToast(`${label} project started. Hold Shift to place another.`);
     return;
   }
 
   placementType = null;
+  roadPlacementStart = null;
   clearPlacementTerrain(mapContext, state);
   hidePlacement();
   refresh();

@@ -93,6 +93,7 @@ const els = {
   closeSummary: document.querySelector("#close-summary"),
   placementBanner: document.querySelector("#placement-banner"),
   placementText: document.querySelector("#placement-text"),
+  reselectRoadStart: document.querySelector("#reselect-road-start"),
   cancelPlacement: document.querySelector("#cancel-placement"),
   toast: document.querySelector("#toast")
 };
@@ -195,6 +196,7 @@ export function bindStaticActions(handlers) {
     els.summaryOverlay.classList.add("is-hidden");
     handlers.onCloseSummary?.();
   });
+  els.reselectRoadStart?.addEventListener("click", () => handlers.onReselectRoadStart?.());
   els.cancelPlacement.addEventListener("click", handlers.onCancelPlacement);
 }
 
@@ -1887,20 +1889,31 @@ export function closePanel() {
   els.sidePanel.classList.add("is-hidden");
 }
 
-export function showPlacement(type, state = null) {
+export function showPlacement(type, state = null, options = {}) {
   const costText = BUILD_TYPES[type]
     ? formatCostEmojis(BUILD_TYPES[type].cost, { minLivestock: BUILD_TYPES[type].minLivestock })
     : "";
   const costSuffix = costText ? ` (${costText})` : "";
 
+  if (type === "road") {
+    if (options.roadStart) {
+      els.placementText.textContent = `Road · Step 2/2: tap a green endpoint within ${ETXE_WORK_RADIUS_KM} km of ${options.roadStart.label}${costSuffix}. Hold Shift to chain.`;
+      els.reselectRoadStart?.classList.remove("is-hidden");
+    } else {
+      els.placementText.textContent = `Road · Step 1/2: tap an existing etxe or road to set the start${costSuffix}.`;
+      els.reselectRoadStart?.classList.add("is-hidden");
+    }
+    els.placementBanner.classList.remove("is-hidden");
+    return;
+  }
+
+  els.reselectRoadStart?.classList.add("is-hidden");
   if (type === "field") {
     els.placementText.textContent = `Tap a green alluvial valley cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road to clear a field${costSuffix}.`;
   } else if (type === "pasture") {
     els.placementText.textContent = `Tap a green meadow or upland grazing cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road${costSuffix}.`;
   } else if (type === "forest") {
     els.placementText.textContent = `Tap a green woodland or forested slope within ${ETXE_WORK_RADIUS_KM} km of an etxe or road${costSuffix}.`;
-  } else if (type === "road") {
-    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an etxe or any built/planned road endpoint to extend a road${costSuffix}. Builders complete queued stages in order.`;
   } else if (type === "mine") {
     const evaluations = state ? evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM) : [];
     const eligible = evaluations.filter((entry) => entry.eligible);
@@ -1932,6 +1945,7 @@ export function showPlacement(type, state = null) {
 }
 
 export function hidePlacement() {
+  els.reselectRoadStart?.classList.add("is-hidden");
   els.placementBanner.classList.add("is-hidden");
 }
 
