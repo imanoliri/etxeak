@@ -1,5 +1,12 @@
 import { evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite } from "./geography.js";
 import {
+  getScenarioProducedResources,
+  getTradeDistanceKm,
+  getTradeQuote,
+  tradeWithFamily,
+  TRADE_BATCH_MAX
+} from "./commerce.js";
+import {
   establishEtxeWithMarriage,
   getBridePaymentQuote,
   getEligibleEtxeFounders,
@@ -42,7 +49,7 @@ export function createNeighborStates(playerScenario, allScenarios = []) {
     .map((scenario) => {
       const neighbor = createGame(scenario, { includeNeighbors: false });
       neighbor.aiRngState = ((scenario.seed ^ 0x9e3779b9) >>> 0);
-      neighbor.aiStats = { projectsStarted: 0, etxeakOpened: 0 };
+      neighbor.aiStats = { projectsStarted: 0, etxeakOpened: 0, tradesCompleted: 0 };
       return neighbor;
     });
 }
@@ -74,12 +81,16 @@ export function getPartnerFamily(state, scenarioId, scenarios = []) {
 export function decideNeighborSeason(neighborState, allScenarios = []) {
   if (!neighborState) return;
   neighborState.aiRngState ??= ((neighborState.rngState ^ 0x9e3779b9) >>> 0);
-  neighborState.aiStats ??= { projectsStarted: 0, etxeakOpened: 0 };
+  neighborState.aiStats ??= { projectsStarted: 0, etxeakOpened: 0, tradesCompleted: 0 };
+  neighborState.aiStats.tradesCompleted ??= 0;
 
   tryInheritNeighborEtxe(neighborState, allScenarios);
   tryOpenCompletedEtxe(neighborState, allScenarios);
   syncNeighborWorkers(neighborState);
-  tryStartModestProject(neighborState);
+  if (!tryStartModestProject(neighborState)) {
+    tryNeighborTradeForNeededMaterial(neighborState, allScenarios);
+    tryStartModestProject(neighborState);
+  }
 }
 
 export function advanceNeighborsSeason(state, allScenarios = []) {
@@ -224,6 +235,158 @@ function pickBuilderCandidate(neighborState, targetCoords) {
   return workers[0] ?? null;
 }
 
+function getNeighborObjectivePriorities(neighborState) {
+  const population = getPopulation(neighborState);
+  const requiredFood = Math.max(1, Math.ceil(population * 0.65));
+  const fieldsCount = neighborState.assets.filter((asset) => asset.type === "field").length;
+  const forestsCount = neighborState.assets.filter((asset) => asset.type === "forest").length;
+  const openedEtxeak = neighborState.residences.filter((residence) => residence.opened);
+  const unopenedCount = neighborState.residences.filter((residence) => !residence.opened).length;
+  const totalCapacity = openedEtxeak.reduce(
+    (sum, residence) => sum + getResidenceCapacity(residence),
+    0
+  );
+  const hasNearFullEtxe = openedEtxeak.some(
+    (residence) =>
+      getResidencePopulation(neighborState, residence.id) >= getResidenceCapacity(residence) - 1
+  );
+  const eligibleFounders = getEligibleEtxeFounders(neighborState);
+
+  const objectives = [];
+  if (
+    fieldsCount === 0 ||
+    population >= fieldsCount * 3 + 2 ||
+    (neighborState.stores.food ?? 0) < requiredFood * 6
+  ) {
+    objectives.push("field");
+  }
+  if (forestsCount === 0 && (neighborState.stores.wood ?? 0) < 16) {
+    objectives.push("forest");
+  }
+  if (
+    unopenedCount === 0 &&
+    (hasNearFullEtxe ||
+      population >= Math.max(4, Math.ceil(totalCapacity * 0.65)) ||
+      (eligibleFounders.length > 0 && population >= openedEtxeak.length * 4))
+  ) {
+    objectives.push("etxe");
+  }
+  objectives.push("port", "mine");
+  return objectives;
+}
+
+function getSafeReserveForTrade(neighborState, resource, targetCost) {
+  const population = getPopulation(neighborState);
+  const requiredFood = Math.max(1, Math.ceil(population * 0.65));
+  const reservedInCost = targetCost[resource] ?? 0;
+  if (resource === "food") return Math.max(reservedInCost, requiredFood * 4 + 6);
+  if (resource === "livestock") return Math.max(reservedInCost, 4);
+  if (resource === "wood") return Math.max(reservedInCost, 2);
+  if (resource === "stone") return reservedInCost;
+  return reservedInCost;
+}
+
+function tryNeighborTradeForNeededMaterial(neighborState, allScenarios = []) {
+  if (!neighborState || (neighborState.projects ?? []).length > 0) return false;
+  const workers = getLivingPeople(neighborState).filter((person) => canWork(person));
+  if (workers.length < 2) return false;
+
+  const population = getPopulation(neighborState);
+  const requiredFood = Math.max(1, Math.ceil(population * 0.65));
+
+  const partners = (allScenarios ?? [])
+    .filter((scenario) => scenario && scenario.id !== neighborState.scenarioId)
+    .sort(
+      (a, b) =>
+        getTradeDistanceKm(neighborState, a) - getTradeDistanceKm(neighborState, b) ||
+        a.id.localeCompare(b.id)
+    );
+  if (partners.length === 0) return false;
+
+  // If food is below multi-season buffer, buy food legally using surplus non-food materials (buying food has 0 food transport cost)
+  if ((neighborState.stores.food ?? 0) < requiredFood * 4 + 4) {
+    const foodDeficit = Math.min(TRADE_BATCH_MAX, requiredFood * 4 + 4 - (neighborState.stores.food ?? 0));
+    const foodPartners = partners.filter((p) => getScenarioProducedResources(p).includes("food"));
+    for (const partner of foodPartners) {
+      for (const giveResource of ["wood", "stone", "gold", "livestock"]) {
+        const reserve = getSafeReserveForTrade(neighborState, giveResource, {});
+        for (let amount = foodDeficit; amount >= 1; amount -= 1) {
+          const quote = getTradeQuote(neighborState, partner, giveResource, "food", amount);
+          if (!quote.ok) continue;
+          if ((neighborState.stores?.[giveResource] ?? 0) - quote.giveAmount < reserve) continue;
+          const traded = tradeWithFamily(neighborState, partner, giveResource, "food", amount);
+          if (traded.ok) {
+            neighborState.aiStats.tradesCompleted += 1;
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  if (workers.length < 3) return false;
+  if ((neighborState.stores.food ?? 0) < requiredFood * 3 + 4) return false;
+
+  const objectives = getNeighborObjectivePriorities(neighborState);
+  for (const type of objectives) {
+    const cost = BUILD_TYPES[type]?.cost;
+    if (!cost) continue;
+    if (canAfford(neighborState, cost)) continue;
+    if (!findCandidateCoords(neighborState, type)) continue;
+
+    const missingEntries = Object.entries(cost)
+      .map(([resource, need]) => ({
+        resource,
+        deficit: Math.max(0, need - (neighborState.stores?.[resource] ?? 0))
+      }))
+      .filter((entry) => entry.deficit > 0);
+    if (missingEntries.length === 0) continue;
+
+    const target = missingEntries[0];
+    const desiredAmount = Math.min(TRADE_BATCH_MAX, target.deficit);
+    const givePriority = ["wood", "stone", "gold", "food", "livestock"].filter(
+      (resource) => resource !== target.resource && (cost[resource] ?? 0) <= (neighborState.stores?.[resource] ?? 0)
+    );
+
+    for (const partner of partners) {
+      if (!getScenarioProducedResources(partner).includes(target.resource)) continue;
+      for (const giveResource of givePriority) {
+        const giveReserve = getSafeReserveForTrade(neighborState, giveResource, cost);
+        const foodReserve = getSafeReserveForTrade(neighborState, "food", cost);
+        for (let amount = desiredAmount; amount >= 1; amount -= 1) {
+          const quote = getTradeQuote(
+            neighborState,
+            partner,
+            giveResource,
+            target.resource,
+            amount
+          );
+          if (!quote.ok) continue;
+          const giveRemaining = (neighborState.stores?.[giveResource] ?? 0) - quote.giveAmount;
+          const foodAfter =
+            (neighborState.stores?.food ?? 0) -
+            quote.transportFoodCost -
+            (giveResource === "food" ? quote.giveAmount : 0);
+          if (giveRemaining < giveReserve || foodAfter < foodReserve) continue;
+
+          const traded = tradeWithFamily(
+            neighborState,
+            partner,
+            giveResource,
+            target.resource,
+            amount
+          );
+          if (traded.ok) {
+            neighborState.aiStats.tradesCompleted += 1;
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function tryStartModestProject(neighborState) {
   if (neighborState.projects.length > 0) return false;
 
@@ -232,34 +395,14 @@ function tryStartModestProject(neighborState) {
 
   const population = getPopulation(neighborState);
   const requiredFood = Math.max(1, Math.ceil(population * 0.65));
-  if ((neighborState.stores.food ?? 0) < requiredFood * 3 + 4) return false;
+  const hasFoodBuffer = (neighborState.stores.food ?? 0) >= requiredFood * 3 + 4;
 
-  const fieldsCount = neighborState.assets.filter((asset) => asset.type === "field").length;
-  const openedEtxeak = neighborState.residences.filter((residence) => residence.opened);
-  const hasNearFullEtxe = openedEtxeak.some(
-    (residence) => getResidencePopulation(neighborState, residence.id) >= getResidenceCapacity(residence) - 1
-  );
-  const eligibleFounders = getEligibleEtxeFounders(neighborState);
-
-  const candidates = [];
-  if (
-    (fieldsCount === 0 || population >= fieldsCount * 3 + 2 || (neighborState.stores.food ?? 0) < requiredFood * 6) &&
-    canAfford(neighborState, BUILD_TYPES.field.cost)
-  ) {
-    candidates.push("field");
-  }
-  if (
-    (hasNearFullEtxe || population >= openedEtxeak.length * 6 || (eligibleFounders.length > 0 && neighborState.residences.length === 1)) &&
-    canAfford(neighborState, BUILD_TYPES.etxe.cost)
-  ) {
-    candidates.push("etxe");
-  }
-  if (canAfford(neighborState, BUILD_TYPES.port.cost)) {
-    candidates.push("port");
-  }
-  if (canAfford(neighborState, BUILD_TYPES.mine.cost)) {
-    candidates.push("mine");
-  }
+  const candidates = getNeighborObjectivePriorities(neighborState).filter((type) => {
+    if (!canAfford(neighborState, BUILD_TYPES[type]?.cost ?? {})) return false;
+    // Always allow clearing a field if food is tight; gate expansion projects behind safe food reserves
+    if (type === "field") return true;
+    return hasFoodBuffer;
+  });
 
   for (const type of candidates) {
     const coords = findCandidateCoords(neighborState, type);
