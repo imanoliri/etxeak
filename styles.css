@@ -806,8 +806,8 @@ select {
   top: max(58px, calc(env(safe-area-inset-top) + 54px));
   left: 50%;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  width: min(680px, calc(100vw - 20px));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(760px, calc(100vw - 20px));
   max-width: none;
   transform: translateX(-50%);
   overflow: hidden;

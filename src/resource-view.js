@@ -16,6 +16,7 @@ const RESOURCE_META = {
   wood: { title: "Wood", kicker: "RESOURCE", assetType: "forest", occupation: "Forestry", unitLabel: "woodlands" },
   stone: { title: "Stone", kicker: "RESOURCE", assetType: "mine", occupation: "Miner", unitLabel: "mines" },
   livestock: { title: "Animals", kicker: "RESOURCE", assetType: "pasture", occupation: "Herder", unitLabel: "pastures" },
+  gold: { title: "Gold", kicker: "RESOURCE", assetType: "port", occupation: null, unitLabel: "ports" },
   etxeak: { title: "Etxeak", kicker: "ETXEAK", assetType: null, occupation: null, unitLabel: "etxeak" }
 };
 
@@ -130,6 +131,44 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
         { label: "Active projects", value: String((state.projects ?? []).length) }
       ],
       etxeList
+    };
+  }
+
+  if (resourceKey === "gold") {
+    const completedPorts = (state.assets ?? []).filter((asset) => asset.type === "port");
+    const last = state.annualIncome?.lastYearBreakdown ?? null;
+    const annualPortGold = completedPorts.length;
+    const projects = (state.projects ?? []).filter((project) => project.type === "port");
+    const sites = completedPorts.map((asset) => {
+      const owner = residencesById.get(asset.residenceId);
+      return {
+        asset,
+        statusLabel: "+1 gold/year · Sea trade waiver",
+        statusTone: "ok",
+        relatedEtxeak: owner ? [{ id: owner.id, name: owner.name, distanceKm: 0 }] : [],
+        activeWorkers: [],
+        reachableWorkers: []
+      };
+    });
+    return {
+      key: "gold",
+      kicker: meta.kicker,
+      title: meta.title,
+      occupation: null,
+      assetType: "port",
+      metrics: [
+        { label: "In stores", value: String(state.stores?.gold ?? 0) },
+        { label: "Completed ports", value: `${completedPorts.length} (+${annualPortGold}/yr)` },
+        {
+          label: "Last annual payout",
+          value: last ? `+${last.total} (${last.year})` : "None yet"
+        },
+        { label: "Unfinished ports", value: String(projects.length) }
+      ],
+      sites,
+      workers: [],
+      projects,
+      annualBreakdown: last
     };
   }
 

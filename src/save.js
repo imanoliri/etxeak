@@ -12,6 +12,8 @@ export function exportSavePayload(state, meta = {}) {
   }
 
   const snapshot = clone(state);
+  snapshot.stores ??= {};
+  snapshot.stores.gold = Math.max(0, Math.trunc(snapshot.stores.gold ?? 0));
   snapshot.seedReserve = Math.max(0, Math.trunc(snapshot.seedReserve ?? 0));
   snapshot.roads = Array.isArray(snapshot.roads) ? snapshot.roads : [];
   ensureLivestockState(snapshot);
@@ -84,6 +86,9 @@ function validateFamilyState(state, label = "save") {
     if (!Number.isFinite(state.stores[key]) || state.stores[key] < 0) {
       return `${label} has invalid ${key} store count.`;
     }
+  }
+  if (state.stores.gold !== undefined && (!Number.isFinite(state.stores.gold) || state.stores.gold < 0)) {
+    return `${label} has invalid gold store count.`;
   }
   if (state.seedReserve !== undefined && (!Number.isFinite(state.seedReserve) || state.seedReserve < 0)) {
     return `${label} has invalid seed reserve count.`;
@@ -207,7 +212,10 @@ export function parseAndValidateSave(rawInput) {
   }
 
   const cloned = clone(payload.state);
+  cloned.stores ??= {};
+  cloned.stores.gold = Math.max(0, Math.trunc(cloned.stores.gold ?? 0));
   cloned.seedReserve = Math.max(0, Math.trunc(cloned.seedReserve ?? 0));
+  cloned.annualIncome ??= { lastPaidYear: null, lastYearBreakdown: null };
   cloned.roads = Array.isArray(cloned.roads) ? cloned.roads : [];
   cloned.counters ??= {};
   cloned.counters.road ??= cloned.roads.length + 1;
@@ -215,7 +223,10 @@ export function parseAndValidateSave(rawInput) {
   ensureChronicleState(cloned);
   if (Array.isArray(cloned.neighbors)) {
     cloned.neighbors.forEach((neighbor) => {
+      neighbor.stores ??= {};
+      neighbor.stores.gold = Math.max(0, Math.trunc(neighbor.stores.gold ?? 0));
       neighbor.seedReserve = Math.max(0, Math.trunc(neighbor.seedReserve ?? 0));
+      neighbor.annualIncome ??= { lastPaidYear: null, lastYearBreakdown: null };
       neighbor.roads = Array.isArray(neighbor.roads) ? neighbor.roads : [];
       neighbor.counters ??= {};
       neighbor.counters.road ??= neighbor.roads.length + 1;
