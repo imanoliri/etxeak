@@ -111,7 +111,7 @@ export const STARTING_SCENARIOS = [
       ["p7", "Aznar", "Aldaz", "M", 4, "child", "Unassigned"]
     ]),
     assets: [
-      { id: "a1", type: "field", name: "Valley field", coords: [43.169, -1.859], residenceId: "etxe-1", state: {} },
+      { id: "a1", type: "field", name: "Valley field", coords: [43.174, -1.864], residenceId: "etxe-1", state: {} },
       { id: "a2", type: "pasture", name: "Upper pasture", coords: [43.18, -1.857], residenceId: "etxe-1", state: {} },
       { id: "a3", type: "forest", name: "Beech woodland", coords: [43.177, -1.875], residenceId: "etxe-1", state: {} },
       { id: "a4", type: "forest", name: "River woodland", coords: [43.164, -1.873], residenceId: "etxe-1", state: {} }
@@ -136,7 +136,7 @@ export const STARTING_SCENARIOS = [
       ["p5", "Bela", "Zubia", "M", 2, "child", "Unassigned"]
     ]),
     assets: [
-      { id: "a1", type: "field", name: "North field", coords: [43.139, -2.081], residenceId: "etxe-1", state: {} },
+      { id: "a1", type: "field", name: "North field", coords: [43.138, -2.075], residenceId: "etxe-1", state: {} },
       { id: "a2", type: "field", name: "River field", coords: [43.13, -2.074], residenceId: "etxe-1", state: {} },
       { id: "a3", type: "pasture", name: "Low pasture", coords: [43.141, -2.07], residenceId: "etxe-1", state: {} },
       { id: "a4", type: "mine", name: "Stone working", coords: [43.128, -2.087], residenceId: "etxe-1", state: {} }

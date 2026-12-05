@@ -6,6 +6,7 @@ import { advanceSeason, createGame } from "../src/simulation.js";
 import { exportSavePayload, parseAndValidateSave } from "../src/save.js";
 import {
   getEligibleEtxeHeirs,
+  getEtxeParentCoupleStatus,
   inheritEtxeWithMarriage,
   isEtxeInheritable
 } from "../src/households.js";
@@ -100,4 +101,95 @@ test("inheritEtxeWithMarriage rejects inheritance when etxe lacks capacity", () 
   const result = inheritEtxeWithMarriage(state, mainEtxe.id, "p3", STARTING_SCENARIOS[1], "food");
   assert.equal(result.ok, false);
   assert.match(result.message, /no room/i);
+});
+
+test("opened etxe becomes inheritable when the mother dies while father remains resident", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const mainEtxe = state.residences[0];
+  const father = state.people.find((person) => person.id === "p1");
+  const mother = state.people.find((person) => person.id === "p2");
+  const heir = state.people.find((person) => person.id === "p3");
+
+  mother.alive = false;
+  mother.diedYear = 1101;
+  state.stores.food = 40;
+
+  assert.equal(isEtxeInheritable(state, mainEtxe), true);
+  const status = getEtxeParentCoupleStatus(state, mainEtxe);
+  assert.equal(status.shortReason, "No active mother");
+  assert.match(status.reason, /mother/i);
+
+  const result = inheritEtxeWithMarriage(state, mainEtxe.id, heir.id, STARTING_SCENARIOS[1], "food");
+  assert.equal(result.ok, true);
+  assert.equal(father.residenceId, mainEtxe.id);
+  assert.equal(father.headOfResidenceId, null);
+  assert.equal(heir.headOfResidenceId, mainEtxe.id);
+  assert.equal(result.woman.headOfResidenceId, mainEtxe.id);
+  assert.equal(isEtxeInheritable(state, mainEtxe), false);
+});
+
+test("opened etxe becomes inheritable when both parents die and can be inherited by an heir", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const mainEtxe = state.residences[0];
+  const father = state.people.find((person) => person.id === "p1");
+  const mother = state.people.find((person) => person.id === "p2");
+  const heir = state.people.find((person) => person.id === "p3");
+
+  father.alive = false;
+  mother.alive = false;
+  state.stores.food = 40;
+
+  assert.equal(isEtxeInheritable(state, mainEtxe), true);
+  assert.equal(getEtxeParentCoupleStatus(state, mainEtxe).shortReason, "No living heads");
+
+  const result = inheritEtxeWithMarriage(state, mainEtxe.id, heir.id, STARTING_SCENARIOS[2], "food");
+  assert.equal(result.ok, true);
+  assert.equal(isEtxeInheritable(state, mainEtxe), false);
+});
+
+test("opened etxe becomes inheritable during Winter when mother ages past childbearing years", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const mainEtxe = state.residences[0];
+  const father = state.people.find((person) => person.id === "p1");
+  const mother = state.people.find((person) => person.id === "p2");
+  const heir = state.people.find((person) => person.id === "p3");
+
+  state.date.seasonIndex = 3; // Winter
+  state.stores.food = 100;
+  mother.age = 42;
+  // Deterministic RNG seed that yields no deaths during this single winter turn
+  state.rngState = 123456;
+  assert.equal(isEtxeInheritable(state, mainEtxe), false);
+
+  const summary = advanceSeason(state);
+  assert.equal(mother.alive, true);
+  assert.equal(father.alive, true);
+  assert.equal(mother.age, 43);
+  assert.equal(isEtxeInheritable(state, mainEtxe), true);
+  assert.equal(getEtxeParentCoupleStatus(state, mainEtxe).shortReason, "Ready for next generation");
+  assert.ok(summary.messages.some((msg) => msg.includes("needs an heir")));
+  assert.ok(
+    state.chronicle.events.some(
+      (ev) => ev.category === "household" && ev.text.includes("no longer has an active father and mother")
+    )
+  );
+
+  const result = inheritEtxeWithMarriage(state, mainEtxe.id, heir.id, STARTING_SCENARIOS[1], "food");
+  assert.equal(result.ok, true);
+  assert.equal(father.residenceId, mainEtxe.id);
+  assert.equal(father.headOfResidenceId, null);
+  assert.equal(mother.residenceId, mainEtxe.id);
+  assert.equal(mother.headOfResidenceId, null);
+  assert.equal(isEtxeInheritable(state, mainEtxe), false);
+});
+
+test("opened etxe with active father and childbearing-age mother rejects premature inheritance", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  const mainEtxe = state.residences[0];
+  state.stores.food = 40;
+
+  assert.equal(isEtxeInheritable(state, mainEtxe), false);
+  const result = inheritEtxeWithMarriage(state, mainEtxe.id, "p3", STARTING_SCENARIOS[1], "food");
+  assert.equal(result.ok, false);
+  assert.match(result.message, /active father and mother/i);
 });

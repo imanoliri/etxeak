@@ -164,9 +164,9 @@ A Place can represent:
 
 Places can have coordinates and connections/distances. Access and control are modeled through ownership, customary rights, leases, kinship, obligations, or other campaign-specific mechanisms.
 
-The implemented prototype uses `src/geography.js` as the single campaign-owned geography query boundary. A coordinate deterministically resolves to terrain/land-cover class, elevation, slope, drainage, and any configured mineral deposit. Construction asks this module for a structured suitability verdict and explanation before testing work radius or spending resources. It never infers buildability from OpenTopoMap or OpenStreetMap tiles.
+The implemented prototype uses `src/geography.js` backed by `src/terrain-grid.js` (an offline `192 × 180` SRTM/Terrarium z10 elevation raster at ~350 m resolution covering 100% of `42.88–43.48° N, -2.42 to -1.65° W`) as the single campaign-owned geography query boundary. A coordinate deterministically resolves to terrain/land-cover class (`water`, `valley`, `hillside`, `upland`, `exposed-rock`), real elevation, slope, topographic position, drainage, and any configured mineral deposit. Construction asks this module for a structured suitability verdict and explanation before testing work radius or spending resources. It never infers buildability from OpenTopoMap or OpenStreetMap tiles.
 
-The current Urumea terrain values combine configured valley anchors with deterministic interpolation and are gameplay scaffolding, not reconstructed historical GIS evidence. Mineral deposits are different: their point locations, resource types, active date range, evidence summary, confidence, and source URLs are explicit campaign records. The c.1100 layer currently enables Arditurri (high confidence for medieval iron extraction) and Irugurutzeta (medium confidence for the site's precise medieval attribution within the documented Aiako Harria mining landscape). The small eligibility radius around each source point is still a gameplay abstraction, not a claim about an excavated ore-body boundary.
+The elevation, slope, and Bay of Biscay water boundary come from the offline SRTM DEM raster across the entire map (so all Basque valleys, plains, coastal ports, and hill passes—not just the four starting valleys—are accurately passable and buildable while steep peaks like Ernio and Aiako Harria block roads), while soil/land-cover heuristics outside configured zones remain gameplay scaffolding. Mineral deposits are explicit campaign records: their point locations, resource types, active date range, evidence summary, confidence, and source URLs live in `src/geography.js`. The c.1100 layer currently enables Arditurri (high confidence for medieval iron extraction) and Irugurutzeta (medium confidence for the site's precise medieval attribution within the documented Aiako Harria mining landscape). The small eligibility radius around each source point is still a gameplay abstraction, not a claim about an excavated ore-body boundary.
 
 This boundary is deliberately replaceable by researched raster/vector campaign data later without changing simulation or UI callers. Altitude is context rather than a universal mine threshold; mines require a historically enabled deposit. `evaluateAllMineralDeposits` and `evaluateMineralDepositReach` evaluate active deposit eligibility consistently across the toggleable **Mineral deposits** map layer, the Build panel reach summary, and placement validation (`startProject("mine", ...)`). During placement, the map samples the same query and renders transparent green/red cells with terrain facts and rejection reasons.
 
@@ -374,7 +374,8 @@ Historical change modifies available actions and incentives rather than awarding
 The MVP-0 implementation is deliberately lightweight and framework-free:
 
 - `src/scenarios.js` — data-driven starting families, people, initial resources, and assets;
-- `src/geography.js` — deterministic campaign bounds, landscape/deposit content, coordinate queries, and per-building suitability rules;
+- `src/terrain-grid.js` — offline 192 × 180 SRTM/Terrarium z10 elevation, slope, and TPI raster covering 100% of `CAMPAIGN_BOUNDS`;
+- `src/geography.js` — deterministic campaign bounds, full-map DEM terrain/soil classification, water masking, mineral/port/woodland/pasture content, coordinate queries, and per-building suitability rules;
 - `src/livestock.js` — explicit sheep records, age/life-stage derivation, breeding-pair checks, yearly aging, additions/removals, slaughter yields, and synchronization of the aggregate livestock count;
 - `src/simulation.js` — deterministic seasonal economy, livestock lifecycle orchestration, demography, food-shortage pressure, construction, occupation restoration, and movement;
 - `src/commerce.js` — deterministic resource values, value-based trade quotes, partner production capability, geographic distance, transport cost, distinct trade-year history, and livestock transfers through the livestock domain helpers;
@@ -466,7 +467,7 @@ MVP-0 tracks food shortages across the current calendar year.
 - before declaring a shortage, `resolveConsumption` auto-sacrifices available slaughterable sheep (`slaughterOneForEmergency`) to cover missing food;
 - every season in which household food remains insufficient after emergency slaughter increments yearly shortage pressure;
 - at year end, each shortage season adds age-sensitive mortality risk;
-- each shortage season reduces the annual household birth chance by 5 percentage points from the current 20% prototype baseline, reaching zero after four shortage seasons;
+- each shortage season reduces the annual household birth chance by 8 percentage points from the current 32% prototype baseline, reaching zero after four shortage seasons (normal non-zero seasonal food balance does not penalize births);
 - after annual demography resolves, the yearly shortage counter resets;
 - these are provisional gameplay rates, not final historical calibration.
 
@@ -541,6 +542,8 @@ The wife payment uses the same resource-value system as commerce:
 If livestock is used as payment, the household layer removes explicit animals through the livestock domain helper rather than decrementing only the aggregate number.
 
 On success, the simulation deducts payment, moves the man into the residence, creates the incoming woman as a persistent person, links the spouses, records both head IDs on the residence, marks it opened, and renames it from the two heads' surnames. New opened head couples participate in the same per-residence birth logic as the original household.
+
+Whenever an opened etxe lacks an active resident father and childbearing-age mother (`MOTHER_MIN_BIRTH_AGE`–`MOTHER_MAX_BIRTH_AGE`, currently `18–42`) — whether due to either or both heads dying or aging past childbearing age — `isEtxeInheritable` / `getEtxeParentCoupleStatus` marks the etxe ready for succession (`inheritEtxeWithMarriage`), retaining any surviving former heads as resident elders.
 
 ### Controlled family and etxeak
 

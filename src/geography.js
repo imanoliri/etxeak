@@ -1,6 +1,8 @@
 // Deterministic, campaign-owned geography for the Urumea prototype. Map tiles
 // are presentation only; construction rules query this module.
 
+import { sampleElevationM, sampleSlopePercent, sampleTpiM } from "./terrain-grid.js";
+
 export const CAMPAIGN_BOUNDS = {
   south: 42.88,
   west: -2.42,
@@ -216,26 +218,53 @@ export function getGeographyAt(coords, year = 1100) {
   const forestZone = FOREST_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
   const pastureZone = PASTURE_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
   const portSite = getPortSiteAt(coords);
-  const radialRise = Math.max(0, nearest.distanceKm - nearest.zone.radiusKm * 0.35);
-  const ripple = Math.abs(Math.sin(coords[0] * 173 + coords[1] * 97 + 0.1));
-  const slopePercent = Math.round(Math.min(48, radialRise * 5.2 + ripple * 5));
-  const elevationM = Math.round(nearest.zone.elevationM + radialRise * 72 + ripple * 24);
-  const terrain = deposit ? "exposed-rock" : nearest.distanceKm <= nearest.zone.radiusKm ? "valley" : slopePercent <= 18 ? "hillside" : "upland";
-  const drainage = terrain === "valley" && ripple < 0.12 ? "wet" : "drained";
 
-  const soil = deposit
-    ? "rocky"
-    : forestZone
-      ? "woodland"
-      : pastureZone
-        ? "meadow"
-        : terrain === "valley" && drainage === "wet"
-          ? "meadow"
-          : terrain === "valley"
-            ? "alluvial"
-            : Math.sin(coords[0] * 110 + coords[1] * 95) >= 0
-              ? "meadow"
-              : "woodland";
+  const rawElev = sampleElevationM(coords);
+  const rawSlope = sampleSlopePercent(coords);
+  const tpi = sampleTpiM(coords);
+  const elevationM = Math.round(rawElev);
+  const slopePercent = Math.round(Math.min(60, rawSlope));
+  const isWater = rawElev <= -2 && !portSite;
+
+  let terrain;
+  if (isWater) {
+    terrain = "water";
+  } else if (deposit) {
+    terrain = "exposed-rock";
+  } else if (slopePercent <= 14 && (elevationM <= 220 || tpi <= 20)) {
+    terrain = "valley";
+  } else if (slopePercent <= 25 && elevationM <= 550) {
+    terrain = "hillside";
+  } else {
+    terrain = "upland";
+  }
+
+  const ripple = Math.abs(Math.sin(coords[0] * 173 + coords[1] * 97 + 0.1));
+  const drainage =
+    terrain === "water"
+      ? "water"
+      : terrain === "valley" && elevationM >= 0 && ripple < 0.08
+        ? "wet"
+        : "drained";
+
+  const soil =
+    terrain === "water"
+      ? "water"
+      : deposit
+        ? "rocky"
+        : forestZone
+          ? "woodland"
+          : pastureZone
+            ? "meadow"
+            : terrain === "valley" && drainage === "drained"
+              ? "alluvial"
+              : terrain === "valley" && drainage === "wet"
+                ? "meadow"
+                : terrain === "upland" && elevationM >= 600 && slopePercent <= 24
+                  ? "meadow"
+                  : Math.sin(coords[0] * 45 + coords[1] * 38) + 0.6 * Math.cos(coords[0] * 80 - coords[1] * 65) >= 0
+                    ? "meadow"
+                    : "woodland";
 
   return {
     insideCampaign: true,
@@ -265,49 +294,68 @@ export function getGeographyAt(coords, year = 1100) {
 
 const RULES = {
   etxe: {
-    valid: (land) => land.terrain !== "exposed-rock" && land.drainage !== "wet" && land.slopePercent <= 25,
-    invalidReason: (land) => land.terrain === "exposed-rock" ? "A dwelling cannot be placed on the exposed mineral deposit." : land.drainage === "wet" ? "The ground is too wet for a dwelling." : "The slope is too steep for a dwelling."
+    valid: (land) => land.terrain !== "water" && land.terrain !== "exposed-rock" && land.drainage !== "wet" && land.slopePercent <= 25,
+    invalidReason: (land) =>
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : land.terrain === "exposed-rock"
+          ? "A dwelling cannot be placed on the exposed mineral deposit."
+          : land.drainage === "wet"
+            ? "The ground is too wet for a dwelling."
+            : "The slope is too steep for a dwelling."
   },
   field: {
-    valid: (land) => land.terrain === "valley" && land.drainage === "drained" && land.slopePercent <= 10 && land.soil === "alluvial",
+    valid: (land) => land.terrain === "valley" && land.drainage === "drained" && land.slopePercent <= 14 && land.soil === "alluvial",
     invalidReason: (land) =>
-      land.drainage === "wet"
-        ? "The ground is too wet for a grain field."
-        : land.terrain !== "valley"
-          ? "A field needs arable valley land."
-          : land.soil !== "alluvial"
-            ? "This ground belongs to woodland or grazing meadow rather than crop fields."
-            : "The slope is too steep to clear as a field."
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : land.drainage === "wet"
+          ? "The ground is too wet for a grain field."
+          : land.terrain !== "valley"
+            ? "A field needs arable valley land."
+            : land.soil !== "alluvial"
+              ? "This ground belongs to woodland or grazing meadow rather than crop fields."
+              : "The slope is too steep to clear as a field."
   },
   pasture: {
-    valid: (land) => land.terrain !== "exposed-rock" && land.soil === "meadow" && land.slopePercent <= 28,
+    valid: (land) => land.terrain !== "water" && land.terrain !== "exposed-rock" && land.soil === "meadow" && land.slopePercent <= 28,
     invalidReason: (land) =>
-      land.terrain === "exposed-rock"
-        ? "A pasture cannot be placed on bare rock."
-        : land.slopePercent > 28
-          ? "The slope is too steep for grazing livestock."
-          : land.soil === "alluvial"
-            ? "Rich alluvial valley flats are reserved for grain fields rather than pasture."
-            : "Thick woodland here is suited to forestry rather than open pasture."
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : land.terrain === "exposed-rock"
+          ? "A pasture cannot be placed on bare rock."
+          : land.slopePercent > 28
+            ? "The slope is too steep for grazing livestock."
+            : land.soil === "alluvial"
+              ? "Rich alluvial valley flats are reserved for grain fields rather than pasture."
+              : "Thick woodland here is suited to forestry rather than open pasture."
   },
   forest: {
-    valid: (land) => land.terrain !== "exposed-rock" && land.drainage !== "wet" && land.soil === "woodland" && land.slopePercent <= 34,
+    valid: (land) => land.terrain !== "water" && land.terrain !== "exposed-rock" && land.drainage !== "wet" && land.soil === "woodland" && land.slopePercent <= 34,
     invalidReason: (land) =>
-      land.terrain === "exposed-rock"
-        ? "A woodland cannot be established on bare rock."
-        : land.drainage === "wet"
-          ? "The ground is too wet for timber woodland."
-          : land.slopePercent > 34
-            ? "The crag is too steep for forestry."
-            : "This open valley or meadow ground lacks established woodland soil."
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : land.terrain === "exposed-rock"
+          ? "A woodland cannot be established on bare rock."
+          : land.drainage === "wet"
+            ? "The ground is too wet for timber woodland."
+            : land.slopePercent > 34
+              ? "The crag is too steep for forestry."
+              : "This open valley or meadow ground lacks established woodland soil."
   },
   mine: {
-    valid: (land) => Boolean(land.mineralDeposit) && land.terrain === "exposed-rock",
-    invalidReason: () => "A mine requires rocky terrain with a configured exposed mineral deposit."
+    valid: (land) => land.terrain !== "water" && Boolean(land.mineralDeposit) && land.terrain === "exposed-rock",
+    invalidReason: (land) =>
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : "A mine requires rocky terrain with a configured exposed mineral deposit."
   },
   road: {
-    valid: (land) => land.slopePercent <= 34,
-    invalidReason: () => "The cliff is too steep for a road."
+    valid: (land) => land.terrain !== "water" && land.slopePercent <= 34,
+    invalidReason: (land) =>
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : "The cliff is too steep for a road."
   },
   port: {
     valid: (land) => Boolean(land.portSite),

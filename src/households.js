@@ -1,5 +1,7 @@
 import {
   ETXE_CAPACITY,
+  MOTHER_MAX_BIRTH_AGE,
+  MOTHER_MIN_BIRTH_AGE,
   WORK_AGE,
   canWork,
   getLivingPeople,
@@ -52,16 +54,81 @@ export function getEligibleEtxeFounders(state) {
   return getLivingPeople(state).filter((person) => validateEtxeFounder(person).ok);
 }
 
-export function isEtxeInheritable(state, residenceOrId) {
+export function getEtxeParentCoupleStatus(state, residenceOrId) {
   const residence =
     typeof residenceOrId === "string"
       ? (state?.residences ?? []).find((entry) => entry.id === residenceOrId)
       : residenceOrId;
-  if (!residence || !residence.opened) return false;
+  if (!residence || !residence.opened) {
+    return {
+      opened: false,
+      active: false,
+      inheritable: false,
+      reason: null,
+      shortReason: null,
+      father: null,
+      mother: null
+    };
+  }
+
   const heads = (residence.headPersonIds ?? [])
     .map((id) => (state?.people ?? []).find((person) => person.id === id))
     .filter(Boolean);
-  return !heads.some((person) => person.alive && person.sex === "M");
+
+  const livingFather =
+    heads.find((person) => person.alive && person.sex === "M" && person.residenceId === residence.id) ??
+    null;
+  const livingMother =
+    heads.find((person) => person.alive && person.sex === "F" && person.residenceId === residence.id) ??
+    null;
+  const activeMother =
+    livingMother &&
+    livingMother.age >= MOTHER_MIN_BIRTH_AGE &&
+    livingMother.age <= MOTHER_MAX_BIRTH_AGE
+      ? livingMother
+      : null;
+
+  if (livingFather && activeMother) {
+    return {
+      opened: true,
+      active: true,
+      inheritable: false,
+      reason: null,
+      shortReason: null,
+      father: livingFather,
+      mother: activeMother
+    };
+  }
+
+  let reason;
+  let shortReason;
+  if (!livingFather && !livingMother) {
+    reason = `Both household heads of ${residence.name} are gone.`;
+    shortReason = "No living heads";
+  } else if (!livingFather) {
+    reason = `The father of ${residence.name} is gone, so no more children can be born here.`;
+    shortReason = "No active father";
+  } else if (!livingMother) {
+    reason = `The mother of ${residence.name} is gone, so no more children can be born here.`;
+    shortReason = "No active mother";
+  } else {
+    reason = `The parents of ${residence.name} are past childbearing age, so the house is ready for the next generation.`;
+    shortReason = "Ready for next generation";
+  }
+
+  return {
+    opened: true,
+    active: false,
+    inheritable: true,
+    reason,
+    shortReason,
+    father: livingFather,
+    mother: activeMother
+  };
+}
+
+export function isEtxeInheritable(state, residenceOrId) {
+  return getEtxeParentCoupleStatus(state, residenceOrId).inheritable;
 }
 
 export function getEligibleEtxeHeirs(state, residenceId) {
@@ -277,7 +344,7 @@ export function inheritEtxeWithMarriage(
   if (!residence) return { ok: false, message: "Etxe not found." };
   if (!residence.opened) return { ok: false, message: "That etxe has not been opened yet." };
   if (!isEtxeInheritable(state, residence)) {
-    return { ok: false, message: `${residence.name} already has a living male head.` };
+    return { ok: false, message: `${residence.name} already has an active father and mother.` };
   }
 
   const man = getLivingPeople(state).find((person) => person.id === manId);
@@ -502,6 +569,7 @@ export function getEtxeHouseholdSummary(state, residenceId) {
     .map((personId) => living.find((person) => person.id === personId))
     .filter(Boolean);
 
+  const status = getEtxeParentCoupleStatus(state, residence);
   return {
     residence,
     residents,
@@ -509,7 +577,9 @@ export function getEtxeHouseholdSummary(state, residenceId) {
     capacity: residence.capacity ?? ETXE_CAPACITY,
     population: residents.length,
     opened: Boolean(residence.opened),
-    inheritable: isEtxeInheritable(state, residence),
+    inheritable: status.inheritable,
+    inheritanceReason: status.reason,
+    inheritanceShortReason: status.shortReason,
     generation: residence.generation ?? 1
   };
 }

@@ -2,6 +2,7 @@ import {
   BUILD_TYPES,
   ETXE_WORK_RADIUS_KM,
   WORK_AGE,
+  annualBirthChance,
   canAfford,
   getCurrentSeason,
   getLivingPeople,
@@ -358,7 +359,15 @@ export function openFamilyPanel(state, handlers, options = {}) {
 
   let selectedRosterHtml = '<p class="muted">No etxeak recorded.</p>';
   if (selectedSummary) {
-    const { residence, residents, capacity, population, opened, inheritable } = selectedSummary;
+    const {
+      residence,
+      residents,
+      capacity,
+      population,
+      opened,
+      inheritable,
+      inheritanceShortReason
+    } = selectedSummary;
     const rosterRows = residents.length
       ? residents.map((person) => personRow(state, person)).join("")
       : `<p class="muted">${opened ? "No current living residents in this etxe." : "Built, not yet opened. Open this etxe with a founding couple so people can live here."}</p>`;
@@ -373,7 +382,7 @@ export function openFamilyPanel(state, handlers, options = {}) {
           <strong>${residence.name}</strong>
           <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
         </div>
-        <span class="muted">Founded ${residence.foundedYear}${inheritable ? " · Male head passed away" : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
+        <span class="muted">Founded ${residence.foundedYear}${inheritable ? ` · ${inheritanceShortReason ?? "Needs heir"}` : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
         ${openAction}
       </div>
       <div class="etxe-roster-list">${rosterRows}</div>
@@ -948,7 +957,7 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     ? `<section class="panel-section">
         <div class="inheritance-callout">
           <strong>Succession needed</strong>
-          <span class="muted">The male head of ${residence.name} has died. ${heirsAvailable > 0 ? "Arrange inheritance so an heir and wife can carry on the etxe." : "No eligible unmarried working-age man is available yet."}</span>
+          <span class="muted">${summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`} ${heirsAvailable > 0 ? "Arrange inheritance so an heir and wife can carry on the etxe." : "No eligible unmarried working-age man is available yet."}</span>
           ${heirsAvailable > 0 ? `<button type="button" class="primary wide" data-start-inheritance="${residence.id}">Arrange inheritance</button>` : ""}
         </div>
       </section>`
@@ -980,12 +989,20 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
         .join("")
     : `<p class="muted">No fields, forests, pastures, mines, or ports within ${ETXE_WORK_RADIUS_KM} km yet.</p>`;
 
+  const shortages = state.foodSecurity?.shortageSeasonsThisYear ?? 0;
+  const birthChancePct = Math.round(annualBirthChance(shortages) * 100);
+  const capacityStatusLine = summary?.inheritable
+    ? "No births until inheritance is arranged"
+    : sortedResidents.length >= capacity
+      ? "Full — no births or additional residents"
+      : `${capacity - sortedResidents.length} spaces · ${birthChancePct}% birth chance/yr${shortages > 0 ? ` (${shortages} hunger season${shortages === 1 ? "" : "s"})` : ""}`;
+
   setMarriagePanelMode(false);
   els.panelContent.innerHTML = `
     <section class="panel-section">
       <div class="etxe-capacity-card">
         <strong>👥 ${sortedResidents.length}/${capacity}</strong>
-        <span>${sortedResidents.length >= capacity ? "Full — no births or additional residents" : `${capacity - sortedResidents.length} spaces available`}</span>
+        <span>${capacityStatusLine}</span>
         <small>Gen ${summary?.generation ?? 1} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
       </div>
     </section>
