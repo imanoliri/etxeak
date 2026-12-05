@@ -35,7 +35,7 @@ The UI should preview suitability with transparent map overlays and explain why 
 
 ## 4. Historical institutions and change
 
-Add historically timed institutions, technologies, markets, obligations, conflicts, environmental pressures, and opportunities. These systems should change household choices rather than form a linear upgrade tree.
+Add historically timed institutions, technologies, markets, obligations, conflicts, environmental pressures, and opportunities. These systems should change household choices rather than form a linear upgrade tree. Note: standalone MVP-0 baseline gold payouts from completed ports (`#64`) remain distinct from the broader Era 3 `hiriak` / gold economy (`#53`) and Era 4 ocean-expedition design (`#13`).
 
 ## 5. Additional regions and periods
 

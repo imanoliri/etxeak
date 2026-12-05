@@ -106,6 +106,7 @@ const RESOURCE_EMOJI = {
   wood: "🪵",
   stone: "🪨",
   livestock: "🐑",
+  gold: "🪙",
   people: "👥",
   etxeak: "🏠"
 };
@@ -315,6 +316,7 @@ export function renderHud(state, seasonSummary = null, options = {}) {
     { key: "wood", icon: "🪵", label: "Wood", value: state.stores.wood },
     { key: "stone", icon: "🪨", label: "Stone", value: state.stores.stone },
     { key: "livestock", icon: "🐑", label: "Animals", value: state.stores.livestock },
+    { key: "gold", icon: "🪙", label: "Gold", value: state.stores?.gold ?? 0 },
     { key: "people", icon: "👥", label: "People", value: occupancy.label },
     { key: "etxeak", icon: "🏠", label: "Etxeak", value: state.residences.length }
   ];
@@ -1887,7 +1889,9 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
           ? "Woodlands"
           : breakdown.key === "stone"
             ? "Mines"
-            : "Pastures";
+            : breakdown.key === "gold"
+              ? "Completed ports"
+              : "Pastures";
     const workersTitle =
       breakdown.key === "food"
         ? "Farmers"
@@ -1904,24 +1908,31 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
               ? relatedEtxeak
                   .map(
                     (etxe) =>
-                      `<button type="button" class="resource-chip" data-open-etxe="${etxe.id}">${etxe.name} (${etxe.distanceKm.toFixed(1)} km)</button>`
+                      `<button type="button" class="resource-chip" data-open-etxe="${etxe.id}">${etxe.name}${etxe.distanceKm > 0 ? ` (${etxe.distanceKm.toFixed(1)} km)` : ""}</button>`
                   )
                   .join("")
               : '<span class="muted">None within 1.5 km</span>';
 
-            const displayedWorkers = activeWorkers.length > 0 ? activeWorkers : reachableWorkers;
-            const workersLabel = activeWorkers.length > 0 ? "Worked by:" : "Reachable workers:";
-            const workerChips = displayedWorkers.length
-              ? displayedWorkers
-                  .map((person) => {
-                    const occLabel =
-                      person.occupation === "Auto"
-                        ? `Auto → ${breakdown.occupation}`
-                        : person.occupation;
-                    return `<button type="button" class="resource-chip" data-open-person="${person.id}">${person.givenName} (${occLabel})</button>`;
-                  })
-                  .join("")
-              : `<span class="muted">No reachable ${breakdown.occupation}</span>`;
+            let workerGroupHtml = "";
+            if (breakdown.occupation) {
+              const displayedWorkers = activeWorkers.length > 0 ? activeWorkers : reachableWorkers;
+              const workersLabel = activeWorkers.length > 0 ? "Worked by:" : "Reachable workers:";
+              const workerChips = displayedWorkers.length
+                ? displayedWorkers
+                    .map((person) => {
+                      const occLabel =
+                        person.occupation === "Auto"
+                          ? `Auto → ${breakdown.occupation}`
+                          : person.occupation;
+                      return `<button type="button" class="resource-chip" data-open-person="${person.id}">${person.givenName} (${occLabel})</button>`;
+                    })
+                    .join("")
+                : `<span class="muted">No reachable ${breakdown.occupation}</span>`;
+              workerGroupHtml = `<div class="resource-chip-group">
+                <span class="muted">${workersLabel}</span>
+                <div class="resource-chip-row">${workerChips}</div>
+              </div>`;
+            }
 
             return `<div class="resource-site-card">
               <div class="etxe-head">
@@ -1929,13 +1940,10 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
                 <span class="resource-status-pill is-${statusTone}">${statusLabel}</span>
               </div>
               <div class="resource-chip-group">
-                <span class="muted">Related etxeak:</span>
+                <span class="muted">${breakdown.key === "gold" ? "Owning etxe:" : "Related etxeak:"}</span>
                 <div class="resource-chip-row">${etxeChips}</div>
               </div>
-              <div class="resource-chip-group">
-                <span class="muted">${workersLabel}</span>
-                <div class="resource-chip-row">${workerChips}</div>
-              </div>
+              ${workerGroupHtml}
             </div>`;
           })
           .join("")
@@ -1974,6 +1982,25 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
         </section>`
       : "";
 
+    const annualBreakdownHtml =
+      breakdown.key === "gold" && breakdown.annualBreakdown
+        ? `<section class="panel-section">
+            <h3>Annual rollover (${breakdown.annualBreakdown.year})</h3>
+            <div class="etxe-roster-card">
+              <span>Completed ports: +${breakdown.annualBreakdown.ports} gold</span>
+              <strong>Total credited: +${breakdown.annualBreakdown.total} gold</strong>
+            </div>
+          </section>`
+        : "";
+
+    const bottomSectionHtml =
+      breakdown.key === "gold"
+        ? annualBreakdownHtml
+        : `<section class="panel-section">
+            <h3>${workersTitle} (${breakdown.workers.length})</h3>
+            <div class="resource-worker-list">${workersHtml}</div>
+          </section>`;
+
     els.panelContent.innerHTML = `
       ${metricsHtml}
       <section class="panel-section">
@@ -1981,10 +2008,7 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
         ${sitesHtml}
       </section>
       ${projectsHtml}
-      <section class="panel-section">
-        <h3>${workersTitle} (${breakdown.workers.length})</h3>
-        <div class="resource-worker-list">${workersHtml}</div>
-      </section>
+      ${bottomSectionHtml}
     `;
   }
 

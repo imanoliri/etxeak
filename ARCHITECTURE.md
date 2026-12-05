@@ -454,7 +454,7 @@ Builder is treated as a temporary assignment when it replaces another occupation
 
 ### Port construction
 
-Open-sea ports (`BUILD_TYPES.port`) cost 12 wood and 8 stone and require 6 Builder work. `src/geography.js` defines `PORT_SITES` (predefined real open-sea locations such as San Sebastián and Getaria, separated from future era unlocks); `evaluateBuildSite("port", ...)` rejects any unlisted coast, river, or inland location. Completed ports waive commerce transport food costs only when both trading families possess a completed port (`hasCompletedPort`), leaving barter values and quantities untouched.
+Open-sea ports (`BUILD_TYPES.port`) cost 12 wood and 8 stone and require 6 Builder work. `src/geography.js` defines `PORT_SITES` (predefined real open-sea locations such as San Sebastián and Getaria, separated from future era unlocks); `evaluateBuildSite("port", ...)` rejects any unlisted coast, river, or inland location. Completed ports waive commerce transport food costs only when both trading families possess a completed port (`hasCompletedPort`) and credit **1 gold per in-game year** per completed owned port at Winter rollover (`resolveAnnualGoldIncome`, guarded by `annualIncome.lastPaidYear` against save/load double payout; standalone from later Era 3 `#53` and Era 4 `#13` designs).
 
 ### Mine construction
 

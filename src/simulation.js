@@ -108,8 +108,9 @@ export function createGame(scenario, options = {}) {
     placeName: scenario.placeName,
     date: { year: 1100, seasonIndex: 0 },
     rngState: scenario.seed >>> 0,
-    stores: clone(scenario.stores),
+    stores: { ...clone(scenario.stores), gold: Math.max(0, Math.trunc(scenario.stores?.gold ?? 0)) },
     seedReserve: 0,
+    annualIncome: { lastPaidYear: null, lastYearBreakdown: null },
     commerce: { tradeYearsByPartner: {} },
     foodSecurity: { shortageSeasonsThisYear: 0, shortageFoodThisYear: 0 },
     people: clone(scenario.people),
@@ -702,6 +703,7 @@ export function advanceSeason(state, options = {}) {
 
   if (completedSeason === "Winter") {
     resolveAnnualLivestockAging(state, messages);
+    resolveAnnualGoldIncome(state, messages, completedYear);
     state.date.year += 1;
     state.date.seasonIndex = 0;
     resolveAnnualDemography(state, messages);
@@ -740,9 +742,46 @@ function captureHudResources(state) {
     wood: state.stores.wood,
     stone: state.stores.stone,
     livestock: state.stores.livestock,
+    gold: Math.max(0, Math.trunc(state.stores?.gold ?? 0)),
     people: getPopulation(state),
     etxeak: state.residences.length
   };
+}
+
+export function resolveAnnualGoldIncome(state, messages = [], payoutYear = state?.date?.year ?? 1100) {
+  if (!state) return 0;
+  state.stores ??= {};
+  state.stores.gold = Math.max(0, Math.trunc(state.stores.gold ?? 0));
+  state.annualIncome ??= { lastPaidYear: null, lastYearBreakdown: null };
+  if (state.annualIncome.lastPaidYear === payoutYear) {
+    return 0;
+  }
+
+  const completedPorts = (state.assets ?? []).filter((asset) => asset.type === "port");
+  const portGold = completedPorts.length;
+  const totalGold = portGold;
+
+  state.stores.gold += totalGold;
+  state.annualIncome.lastPaidYear = payoutYear;
+  state.annualIncome.lastYearBreakdown = {
+    year: payoutYear,
+    ports: portGold,
+    portNames: completedPorts.map((asset) => asset.name),
+    total: totalGold
+  };
+
+  if (portGold > 0) {
+    const text = `Annual port income (${payoutYear}): +${portGold} gold from ${portGold} completed port${portGold === 1 ? "" : "s"}.`;
+    messages.push(text);
+    recordChronicleEvent(state, {
+      category: "trade",
+      year: payoutYear,
+      seasonIndex: 3,
+      text
+    });
+  }
+
+  return totalGold;
 }
 
 function toTitleLabel(text) {

@@ -28,7 +28,7 @@ Implemented on the current MVP-0 branch:
 - explicit sheep records with age and sex, spring reproduction, yearly aging, age classes, and age-dependent slaughter yields;
 - deterministic annual aging, simple births, and deaths;
 - resource HUD, seasonal summaries, and a continuously rotating 360° seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
-- construction projects for new etxeak, roads (`14 wood`, using explicit two-step start-and-endpoint placement from an existing etxe, road endpoint, road interior/junction, or planned road endpoint—rejecting unconnected free-ground starts and allowing Reselect start / Cancel without spending wood, plus `Shift` chaining—so Builders construct each stage in order and expand where you can build without extending productive worker reach), alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports;
+- construction projects for new etxeak, roads (`14 wood`, using explicit two-step start-and-endpoint placement from an existing etxe, road endpoint, road interior/junction, or planned road endpoint—rejecting unconnected free-ground starts and allowing Reselect start / Cancel without spending wood, plus `Shift` chaining—so Builders construct each stage in order and expand where you can build without extending productive worker reach), alluvial fields, meadow/upland pastures (requiring at least 2 animals), woodlands in forested zones, rocky-terrain mines across 8 named districts, and predefined open-sea ports (each completed owned port yields **1 gold per in-game year** at Winter annual rollover in addition to waiving port-to-port trade transport food);
 - removing player-owned built roads or demolishing player-owned buildings/active projects (`src/demolition.js`), with map target highlighting, consequence previews, strict ownership checks, explicit blocking of occupied or last-remaining etxeak, and clean updates to road connectivity, worker auto-assignments, port trade waivers, and chained project references;
 - a deterministic full-map campaign geography layer (`src/terrain-grid.js` + `src/geography.js`) backed by an offline real SRTM/Terrarium DEM elevation, slope, and topographic-position raster covering 100% of `42.88–43.48° N, 2.42–1.65° W`, with real Bay of Biscay water masking, differentiated terrain and soil classes (`alluvial` vs `meadow` vs `woodland` vs `rocky` vs `water`), and historically grounded mineral-deposit data for every map coordinate;
 - Builder labour progressing projects over multiple seasons, with automatic return to the worker's previous occupation when no projects remain;
@@ -244,6 +244,7 @@ At minimum, the simulation should support enough resource flow to make seasonal 
 - food;
 - seed/planting reserves where required;
 - livestock;
+- gold (`🪙`, earned at annual rollover from completed ports — `1 gold/yr` per completed owned port — as a standalone MVP-0 baseline distinct from later Era 3 hiriak/bureaucracy `#53` and Era 4 expedition routes `#13`);
 - construction materials;
 - outputs required by enabled productive assets.
 

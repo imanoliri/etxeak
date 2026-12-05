@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { STARTING_SCENARIOS } from "../src/scenarios.js";
+import { PORT_SITES } from "../src/geography.js";
+import {
+  advanceSeason,
+  createGame,
+  resolveAnnualGoldIncome,
+  setOccupation,
+  startProject
+} from "../src/simulation.js";
+import { parseAndValidateSave, serializeSave } from "../src/save.js";
+import { buildResourceBreakdown } from "../src/resource-view.js";
+
+test("completed ports award 1 gold per year at winter rollover, stacking across ports and ignoring unfinished ports", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  assert.equal(state.stores.gold, 0);
+
+  // Year 1100 with no ports -> 0 gold
+  for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
+  assert.equal(state.date.year, 1101);
+  assert.equal(state.stores.gold, 0);
+
+  // Unfinished port project -> still 0 gold at rollover
+  state.stores.wood = 40;
+  state.stores.stone = 40;
+  state.residences[0].coords = [...PORT_SITES[0].center];
+  const proj = startProject(state, "port", PORT_SITES[0].center);
+  assert.equal(proj.ok, true);
+  for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
+  assert.equal(state.date.year, 1102);
+  assert.equal(state.stores.gold, 0);
+
+  // Complete port 1 -> pays +1 gold at 1102 winter rollover
+  setOccupation(state, "p3", "Builder");
+  proj.project.workRequired = 1;
+  advanceSeason(state, { advanceNeighbors: false }); // Spring 1102 completes port 1
+  assert.equal(state.assets.filter((a) => a.type === "port").length, 1);
+
+  for (let i = 0; i < 3; i += 1) advanceSeason(state, { advanceNeighbors: false }); // Summer, Autumn, Winter 1102
+  assert.equal(state.date.year, 1103);
+  assert.equal(state.stores.gold, 1);
+  assert.equal(state.annualIncome.lastYearBreakdown.ports, 1);
+
+  // Add second completed port -> pays +2 gold at 1103 winter rollover (total 3)
+  state.assets.push({
+    id: "a-port-2",
+    type: "port",
+    name: "Getaria Port",
+    coords: PORT_SITES[1].center,
+    residenceId: "etxe-1",
+    portSiteId: PORT_SITES[1].id,
+    state: {}
+  });
+  for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
+  assert.equal(state.date.year, 1104);
+  assert.equal(state.stores.gold, 3);
+  assert.equal(state.annualIncome.lastYearBreakdown.ports, 2);
+
+  // Resource breakdown surfaces gold balance, completed ports, and annual payout
+  const breakdown = buildResourceBreakdown(state, "gold");
+  assert.equal(breakdown.title, "Gold");
+  assert.equal(breakdown.sites.length, 2);
+  assert.equal(breakdown.metrics[0].value, "3");
+});
+
+test("annual gold payout does not double-pay across save/load around rollover and upgrades legacy saves", () => {
+  const state = createGame(STARTING_SCENARIOS[0]);
+  state.assets.push({
+    id: "a-port-1",
+    type: "port",
+    name: "San Sebastián Port",
+    coords: PORT_SITES[0].center,
+    residenceId: "etxe-1",
+    portSiteId: PORT_SITES[0].id,
+    state: {}
+  });
+
+  // Advance Spring, Summer, Autumn -> Winter 1100
+  for (let i = 0; i < 3; i += 1) advanceSeason(state, { advanceNeighbors: false });
+  assert.equal(state.date.seasonIndex, 3);
+  // Advance Winter -> pays 1100 rollover -> Spring 1101
+  advanceSeason(state, { advanceNeighbors: false });
+  assert.equal(state.date.year, 1101);
+  assert.equal(state.stores.gold, 1);
+
+  const savedJson = serializeSave(state);
+  const reloaded = parseAndValidateSave(savedJson);
+  assert.equal(reloaded.ok, true);
+  assert.equal(reloaded.state.stores.gold, 1);
+  assert.equal(reloaded.state.annualIncome.lastPaidYear, 1100);
+
+  // Re-invoking payout for 1100 must NOT pay twice
+  assert.equal(resolveAnnualGoldIncome(reloaded.state, [], 1100), 0);
+  assert.equal(reloaded.state.stores.gold, 1);
+
+  // Legacy save missing stores.gold and annualIncome loads cleanly with gold: 0
+  const legacyObj = JSON.parse(savedJson);
+  delete legacyObj.state.stores.gold;
+  delete legacyObj.state.annualIncome;
+  const legacyLoaded = parseAndValidateSave(JSON.stringify(legacyObj));
+  assert.equal(legacyLoaded.ok, true);
+  assert.equal(legacyLoaded.state.stores.gold, 0);
+});
