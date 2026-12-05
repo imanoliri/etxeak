@@ -548,7 +548,8 @@ export function startProject(state, type, coords, options = {}) {
     );
     if (nearbyPartner) {
       if (explicitRoadStart) {
-        if (haversineKm(explicitRoadStart.coords, nearbyPartner.center) <= definition.maxDistanceKm) {
+        const distFromStartToPartner = haversineKm(explicitRoadStart.coords, nearbyPartner.center);
+        if (distFromStartToPartner >= 0.04 && distFromStartToPartner <= definition.maxDistanceKm) {
           targetCoords = [...nearbyPartner.center];
         }
       } else {
@@ -1017,6 +1018,20 @@ function resolveProjects(state, messages, activities, effectiveOccupations = nul
 
   if (state.projects.length === 0) {
     restoreIdleBuilders(state, messages);
+  }
+}
+
+export function syncWorkersAfterStructureChange(state) {
+  if (!state) return;
+  const messages = [];
+  if ((state.projects ?? []).length === 0) {
+    restoreIdleBuilders(state, messages);
+  }
+  const autoPreview = previewAutoOccupations(state);
+  for (const person of getLivingPeople(state)) {
+    if (canWork(person) && person.occupation === "Auto") {
+      person.autoOccupation = autoPreview.get(person.id) ?? null;
+    }
   }
 }
 

@@ -51,6 +51,7 @@ import {
 } from "./chronicles.js";
 import { buildResourceBreakdown, getPeopleOccupancy } from "./resource-view.js";
 import { formatFullName, formatShortName, getPersonSurnames } from "./names.js";
+import { inspectBuildingDemolition, inspectRoadRemoval } from "./demolition.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -1081,7 +1082,21 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       <p class="muted">Fields, forests, pastures, mines, and ports residents here can reach and work.</p>
       ${landHtml}
     </section>
+    ${renderDemolitionSection(
+      inspectBuildingDemolition(state, "residence", residence.id),
+      "Demolish etxe",
+      "Confirm demolish etxe",
+      `residence:${residence.id}`,
+      Boolean(options.confirmingDemolition)
+    )}
   `;
+
+  wireDemolitionActions(
+    handlers,
+    () => handlers.onRequestConfirm?.("residence", residence.id, inspectBuildingDemolition(state, "residence", residence.id)),
+    () => handlers.onCancelConfirm?.("residence", residence.id),
+    () => handlers.onDemolish?.("residence", residence.id)
+  );
 
   els.panelContent.querySelector("[data-start-inheritance]")?.addEventListener("click", () => {
     handlers.onStartInheritance?.(residence.id);
@@ -1664,10 +1679,112 @@ export function openSavePanel(state, handlers = {}, options = {}) {
   els.sidePanel.classList.remove("is-hidden");
 }
 
-export function openAssetPanel(state, assetId) {
+function renderDemolitionSection(inspection, actionLabel, confirmLabel, targetKey, confirming) {
+  if (!inspection) return "";
+  if (!inspection.ok) {
+    return `
+      <section class="panel-section">
+        <div class="demolition-box is-blocked">
+          <strong>${actionLabel}</strong>
+          <span class="muted">${inspection.message}</span>
+        </div>
+      </section>
+    `;
+  }
+  const consequencesHtml = (inspection.consequences ?? [])
+    .map((line) => `<li>${line}</li>`)
+    .join("");
+  if (confirming) {
+    return `
+      <section class="panel-section">
+        <div class="demolition-box is-confirming">
+          <strong>Confirm ${actionLabel.toLowerCase()}</strong>
+          <ul class="demolition-consequences">${consequencesHtml}</ul>
+          <div class="demolition-actions">
+            <button type="button" class="danger-btn" data-confirm-demolish="${targetKey}">${confirmLabel}</button>
+            <button type="button" class="ghost-btn" data-cancel-demolish>Cancel</button>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+  return `
+    <section class="panel-section">
+      <div class="demolition-box">
+        <button type="button" class="danger-outline wide" data-request-demolish="${targetKey}">${actionLabel}</button>
+      </div>
+    </section>
+  `;
+}
+
+function wireDemolitionActions(handlers, onRequest, onCancel, onConfirm) {
+  els.panelContent.querySelector("[data-request-demolish]")?.addEventListener("click", () => {
+    onRequest?.();
+  });
+  els.panelContent.querySelector("[data-cancel-demolish]")?.addEventListener("click", () => {
+    onCancel?.();
+  });
+  els.panelContent.querySelector("[data-confirm-demolish]")?.addEventListener("click", () => {
+    onConfirm?.();
+  });
+}
+
+export function openRoadPanel(state, roadId, handlers = {}, options = {}) {
+  setMarriagePanelMode(false);
+  const road = (state.roads ?? []).find((entry) => entry.id === roadId);
+  if (!road) return false;
+  const inspection = inspectRoadRemoval(state, roadId);
+  els.panelKicker.textContent = "ROAD";
+  els.panelTitle.textContent = `Road (${road.lengthKm ?? "?"} km)`;
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <div class="asset-row">
+        <strong>Completed road segment</strong>
+        <span class="muted">Length: ${road.lengthKm ?? "?"} km · Extends builder placement reach and links connected sites.</span>
+      </div>
+    </section>
+    ${renderDemolitionSection(inspection, "Remove road", "Confirm remove road", `road:${road.id}`, Boolean(options.confirming))}
+  `;
+  wireDemolitionActions(
+    handlers,
+    () => handlers.onRequestConfirm?.("road", road.id, inspection),
+    () => handlers.onCancelConfirm?.("road", road.id),
+    () => handlers.onRemoveRoad?.(road.id)
+  );
+  els.sidePanel.classList.remove("is-hidden");
+  return true;
+}
+
+export function openProjectPanel(state, projectId, handlers = {}, options = {}) {
+  setMarriagePanelMode(false);
+  const project = (state.projects ?? []).find((entry) => entry.id === projectId);
+  if (!project) return false;
+  const inspection = inspectBuildingDemolition(state, "project", project.id);
+  els.panelKicker.textContent = "CONSTRUCTION";
+  els.panelTitle.textContent = project.name;
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <div class="asset-row">
+        <strong>${project.name}</strong>
+        <span class="muted">Progress: ${project.progress}/${project.workRequired} work</span>
+      </div>
+    </section>
+    ${renderDemolitionSection(inspection, "Cancel project", "Confirm cancel project", `project:${project.id}`, Boolean(options.confirming))}
+  `;
+  wireDemolitionActions(
+    handlers,
+    () => handlers.onRequestConfirm?.("project", project.id, inspection),
+    () => handlers.onCancelConfirm?.("project", project.id),
+    () => handlers.onDemolish?.("project", project.id)
+  );
+  els.sidePanel.classList.remove("is-hidden");
+  return true;
+}
+
+export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
   setMarriagePanelMode(false);
   const asset = state.assets.find((entry) => entry.id === assetId);
-  if (!asset) return;
+  if (!asset) return false;
 
   const residence = state.residences.find((entry) => entry.id === asset.residenceId);
   els.panelKicker.textContent = asset.type;
@@ -1678,6 +1795,7 @@ export function openAssetPanel(state, assetId) {
     const fieldCount = state.assets.filter((entry) => entry.type === "field").length;
     detail = `Sown: ${asset.state.sown ? "yes" : "no"} · Tended: ${asset.state.tended ? "yes" : "no"} · Seed reserve: ${state.seedReserve ?? 0}/${fieldCount}`;
   }
+  const inspection = inspectBuildingDemolition(state, "asset", asset.id);
 
   els.panelContent.innerHTML = `
     <section class="panel-section">
@@ -1687,8 +1805,16 @@ export function openAssetPanel(state, assetId) {
         ${detail ? `<span class="muted">${detail}</span>` : ""}
       </div>
     </section>
+    ${renderDemolitionSection(inspection, "Demolish building", "Confirm demolish", `asset:${asset.id}`, Boolean(options.confirming))}
   `;
+  wireDemolitionActions(
+    handlers,
+    () => handlers.onRequestConfirm?.("asset", asset.id, inspection),
+    () => handlers.onCancelConfirm?.("asset", asset.id),
+    () => handlers.onDemolish?.("asset", asset.id)
+  );
   els.sidePanel.classList.remove("is-hidden");
+  return true;
 }
 
 export function openResourcePanel(state, resourceKey, handlers = {}, seasonSummary = null) {

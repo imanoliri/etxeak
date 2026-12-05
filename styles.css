@@ -2585,6 +2585,48 @@ iframe[title="Powered by Netlify"] {
   color: #64141b;
 }
 
+.demolition-box {
+  display: grid;
+  gap: 8px;
+  border: 1px solid rgba(23, 38, 31, 0.14);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.demolition-box.is-confirming {
+  border-color: rgba(165, 48, 37, 0.48);
+  background: rgba(253, 236, 233, 0.9);
+}
+
+.demolition-box.is-blocked {
+  background: rgba(248, 246, 239, 0.8);
+}
+
+.demolition-consequences {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  display: grid;
+  gap: 4px;
+}
+
+.demolition-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.danger-btn {
+  background: #a53025 !important;
+  border-color: #842219 !important;
+  color: #fffaf5 !important;
+}
+
+.danger-outline {
+  border-color: rgba(165, 48, 37, 0.45) !important;
+  color: #8a241b !important;
+}
+
 .inheritance-callout {
   display: grid;
   gap: 7px;

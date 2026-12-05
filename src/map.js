@@ -583,11 +583,51 @@ export function clearActiveGameLayers(mapContext) {
   mapContext.otherFamiliesLayer.clearLayers();
   mapContext.depositsLayer.clearLayers();
   mapContext.portsLayer.clearLayers();
+  mapContext.previewLayer.clearLayers();
   mapContext.commerceLayer.clearLayers();
   mapContext.placementLayer.clearLayers();
   mapContext.isPlacing = false;
   mapContext.map.getContainer?.()?.classList.remove("is-placing");
   mapContext.map.closePopup?.();
+}
+
+export function clearRemovalHighlight(mapContext) {
+  mapContext?.previewLayer?.clearLayers();
+}
+
+export function highlightRemovalTarget(mapContext, target) {
+  if (!mapContext?.previewLayer) return;
+  mapContext.previewLayer.clearLayers();
+  if (!target?.coords) return;
+
+  if (Array.isArray(target.coords[0])) {
+    window.L.polyline(target.coords, {
+      pane: "roadsPane",
+      color: "#b53328",
+      weight: 16,
+      opacity: 0.45,
+      interactive: false
+    }).addTo(mapContext.previewLayer);
+    window.L.polyline(target.coords, {
+      pane: "roadsPane",
+      color: "#ffd966",
+      weight: 8,
+      opacity: 0.92,
+      dashArray: "8 6",
+      interactive: false
+    }).addTo(mapContext.previewLayer);
+    return;
+  }
+
+  window.L.circleMarker(target.coords, {
+    radius: 26,
+    color: "#b53328",
+    weight: 3,
+    dashArray: "5 4",
+    fillColor: "#e35d4b",
+    fillOpacity: 0.25,
+    interactive: false
+  }).addTo(mapContext.previewLayer);
 }
 
 export function renderGameState(mapContext, state, handlers = {}) {
@@ -639,6 +679,12 @@ export function renderGameState(mapContext, state, handlers = {}) {
         ...options
       });
       if (tooltip) line.bindTooltip(tooltip, { sticky: true });
+      if (options.interactive && handlers.onRoad) {
+        line.on("click", (event) => {
+          window.L.DomEvent.stopPropagation(event);
+          handlers.onRoad(road.id);
+        });
+      }
       line.addTo(mapContext.gameLayer);
     }
 
@@ -705,6 +751,12 @@ export function renderGameState(mapContext, state, handlers = {}) {
     track.bindTooltip(`${project.name}: ${statusText}`, {
       sticky: true
     });
+    if (handlers.onProject) {
+      track.on("click", (event) => {
+        window.L.DomEvent.stopPropagation(event);
+        handlers.onProject(project.id);
+      });
+    }
     track.addTo(mapContext.gameLayer);
     window.L.circleMarker(project.coords, {
       pane: "roadsPane",
@@ -787,6 +839,12 @@ export function renderGameState(mapContext, state, handlers = {}) {
       `${project.name}: ${project.progress}/${project.workRequired} work${waitingOnStage ? " · queued behind previous stage" : ""}`,
       { direction: "top" }
     );
+    if (handlers.onProject) {
+      marker.on("click", (event) => {
+        window.L.DomEvent.stopPropagation(event);
+        handlers.onProject(project.id);
+      });
+    }
     marker.addTo(mapContext.gameLayer);
   });
 
