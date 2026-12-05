@@ -1335,6 +1335,8 @@ function handleOpenSave() {
   openAssetPanelId = null;
   openRoadPanelId = null;
   openProjectPanelId = null;
+  openFindPanelId = null;
+  proposalsPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   clearExternalFamilyMode();
