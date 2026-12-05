@@ -123,6 +123,12 @@ function validateFamilyState(state, label = "save") {
     ) {
       return `${label} contains invalid inherited surnames for ${person.givenName}.`;
     }
+    if (
+      person.unemployedSeasons !== undefined &&
+      (!Number.isInteger(person.unemployedSeasons) || person.unemployedSeasons < 0)
+    ) {
+      return `${label} contains an invalid unemployedSeasons counter for ${person.givenName}.`;
+    }
   }
   if (!Array.isArray(state.assets)) {
     return `${label} is missing productive assets.`;
@@ -241,6 +247,9 @@ export function parseAndValidateSave(rawInput) {
   cloned.counters.road ??= cloned.roads.length + 1;
   ensureLivestockState(cloned);
   ensureChronicleState(cloned);
+  (cloned.people ?? []).forEach((person) => {
+    person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
+  });
   if (Array.isArray(cloned.neighbors)) {
     cloned.neighbors.forEach((neighbor) => {
       neighbor.stores ??= {};
@@ -252,6 +261,9 @@ export function parseAndValidateSave(rawInput) {
       neighbor.counters.road ??= neighbor.roads.length + 1;
       ensureLivestockState(neighbor);
       ensureChronicleState(neighbor);
+      (neighbor.people ?? []).forEach((person) => {
+        person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
+      });
     });
   }
 
