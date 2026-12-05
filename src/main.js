@@ -2,6 +2,7 @@ import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
 import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
+import { clearAutosave, inspectAutosave, loadAutosave, saveAutosave } from "./autosave.js";
 import { tradeWithFamily } from "./commerce.js";
 import {
   establishEtxeWithMarriage,
@@ -23,6 +24,7 @@ import {
   startProject
 } from "./simulation.js";
 import {
+  clearActiveGameLayers,
   clearCommercePartners,
   clearOtherFamilies,
   clearPlacementTerrain,
@@ -43,6 +45,7 @@ import {
   bindStaticActions,
   closeChronicleModal,
   closePanel,
+  exitToMenuUI,
   hidePlacement,
   openAssetPanel,
   openChronicleModal,
@@ -61,7 +64,8 @@ import {
   showPlacement,
   showToast,
   startGameUI,
-  triggerLoadSavePicker
+  triggerLoadSavePicker,
+  updateSetupAutosaveUI
 } from "./ui.js";
 
 const DEFAULT_SEASON_SECONDS = 7;
@@ -89,6 +93,8 @@ let openResourcePanelKey = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
 let hasUnsavedChanges = false;
+let autosaveStatus = { ok: null, message: "" };
+let autosaveFailureNotified = false;
 
 const mapContext = createMap(handleMapClick);
 
@@ -178,6 +184,7 @@ bindStaticActions({
     chronicleOpen = false;
   },
   onOpenSave: handleOpenSave,
+  onResumeAutosave: handleResumeAutosave,
   onLoadSaveFile: handleLoadSaveFile,
   onSlaughter: handleSlaughter,
   onNextSeason: handleNextSeason,
@@ -200,13 +207,116 @@ function getPartnerFamilies() {
   return STARTING_SCENARIOS.map((scenario) => getPartnerFamily(state, scenario.id, STARTING_SCENARIOS));
 }
 
-renderScenarioSelection(STARTING_SCENARIOS, startScenario);
-showScenarioPreviews(mapContext, STARTING_SCENARIOS, startScenario);
-renderTimer();
+function persistAutosave({ notifyOnError = true } = {}) {
+  if (!state) return { ok: false };
+  const result = saveAutosave(state);
+  autosaveStatus = result;
+  if (result.ok) {
+    autosaveFailureNotified = false;
+  } else if (notifyOnError && !autosaveFailureNotified) {
+    autosaveFailureNotified = true;
+    showToast(result.message);
+  }
+  return result;
+}
+
+function restoreGameState(restoredState, { pause = true, toastMessage = "", resetTimer = true } = {}) {
+  state = restoredState;
+  lastSeasonSummary = null;
+  placementType = null;
+  commerceMode = false;
+  pendingEtxeOpening = null;
+  familyPanelOpen = false;
+  openResidencePanelId = null;
+  openPersonPanelId = null;
+  openResourcePanelKey = null;
+  chronicleOpen = false;
+  chronicleFilters = { personId: "all", categoryGroup: "all" };
+  closeChronicleModal();
+  selectedFamilyEtxeId = state.residences[0]?.id ?? null;
+  hasUnsavedChanges = false;
+
+  closePanel();
+  clearPlacementTerrain(mapContext);
+  hidePlacement();
+  setCommerceActive(false);
+  clearCommercePartners(mapContext);
+  clearScenarioPreviews(mapContext);
+  if (pause) {
+    autoplayPaused = true;
+    clearTimer();
+    deadlineMs = null;
+    remainingMs = autoplaySeconds * 1000;
+  }
+  startGameUI(state);
+  if (state.residences?.[0]?.coords) {
+    focusOn(mapContext, state.residences[0].coords, 13);
+  }
+  refresh();
+  if (resetTimer && !pause) {
+    resetAutoplayCountdown();
+  } else {
+    renderTimer();
+  }
+  if (toastMessage) {
+    showToast(toastMessage);
+  }
+}
+
+function handleResumeAutosave() {
+  const loaded = loadAutosave();
+  if (!loaded.ok) {
+    updateSetupAutosaveUI(inspectAutosave());
+    showToast(loaded.message || "No autosaved game found.");
+    return;
+  }
+  autosaveStatus = { ok: true, savedAt: loaded.summary?.exportedAt ?? null };
+  restoreGameState(loaded.state, {
+    pause: true,
+    toastMessage: `Resumed ${loaded.summary.familyName} (paused).`,
+    resetTimer: false
+  });
+}
+
+function initApp() {
+  renderScenarioSelection(STARTING_SCENARIOS, startScenario);
+  const initialAutosave = loadAutosave();
+  if (initialAutosave.ok) {
+    autosaveStatus = { ok: true, savedAt: initialAutosave.summary?.exportedAt ?? null };
+    restoreGameState(initialAutosave.state, {
+      pause: true,
+      toastMessage: `Resumed ${initialAutosave.summary.familyName} (paused).`,
+      resetTimer: false
+    });
+    return;
+  }
+
+  if (initialAutosave.corrupt) {
+    showToast(initialAutosave.message);
+  } else if (initialAutosave.unavailable) {
+    autosaveStatus = { ok: false, message: initialAutosave.message };
+  }
+  showScenarioPreviews(mapContext, STARTING_SCENARIOS, startScenario);
+  updateSetupAutosaveUI(inspectAutosave());
+  renderTimer();
+}
+
+initApp();
 
 function startScenario(scenarioId) {
   const scenario = STARTING_SCENARIOS.find((entry) => entry.id === scenarioId);
   if (!scenario) return;
+
+  const existingAutosave = inspectAutosave();
+  if (existingAutosave.hasSave) {
+    const confirmed = window.confirm(
+      `Start a new game as ${scenario.familyName}? This will replace your autosaved game (${existingAutosave.label}).`
+    );
+    if (!confirmed) {
+      showToast("Kept your autosaved game intact.");
+      return;
+    }
+  }
 
   state = createGame(scenario);
   lastSeasonSummary = null;
@@ -221,6 +331,7 @@ function startScenario(scenarioId) {
   chronicleFilters = { personId: "all", categoryGroup: "all" };
   closeChronicleModal();
   hasUnsavedChanges = true;
+  autoplayPaused = false;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
   clearScenarioPreviews(mapContext);
@@ -228,6 +339,7 @@ function startScenario(scenarioId) {
   focusOn(mapContext, scenario.center, 13);
   refreshMap();
   resetAutoplayCountdown();
+  persistAutosave();
   showToast(`${scenario.familyName} begins in Spring 1100.`);
 }
 
@@ -369,6 +481,7 @@ const familyHandlers = {
   onOccupation(personId, occupation) {
     if (setOccupation(state, personId, occupation)) {
       hasUnsavedChanges = true;
+      persistAutosave();
       refresh();
       openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     }
@@ -376,6 +489,7 @@ const familyHandlers = {
   onMovePerson(personId, residenceId) {
     if (movePerson(state, personId, residenceId)) {
       hasUnsavedChanges = true;
+      persistAutosave();
       refresh();
       openFamilyPanel(state, familyHandlers, { selectedResidenceId: selectedFamilyEtxeId });
     } else {
@@ -411,6 +525,7 @@ const residenceHandlers = {
     if (!state) return;
     if (setOccupation(state, personId, occupation)) {
       hasUnsavedChanges = true;
+      persistAutosave();
       refresh();
     }
   },
@@ -418,6 +533,7 @@ const residenceHandlers = {
     if (!state) return;
     if (movePerson(state, personId, residenceId)) {
       hasUnsavedChanges = true;
+      persistAutosave();
       refresh();
     } else {
       showToast("That etxe is full or has not been opened yet.");
@@ -433,6 +549,7 @@ const personHandlers = {
     if (!state) return;
     if (setOccupation(state, personId, occupation)) {
       hasUnsavedChanges = true;
+      persistAutosave();
       refresh();
     }
   },
@@ -440,6 +557,7 @@ const personHandlers = {
     if (!state) return;
     if (movePerson(state, personId, residenceId)) {
       hasUnsavedChanges = true;
+      persistAutosave();
       refresh();
     } else {
       showToast("That etxe is full or has not been opened yet.");
@@ -655,6 +773,7 @@ function handleConfirmMarriage(
   clearCommercePartners(mapContext);
   openPersonPanelId = null;
   openResidencePanelId = residenceId;
+  persistAutosave();
   refresh();
   openResidencePanel(state, residenceId, residenceHandlers);
 }
@@ -684,6 +803,7 @@ function handleMapClick(coords, options = {}) {
   const label = result.project.name;
   const keepPlacing = Boolean(options.shiftKey || shiftHeld);
   hasUnsavedChanges = true;
+  persistAutosave();
   if (keepPlacing) {
     refresh();
     showPlacementTerrain(mapContext, placementType, state);
@@ -767,6 +887,7 @@ function handleTrade(scenarioId, giveResource, receiveResource, amount = 1) {
   if (!result.ok) return;
 
   hasUnsavedChanges = true;
+  persistAutosave();
   refresh();
   openCommercePanel(
     state,
@@ -785,8 +906,62 @@ function handleSlaughter() {
   showToast(result.message);
   if (result.ok) {
     hasUnsavedChanges = true;
+    persistAutosave();
     refresh();
   }
+}
+
+function handleExitToMenu() {
+  if (!state) return;
+  pauseAutoplay();
+  persistAutosave({ notifyOnError: false });
+  state = null;
+  lastSeasonSummary = null;
+  placementType = null;
+  commerceMode = false;
+  pendingEtxeOpening = null;
+  familyPanelOpen = false;
+  openResidencePanelId = null;
+  openPersonPanelId = null;
+  openResourcePanelKey = null;
+  chronicleOpen = false;
+  setCommerceActive(false);
+  clearActiveGameLayers(mapContext);
+  showScenarioPreviews(mapContext, STARTING_SCENARIOS, startScenario);
+  exitToMenuUI(inspectAutosave());
+  showToast("Returned to menu. Autosaved game kept.");
+}
+
+function handleNewGameFromPanel() {
+  if (!state) return;
+  const wasRunning = !autoplayPaused;
+  if (wasRunning) pauseAutoplay();
+  const confirmed = window.confirm(
+    `Start a new game? This will clear your current autosaved game (${state.familyName}) so you can choose a new starting family.`
+  );
+  if (!confirmed) {
+    if (wasRunning) toggleAutoplay();
+    showToast("Kept current game intact.");
+    return;
+  }
+  clearAutosave();
+  autosaveStatus = { ok: null, message: "" };
+  state = null;
+  lastSeasonSummary = null;
+  placementType = null;
+  commerceMode = false;
+  pendingEtxeOpening = null;
+  familyPanelOpen = false;
+  openResidencePanelId = null;
+  openPersonPanelId = null;
+  openResourcePanelKey = null;
+  chronicleOpen = false;
+  hasUnsavedChanges = false;
+  setCommerceActive(false);
+  clearActiveGameLayers(mapContext);
+  showScenarioPreviews(mapContext, STARTING_SCENARIOS, startScenario);
+  exitToMenuUI(inspectAutosave());
+  showToast("Choose a starting family for your new game.");
 }
 
 function handleOpenSave() {
@@ -800,13 +975,15 @@ function handleOpenSave() {
   openSavePanel(
     state,
     {
+      onExitToMenu: handleExitToMenu,
+      onNewGame: handleNewGameFromPanel,
       onExportSave: () => {
         handleExportSave();
         handleOpenSave();
       },
       onLoadSave: triggerLoadSavePicker
     },
-    { hasUnsavedChanges }
+    { hasUnsavedChanges, autosaveStatus }
   );
 }
 
@@ -854,32 +1031,12 @@ async function handleLoadSaveFile(file) {
     }
   }
 
-  state = parsed.state;
-  lastSeasonSummary = null;
-  placementType = null;
-  commerceMode = false;
-  pendingEtxeOpening = null;
-  familyPanelOpen = false;
-  openResidencePanelId = null;
-  openPersonPanelId = null;
-  openResourcePanelKey = null;
-  chronicleOpen = false;
-  chronicleFilters = { personId: "all", categoryGroup: "all" };
-  closeChronicleModal();
-  selectedFamilyEtxeId = state.residences[0]?.id ?? null;
-  hasUnsavedChanges = false;
-
-  closePanel();
-  clearPlacementTerrain(mapContext);
-  hidePlacement();
-  setCommerceActive(false);
-  clearCommercePartners(mapContext);
-  clearScenarioPreviews(mapContext);
-  startGameUI(state);
-  focusOn(mapContext, state.residences[0].coords, 13);
-  refresh();
-  resetAutoplayCountdown();
-  showToast(`Loaded save: ${state.familyName}.`);
+  restoreGameState(parsed.state, {
+    pause: true,
+    toastMessage: `Loaded save: ${parsed.state.familyName} (paused).`,
+    resetTimer: false
+  });
+  persistAutosave();
 }
 
 function handleNextSeason() {
@@ -895,6 +1052,7 @@ function handleNextSeason() {
 function resolveSeason() {
   lastSeasonSummary = advanceSeason(state);
   hasUnsavedChanges = true;
+  persistAutosave();
   refresh();
   return lastSeasonSummary;
 }
