@@ -3,9 +3,10 @@ import { WORK_AGE, getLivingPeople, previewAutoOccupations } from "./simulation.
 export const BABY_MAX_AGE = 3;
 export const ETXE_REVOLVER_SLOTS = 8;
 
-const ETXE_CENTER_OFFSET = [-4, -4];
-const ETXE_REVOLVER_RADIUS_PX = 24;
-const ETXE_OUTER_RADIUS_PX = 42;
+const ETXE_CENTER_OFFSET = [0, 0];
+const WORKSITE_CENTER_OFFSET = [-4, -4];
+export const ETXE_REVOLVER_RADIUS_PX = 31;
+export const ETXE_OUTER_RADIUS_PX = 50;
 
 // Clock-ordered 45-degree chambers around the etxe, filling the bottom 6:00 slot (by the capacity pill) last.
 const ETXE_REVOLVER_ANGLES = [
@@ -78,7 +79,7 @@ function computeGroupOffsetPx(anchorType, index, total) {
   if (index < WORKSITE_SLOTS_PX.length) {
     return [...WORKSITE_SLOTS_PX[index]];
   }
-  const [cx, cy] = ETXE_CENTER_OFFSET;
+  const [cx, cy] = WORKSITE_CENTER_OFFSET;
   const extraCount = Math.max(1, total - WORKSITE_SLOTS_PX.length);
   const angle = ((index - WORKSITE_SLOTS_PX.length) * 2 * Math.PI) / extraCount;
   return [

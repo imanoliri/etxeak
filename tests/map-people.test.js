@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
 import { advanceSeason, createGame, setOccupation } from "../src/simulation.js";
-import { BABY_MAX_AGE, ETXE_REVOLVER_SLOTS, getMapPeoplePlacements } from "../src/map-people.js";
+import { BABY_MAX_AGE, ETXE_REVOLVER_RADIUS_PX, ETXE_REVOLVER_SLOTS, getMapPeoplePlacements } from "../src/map-people.js";
 
 function findScenario(id) {
   const scenario = STARTING_SCENARIOS.find((entry) => entry.id === id);
@@ -112,9 +112,12 @@ test("eight unoccupied people congregate in a unique 8-chamber revolver circle t
     assert.ok(!seenOffsets.has(key), `duplicate revolver slot offset ${key}`);
     seenOffsets.add(key);
 
-    const dx = entry.offsetPx[0] - -4;
-    const dy = entry.offsetPx[1] - -4;
+    const dx = entry.offsetPx[0];
+    const dy = entry.offsetPx[1];
     const dist = Math.hypot(dx, dy);
-    assert.ok(dist >= 23 && dist <= 25.5, `expected tight ~24px revolver radius, got ${dist}`);
+    assert.ok(
+      dist >= ETXE_REVOLVER_RADIUS_PX - 1 && dist <= ETXE_REVOLVER_RADIUS_PX + 1.5,
+      `expected ~${ETXE_REVOLVER_RADIUS_PX}px revolver radius clearing the 38px etxe marker, got ${dist}`
+    );
   }
 });
