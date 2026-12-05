@@ -376,6 +376,7 @@ The MVP-0 implementation is deliberately lightweight and framework-free:
 - `src/scenarios.js` — data-driven starting families, people, initial resources, and assets;
 - `src/terrain-grid.js` — offline 192 × 180 SRTM/Terrarium z10 elevation, slope, and TPI raster covering 100% of `CAMPAIGN_BOUNDS`;
 - `src/geography.js` — deterministic campaign bounds, full-map DEM terrain/soil classification, water masking, mineral/port/woodland/pasture content, coordinate queries, and per-building suitability rules;
+- `src/finds.js` — deterministic terrain-weighted collectible resource finds (`generateInitialFinds`, `evaluateFindReach`, `collectResourceFind`) using an independent seed (never mutating `state.rngState`), rewarding expansion beyond the starting etxe with finite one-time hauls synced with livestock and Chronicles;
 - `src/livestock.js` — explicit sheep records, age/life-stage derivation, breeding-pair checks, yearly aging, additions/removals, slaughter yields, and synchronization of the aggregate livestock count;
 - `src/roads.js` — explicit road start resolution (`resolveRoadStart` snapping only to etxeak, road endpoints, road interior T-junctions, or planned road endpoints while rejecting unconnected free ground), point-to-segment projection, and road network connectivity queries;
 - `src/demolition.js` — pure road removal and building/project demolition validation, consequence inspection, occupied/last-etxe blocking, ownership enforcement, dependent project cleanup, and worker resynchronization;

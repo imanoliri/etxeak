@@ -12,6 +12,7 @@ import {
   previewAutoOccupations
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
+import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import {
   TRADEABLE_RESOURCES,
   TRADE_BATCH_MAX,
@@ -2049,6 +2050,43 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
     button.addEventListener("click", () => {
       handlers.onStartInheritance?.(button.dataset.inheritEtxe);
     });
+  });
+
+  els.sidePanel.classList.remove("is-hidden");
+  return true;
+}
+
+export function openFindPanel(state, findId, handlers = {}) {
+  setMarriagePanelMode(false);
+  const find = (state?.finds ?? []).find((entry) => entry.id === findId);
+  if (!find) return false;
+
+  const spec = FIND_TYPES[find.type] ?? {
+    icon: "✦",
+    description: "An unharvested seasonal find in the countryside."
+  };
+  const reach = evaluateFindReach(state, find, ETXE_WORK_RADIUS_KM);
+  const rewardIcon = resourceEmoji(find.resource);
+
+  els.panelKicker.textContent = "RESOURCE FIND";
+  els.panelTitle.textContent = `${spec.icon} ${find.label}`;
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <p class="muted">${spec.description}</p>
+      <div class="stat-grid">
+        <div><span>Reward</span><strong>+${find.amount} ${rewardIcon} ${getResourceLabel(find.resource)}</strong></div>
+        <div><span>Terrain</span><strong>${find.terrain} (${find.zoneName})</strong></div>
+        <div><span>Status</span><strong>${find.collected ? "Collected" : reach.reachable ? "Within reach" : "Out of reach"}</strong></div>
+      </div>
+      <p class="muted" id="find-reach-reason">${reach.reason}</p>
+      <button id="collect-find-button" class="primary wide" type="button" ${reach.reachable ? "" : "disabled"}>
+        ${find.collected ? "Already collected" : reach.reachable ? `Collect +${find.amount} ${rewardIcon}` : "Out of etxe reach"}
+      </button>
+    </section>
+  `;
+
+  els.panelContent.querySelector("#collect-find-button")?.addEventListener("click", () => {
+    handlers.onCollect?.(find.id);
   });
 
   els.sidePanel.classList.remove("is-hidden");

@@ -16,6 +16,7 @@ export function exportSavePayload(state, meta = {}) {
   snapshot.stores.gold = Math.max(0, Math.trunc(snapshot.stores.gold ?? 0));
   snapshot.seedReserve = Math.max(0, Math.trunc(snapshot.seedReserve ?? 0));
   snapshot.roads = Array.isArray(snapshot.roads) ? snapshot.roads : [];
+  snapshot.finds = Array.isArray(snapshot.finds) ? snapshot.finds : [];
   ensureLivestockState(snapshot);
   ensureChronicleState(snapshot);
   if (Array.isArray(snapshot.neighbors)) {
@@ -159,6 +160,24 @@ function validateFamilyState(state, label = "save") {
       return `${label} contains an invalid active project record.`;
     }
   }
+  if (state.finds !== undefined) {
+    if (!Array.isArray(state.finds)) {
+      return `${label} contains an invalid finds list.`;
+    }
+    for (const find of state.finds) {
+      if (
+        !isPlainObject(find) ||
+        typeof find.id !== "string" ||
+        typeof find.resource !== "string" ||
+        !Number.isFinite(find.amount) ||
+        find.amount <= 0 ||
+        !isValidCoords(find.coords) ||
+        typeof find.collected !== "boolean"
+      ) {
+        return `${label} contains an invalid resource find record.`;
+      }
+    }
+  }
   if (!isPlainObject(state.counters)) {
     return `${label} is missing ID counters.`;
   }
@@ -217,6 +236,7 @@ export function parseAndValidateSave(rawInput) {
   cloned.seedReserve = Math.max(0, Math.trunc(cloned.seedReserve ?? 0));
   cloned.annualIncome ??= { lastPaidYear: null, lastYearBreakdown: null };
   cloned.roads = Array.isArray(cloned.roads) ? cloned.roads : [];
+  cloned.finds = Array.isArray(cloned.finds) ? cloned.finds : [];
   cloned.counters ??= {};
   cloned.counters.road ??= cloned.roads.length + 1;
   ensureLivestockState(cloned);

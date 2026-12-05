@@ -1638,7 +1638,8 @@ select {
 }
 
 .map-pill-anchor .deposit-pill,
-.map-pill-anchor .port-pill {
+.map-pill-anchor .port-pill,
+.map-pill-anchor .find-pill {
   position: relative;
   transform: translate(-50%, -50%);
 }
@@ -1713,6 +1714,34 @@ select {
   border-color: rgba(82, 92, 99, 0.65);
   background: rgba(244, 246, 247, 0.86);
   color: #3a4349;
+}
+
+/* --- Collectible resource find markers --- */
+
+.find-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1.5px solid #8a6423;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(18, 28, 22, 0.25);
+}
+
+.find-pill.is-reachable {
+  border-color: #2f7441;
+  background: rgba(254, 245, 210, 0.98);
+  color: #1f4f2b;
+}
+
+.find-pill.is-out-of-range {
+  border-color: rgba(138, 100, 35, 0.6);
+  background: rgba(248, 244, 232, 0.88);
+  color: #5b4b2a;
 }
 
 /* --- Muted other families context --- */
@@ -2788,6 +2817,7 @@ iframe[title="Powered by Netlify"] {
 
 .leaflet-container.is-placing .deposit-pill,
 .leaflet-container.is-placing .port-pill,
+.leaflet-container.is-placing .find-pill,
 .leaflet-container.is-placing .map-pill-anchor {
   pointer-events: none !important;
 }

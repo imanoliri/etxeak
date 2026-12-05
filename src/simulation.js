@@ -1,5 +1,6 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
+import { generateInitialFinds } from "./finds.js";
 import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
 import {
   findNearestBuildAnchor,
@@ -130,6 +131,7 @@ export function createGame(scenario, options = {}) {
     assets: clone(scenario.assets),
     roads: [],
     projects: [],
+    finds: generateInitialFinds(scenario),
     history: [],
     counters: {
       person: scenario.people.length + 1,
