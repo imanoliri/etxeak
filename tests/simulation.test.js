@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
+import { syncLivestockTotal } from "../src/livestock.js";
 import {
   advanceSeason,
   annualBirthChance,
@@ -332,6 +333,10 @@ test("a sown field with no farmer in autumn fails silently", () => {
 test("food shortages accumulate yearly hunger pressure", () => {
   const state = createGame(STARTING_SCENARIOS[0]);
   state.stores.food = 0;
+  state.animals.forEach((animal) => {
+    animal.alive = false;
+  });
+  syncLivestockTotal(state);
 
   const summary = advanceSeason(state);
 
@@ -360,8 +365,12 @@ test("autumn harvest invests field seed reserve first so spring sowing still run
   // Autumn invested 1 seed per field into protected seedReserve even though food was > 0
   assert.equal(state.seedReserve, fieldCount);
 
-  // Wipe food stores in Winter right before Spring (and again before next Spring)
+  // Wipe food stores (and animals so emergency slaughter does not refill food) before Winter
   state.stores.food = 0;
+  state.animals.forEach((animal) => {
+    animal.alive = false;
+  });
+  syncLivestockTotal(state);
   advanceSeason(state); // Winter consumption leaves stores.food at 0, seedReserve untouched
   assert.equal(state.stores.food, 0);
   assert.equal(state.seedReserve, fieldCount);

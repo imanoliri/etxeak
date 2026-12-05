@@ -2,11 +2,13 @@ import {
   BUILD_TYPES,
   ETXE_WORK_RADIUS_KM,
   WORK_AGE,
+  canAfford,
   getCurrentSeason,
   getLivingPeople,
   getResidenceCapacity,
   getResidencePopulation,
-  haversineKm
+  haversineKm,
+  previewAutoOccupations
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
 import {
@@ -91,6 +93,58 @@ const els = {
 
 let toastTimer = null;
 
+const RESOURCE_EMOJI = {
+  food: "🌾",
+  wood: "🪵",
+  stone: "🪨",
+  livestock: "🐑",
+  people: "👥",
+  etxeak: "🏠"
+};
+
+function resourceEmoji(resource) {
+  return RESOURCE_EMOJI[resource] ?? resource;
+}
+
+function formatCostEmojis(cost, { minLivestock = 0 } = {}) {
+  const parts = Object.entries(cost ?? {}).map(
+    ([resource, amount]) => `${resourceEmoji(resource)}${amount}`
+  );
+  if (minLivestock > 0) parts.push(`🐑${minLivestock}+`);
+  return parts.join(" ");
+}
+
+function escapeAttr(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+const BUILD_SHORT_TITLES = {
+  etxe: "Etxe",
+  road: "Road",
+  field: "Field",
+  pasture: "Pasture",
+  forest: "Woodland",
+  mine: "Mine",
+  port: "Port"
+};
+
+function buildIconSvg(type) {
+  const icons = {
+    etxe: '<path d="M4 11.5 12 5l8 6.5v8H14v-5h-4v5H4z"/>',
+    road: '<path d="M5 20 9 4M19 20 15 4M12 6v2.5M12 11.5V14M12 17v2.5"/>',
+    field: '<path d="M12 21V5"/><path d="M12 8c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 11c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/><path d="M12 14c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 17c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/>',
+    pasture: '<path d="M7 11.5c0-2.5 2-4.5 4.5-4.5H15c2.8 0 5 2.2 5 5v2.5h-2v4h-2v-4H9v4H7v-4H5.5A1.5 1.5 0 0 1 4 13v-1.5h3Z"/><path d="M7 11.5V8.8A2.8 2.8 0 0 0 4.2 6H3"/><circle cx="16.5" cy="10" r=".7"/>',
+    forest: '<path d="M12 3 7 10h3l-5 7h5v4h4v-4h5l-5-7h3z"/>',
+    mine: '<path d="m7 6 10 10M17 6 7 16"/><path d="M5 5h5M14 5h5"/>',
+    port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>'
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[type] ?? icons.etxe}</svg>`;
+}
+
 export function bindStaticActions(handlers) {
   els.familyButton.addEventListener("click", handlers.onFamily);
   els.buildButton.addEventListener("click", handlers.onBuild);
@@ -148,10 +202,11 @@ export function renderScenarioSelection(scenarios, onChoose) {
       <strong>${scenario.familyName}</strong>
       <span class="scenario-description">${scenario.description}</span>
       <span class="scenario-stats">
-        <span>${scenario.people.length} people</span>
-        <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
-        <span>${scenario.stores.livestock} animals</span>
-        <span>${scenario.stores.wood} wood</span>
+        <span title="People">👥 ${scenario.people.length}</span>
+        <span title="Food">🌾 ${scenario.stores.food}</span>
+        <span title="Wood">🪵 ${scenario.stores.wood}</span>
+        <span title="Stone">🪨 ${scenario.stores.stone}</span>
+        <span title="Animals">🐑 ${scenario.stores.livestock}</span>
       </span>
     `;
     card.addEventListener("click", () => onChoose(scenario.id));
@@ -531,11 +586,11 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
 
   const giveOptions = TRADEABLE_RESOURCES.map(
     (resource) =>
-      `<option value="${resource}" ${resource === defaultGive ? "selected" : ""}>${getResourceLabel(resource)} (${state.stores[resource] ?? 0}) · value ${getResourceValue(resource)}</option>`
+      `<option value="${resource}" ${resource === defaultGive ? "selected" : ""}>${resourceEmoji(resource)} ${state.stores[resource] ?? 0} · val ${getResourceValue(resource)}</option>`
   ).join("");
   const receiveOptions = produced.map(
     (resource) =>
-      `<option value="${resource}" ${resource === defaultReceive ? "selected" : ""}>${getResourceLabel(resource)} · value ${getResourceValue(resource)}</option>`
+      `<option value="${resource}" ${resource === defaultReceive ? "selected" : ""}>${resourceEmoji(resource)} ${getResourceLabel(resource)} · val ${getResourceValue(resource)}</option>`
   ).join("");
 
   els.panelContent.innerHTML = `
@@ -543,13 +598,13 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
       <div class="trade-summary">
         <strong>${partnerScenario.placeName}</strong>
         <span>${distanceKm.toFixed(1)} km from your nearest etxe</span>
-        <span>Produces: ${produced.map((resource) => getResourceLabel(resource)).join(", ")}</span>
+        <span>Produces: ${produced.map((resource) => resourceEmoji(resource)).join(" ")}</span>
         <span>Trade relationship: ${tradeYears} year${tradeYears === 1 ? "" : "s"}</span>
       </div>
     </section>
     <section class="panel-section">
       <h3>Trade</h3>
-      <p class="muted">Resource values: food 1 · wood 2 · stone 3 · livestock 3. Barter is equal-value: the received amount sets the target value, then payment is rounded up to a whole unit of the resource you give, so any rounding loss is yours. Transport costs ${transportFoodCost} food here (1 per started 50 km), waived for port-to-port sea trade, connected starting-etxe roads, and when trading other resources to buy food.</p>
+      <p class="muted">Values: 🌾1 · 🪵2 · 🪨3 · 🐑3. Equal-value barter; payment rounds up to whole units. Transport: 🌾${transportFoodCost} (1 per started 50 km, free via ports, linked road, or buying 🌾).</p>
       <div class="trade-controls">
         <label>Give<select id="trade-give">${giveOptions}</select></label>
         <label>Receive<select id="trade-receive">${receiveOptions}</select></label>
@@ -603,26 +658,26 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
     const totalFood =
       current.transportFoodCost +
       (giveSelect.value === "food" ? current.giveAmount : 0);
-    const receiveLabel = getResourceLabel(receiveSelect.value).toLowerCase();
-    const giveLabel = getResourceLabel(giveSelect.value).toLowerCase();
+    const giveIcon = resourceEmoji(giveSelect.value);
+    const receiveIcon = resourceEmoji(receiveSelect.value);
 
     const transportDisplay = current.seaTradeFree
-      ? `0 food (free sea trade — both families have ports; normally ${current.normalTransportFoodCost} food)`
+      ? `🌾0 (free sea trade · normally 🌾${current.normalTransportFoodCost})`
       : current.roadTradeFree
-        ? `0 food (connected by road — starting etxeak linked; normally ${current.normalTransportFoodCost} food)`
+        ? `🌾0 (linked by road · normally 🌾${current.normalTransportFoodCost})`
         : current.foodTradeFree
-          ? `0 food (no food transport cost when buying food; normally ${current.normalTransportFoodCost} food)`
-          : `${current.transportFoodCost} food · ${distanceKm.toFixed(1)} km`;
+          ? `🌾0 (free when buying 🌾 · normally 🌾${current.normalTransportFoodCost})`
+          : `🌾${current.transportFoodCost} · ${distanceKm.toFixed(1)} km`;
 
     quote.innerHTML = `
-      <div><strong>Receive:</strong> ${current.receiveAmount} ${receiveLabel} · value ${current.targetValue}</div>
-      <div><strong>Pay:</strong> ${current.giveAmount} ${giveLabel} · value ${current.giveValuePaid}</div>
-      <div><strong>Rounding loss:</strong> ${current.overpayValue} value</div>
+      <div><strong>Receive:</strong> ${receiveIcon} ${current.receiveAmount} · val ${current.targetValue}</div>
+      <div><strong>Pay:</strong> ${giveIcon} ${current.giveAmount} · val ${current.giveValuePaid}</div>
+      <div><strong>Rounding loss:</strong> ${current.overpayValue} val</div>
       <div><strong>Transport:</strong> ${transportDisplay}</div>
-      ${giveSelect.value === "food" ? `<div><strong>Total food deducted:</strong> ${totalFood}</div>` : ""}
+      ${giveSelect.value === "food" ? `<div><strong>Total 🌾 deducted:</strong> 🌾${totalFood}</div>` : ""}
     `;
     confirm.disabled = false;
-    confirm.textContent = `Trade ${current.receiveAmount}`;
+    confirm.textContent = `Trade ${giveIcon}${current.giveAmount} → ${receiveIcon}${current.receiveAmount}`;
   };
 
   giveSelect.addEventListener("change", () => {
@@ -669,7 +724,7 @@ export function openBuildPanel(state, onStartPlacement) {
             const percent = Math.round((project.progress / project.workRequired) * 100);
             return `
               <div class="project-row">
-                <div class="project-head"><strong>${project.name}</strong><span>${project.progress}/${project.workRequired}</span></div>
+                <div class="project-head"><strong>${project.name}</strong><span>⚒️ ${project.progress}/${project.workRequired}</span></div>
                 <div class="progress-track"><div class="progress-value" style="width:${percent}%"></div></div>
               </div>
             `;
@@ -678,15 +733,15 @@ export function openBuildPanel(state, onStartPlacement) {
 
   els.panelContent.innerHTML = `
     <section class="panel-section">
-      <h3>New project</h3>
-      ${buildButton("etxe", state)}
-      ${buildButton("road", state)}
-      ${buildButton("field", state)}
-      ${buildButton("pasture", state)}
-      ${buildButton("forest", state)}
-      ${buildButton("mine", state)}
-      ${buildButton("port", state)}
-      <p class="muted">Projects only progress when at least one working-age family member has the Builder occupation.</p>
+      <div class="build-grid">
+        ${buildTile("etxe", state)}
+        ${buildTile("road", state)}
+        ${buildTile("field", state)}
+        ${buildTile("pasture", state)}
+        ${buildTile("forest", state)}
+        ${buildTile("mine", state)}
+        ${buildTile("port", state)}
+      </div>
     </section>
     <section class="panel-section">
       <h3>Active projects</h3>
@@ -701,60 +756,65 @@ export function openBuildPanel(state, onStartPlacement) {
   els.sidePanel.classList.remove("is-hidden");
 }
 
-function buildButton(type, state) {
+function buildTile(type, state) {
   const definition = BUILD_TYPES[type];
-  const cost = Object.entries(definition.cost)
-    .map(([resource, amount]) => `${amount} ${resource}`)
-    .join(" · ");
+  const shortTitle = BUILD_SHORT_TITLES[type] ?? definition.label;
+  const costEmojis = formatCostEmojis(definition.cost, {
+    minLivestock: definition.minLivestock
+  });
+  const affordable =
+    canAfford(state, definition.cost) &&
+    (!definition.minLivestock || (state.stores?.livestock ?? 0) >= definition.minLivestock);
 
-  let depositNote = "";
+  let reachNote = "";
   if (type === "mine") {
     const evaluations = evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM);
     const eligible = evaluations.filter((entry) => entry.eligible);
     if (eligible.length > 0) {
-      depositNote = `<span class="muted">Reachable: ${eligible.map((entry) => entry.deposit.name).join(", ")}.</span>`;
+      reachNote = ` Reachable: ${eligible.map((entry) => entry.deposit.name).join(", ")}.`;
     } else if (evaluations.length > 0) {
       const nearest = [...evaluations].sort((a, b) => a.centerDistanceKm - b.centerDistanceKm)[0];
-      depositNote = `<span class="muted">No deposit within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.deposit.name}, ${nearest.centerDistanceKm.toFixed(1)} km).</span>`;
+      reachNote = ` Nearest: ${nearest.deposit.name} (${nearest.centerDistanceKm.toFixed(1)} km).`;
     }
   } else if (type === "port") {
     const evaluations = evaluateAllPortSites(state, ETXE_WORK_RADIUS_KM);
     const eligible = evaluations.filter((entry) => entry.eligible);
     if (eligible.length > 0) {
-      depositNote = `<span class="muted">Reachable port sites: ${eligible.map((entry) => entry.site.name).join(", ")}.</span>`;
+      reachNote = ` Reachable: ${eligible.map((entry) => entry.site.name).join(", ")}.`;
     } else if (evaluations.length > 0) {
       const nearest = [...evaluations].sort((a, b) => a.centerDistanceKm - b.centerDistanceKm)[0];
-      depositNote = `<span class="muted">No port site within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.site.name}, ${nearest.centerDistanceKm.toFixed(1)} km).</span>`;
+      reachNote = ` Nearest: ${nearest.site.name} (${nearest.centerDistanceKm.toFixed(1)} km).`;
     }
   }
 
   const requirementText =
     type === "field"
-      ? "Needs drained, gently sloped alluvial valley land."
+      ? "Alluvial valley land."
       : type === "pasture"
-        ? "Needs meadow or upland grazing slopes (distinct from crop fields)."
+        ? "Meadow or upland grazing."
         : type === "forest"
-          ? "Needs existing woodland soils or forested slopes."
+          ? "Woodland soils or forested slopes."
           : type === "mine"
-            ? "Needs a rocky exposed mineral deposit."
+            ? "Rocky exposed mineral deposit."
             : type === "port"
-              ? "Needs a predefined open-sea port site (e.g. San Sebastián, Getaria)."
+              ? "Predefined open-sea port site."
               : type === "road"
-                ? "Expands where you can build (not where workers work); linking starting etxeak removes commerce transport food."
-                : "Needs stable, drained ground with a manageable slope.";
-  const livestockNote = definition.minLivestock
-    ? `<span class="muted">Requires: at least ${definition.minLivestock} animals (have ${state.stores.livestock ?? 0}).</span>`
-    : "";
+                ? "Expands build reach; linking starting etxeak removes trade transport food."
+                : "Stable, drained ground.";
+  const tooltip = `${definition.label} · ⚒️${definition.workRequired} work · ${costEmojis} — ${requirementText}${reachNote}`;
 
   return `
-    <div class="asset-row">
-      <div class="asset-head"><strong>${definition.label}</strong><span>${definition.workRequired} work</span></div>
-      <span class="muted">Cost: ${cost}</span>
-      ${livestockNote}
-      <span class="muted">${requirementText}</span>
-      ${depositNote}
-      <button type="button" data-build="${type}">Choose location</button>
-    </div>
+    <button
+      type="button"
+      class="build-tile${affordable ? "" : " is-unaffordable"}"
+      data-build="${type}"
+      title="${escapeAttr(tooltip)}"
+      aria-label="${escapeAttr(`${shortTitle}, ${costEmojis}`)}"
+    >
+      <span class="build-tile-icon" data-build-kind="${type}">${buildIconSvg(type)}</span>
+      <strong class="build-tile-title">${shortTitle}</strong>
+      <span class="build-tile-cost">${costEmojis}</span>
+    </button>
   `;
 }
 
@@ -975,16 +1035,24 @@ export function openPersonPanel(state, personId, handlers = {}, seasonSummary = 
   els.panelKicker.textContent = kind === "baby" ? "BABY" : kind === "child" ? "CHILD" : "PERSON";
   els.panelTitle.textContent = `${person.givenName} ${person.surname}`;
 
+  const autoPreview = person.occupation === "Auto" ? previewAutoOccupations(state) : null;
+  const plannedAuto = autoPreview?.get(person.id) ?? person.autoOccupation ?? null;
   const roleHint =
     kind === "baby"
       ? "Infant · gathered around the etxe until old enough to work."
       : kind === "child"
         ? `Child · begins working at age ${WORK_AGE}.`
         : kind === "worker"
-          ? `Active occupation: ${person.occupation}`
-          : person.occupation === "Unassigned"
-            ? "Unassigned · waiting around the etxe."
-            : `${person.occupation} · currently at the etxe.`;
+          ? person.occupation === "Auto"
+            ? `Auto · working as ${plannedAuto ?? "assigned"}`
+            : `Active occupation: ${person.occupation}`
+          : person.occupation === "Auto"
+            ? plannedAuto
+              ? `Auto · filling ${plannedAuto}`
+              : "Auto · waiting for an open local job."
+            : person.occupation === "Unassigned"
+              ? "Unassigned · waiting around the etxe."
+              : `${person.occupation} · currently at the etxe.`;
 
   const residenceButtonHtml = residence
     ? `<button type="button" class="ghost-btn" data-open-residence="${residence.id}">View ${residence.name}</button>`
@@ -1248,16 +1316,6 @@ function setMarriagePanelMode(active) {
   els.sidePanel.classList.toggle("is-marriage", Boolean(active));
 }
 
-function marriageResourceIcon(resource) {
-  const paths = {
-    food: '<path d="M12 21V5"/><path d="M12 9c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 13c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/>',
-    wood: '<path d="M12 3 7 10h3l-5 7h5v4h4v-4h5l-5-7h3z"/>',
-    stone: '<path d="M4 18 8 8l5-2 7 6-3 6H4Z"/>',
-    livestock: '<path d="M7 11.5c0-2.5 2-4.5 4.5-4.5H15c2.8 0 5 2.2 5 5v2.5h-2v4h-2v-4H9v4H7v-4H5.5A1.5 1.5 0 0 1 4 13v-1.5h3Z"/><path d="M7 11.5V8.8A2.8 2.8 0 0 0 4.2 6H3"/>'
-  };
-  return `<svg class="payment-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[resource] ?? paths.stone}</svg>`;
-}
-
 export function openMarriagePanel(
   state,
   residenceId,
@@ -1278,7 +1336,7 @@ export function openMarriagePanel(
 
   const paymentQuotes = getMarriagePaymentResources().map((resource) => ({
     resource,
-    icon: marriageResourceIcon(resource),
+    icon: resourceEmoji(resource),
     label: getResourceLabel(resource),
     available: state.stores?.[resource] ?? 0,
     ...getBridePaymentQuote(state, partnerScenario.id, resource)
@@ -1302,15 +1360,15 @@ export function openMarriagePanel(
     .map((quote) => {
       const isSelected = quote.resource === selectedPayment && quote.affordable;
       const stockText = quote.affordable
-        ? `Have ${quote.available}`
-        : `Have ${quote.available} · short ${quote.amount - quote.available}`;
+        ? `Have ${quote.icon}${quote.available}`
+        : `Have ${quote.icon}${quote.available} · short ${quote.amount - quote.available}`;
       const overpayText =
         quote.overpayValue > 0
           ? `<small class="payment-overpay">Rounds to ${quote.paidValue} val (+${quote.overpayValue})</small>`
           : "";
       return `<button type="button" class="payment-option-card${isSelected ? " is-selected" : ""}${quote.affordable ? "" : " is-unaffordable"}" data-payment-resource="${quote.resource}"${quote.affordable ? "" : " disabled"}>
         <span class="payment-option-head"><span>${quote.icon} ${quote.label}</span><small>val ${quote.resourceValue}</small></span>
-        <strong class="payment-cost">${quote.amount} ${quote.label.toLowerCase()}</strong>
+        <strong class="payment-cost">${quote.icon} ${quote.amount}</strong>
         <span class="payment-stock">${stockText}</span>
         ${overpayText}
       </button>`;
@@ -1351,8 +1409,8 @@ export function openMarriagePanel(
     if (activeQuote && activeQuote.ok && activeQuote.affordable) {
       confirm.disabled = false;
       confirm.textContent = isInheritMode
-        ? `Inherit ${residence.name} · Pay ${activeQuote.amount} ${activeQuote.label.toLowerCase()}`
-        : `Open ${newEtxeName} · Pay ${activeQuote.amount} ${activeQuote.label.toLowerCase()}`;
+        ? `Inherit ${residence.name} · ${activeQuote.icon}${activeQuote.amount}`
+        : `Open ${newEtxeName} · ${activeQuote.icon}${activeQuote.amount}`;
     } else {
       confirm.disabled = true;
       confirm.textContent = `Not enough stores for value ${requiredValue}`;
@@ -1460,7 +1518,7 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
   if (!breakdown) return false;
 
   els.panelKicker.textContent = breakdown.kicker;
-  els.panelTitle.textContent = breakdown.title;
+  els.panelTitle.textContent = `${resourceEmoji(breakdown.key)} ${breakdown.title}`;
 
   const metricsHtml = `
     <section class="panel-section">
@@ -1550,10 +1608,13 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
             const workersLabel = activeWorkers.length > 0 ? "Worked by:" : "Reachable workers:";
             const workerChips = displayedWorkers.length
               ? displayedWorkers
-                  .map(
-                    (person) =>
-                      `<button type="button" class="resource-chip" data-open-person="${person.id}">${person.givenName} (${person.occupation})</button>`
-                  )
+                  .map((person) => {
+                    const occLabel =
+                      person.occupation === "Auto"
+                        ? `Auto → ${breakdown.occupation}`
+                        : person.occupation;
+                    return `<button type="button" class="resource-chip" data-open-person="${person.id}">${person.givenName} (${occLabel})</button>`;
+                  })
                   .join("")
               : `<span class="muted">No reachable ${breakdown.occupation}</span>`;
 
@@ -1578,11 +1639,12 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
     const workersHtml = breakdown.workers.length
       ? breakdown.workers
           .map(({ person, residence, workedSiteLabel }) => {
+            const autoPrefix = person.occupation === "Auto" ? "Auto · " : "";
             const note = workedSiteLabel
-              ? `Worked ${workedSiteLabel} last season`
+              ? `${autoPrefix}Worked ${workedSiteLabel} last season`
               : residence
-                ? `At ${residence.name}`
-                : "No etxe";
+                ? `${autoPrefix}At ${residence.name}`
+                : `${autoPrefix}No etxe`;
             return `<button type="button" class="resource-worker-row" data-open-person="${person.id}">
               <strong>${person.givenName} ${person.surname}</strong>
               <span class="muted">${note}</span>
@@ -1649,14 +1711,19 @@ export function closePanel() {
 }
 
 export function showPlacement(type, state = null) {
+  const costText = BUILD_TYPES[type]
+    ? formatCostEmojis(BUILD_TYPES[type].cost, { minLivestock: BUILD_TYPES[type].minLivestock })
+    : "";
+  const costSuffix = costText ? ` (${costText})` : "";
+
   if (type === "field") {
-    els.placementText.textContent = `Tap a green alluvial valley cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road to clear a field.`;
+    els.placementText.textContent = `Tap a green alluvial valley cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road to clear a field${costSuffix}.`;
   } else if (type === "pasture") {
-    els.placementText.textContent = `Tap a green meadow or upland grazing cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road (needs 2+ animals).`;
+    els.placementText.textContent = `Tap a green meadow or upland grazing cell within ${ETXE_WORK_RADIUS_KM} km of an etxe or road${costSuffix}.`;
   } else if (type === "forest") {
-    els.placementText.textContent = `Tap a green woodland or forested slope within ${ETXE_WORK_RADIUS_KM} km of an etxe or road.`;
+    els.placementText.textContent = `Tap a green woodland or forested slope within ${ETXE_WORK_RADIUS_KM} km of an etxe or road${costSuffix}.`;
   } else if (type === "road") {
-    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an etxe or any built/planned road endpoint to extend a road (14 wood). Builders complete queued stages in order.`;
+    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an etxe or any built/planned road endpoint to extend a road${costSuffix}. Builders complete queued stages in order.`;
   } else if (type === "mine") {
     const evaluations = state ? evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM) : [];
     const eligible = evaluations.filter((entry) => entry.eligible);
@@ -1666,7 +1733,7 @@ export function showPlacement(type, state = null) {
         ? `No mineral deposit within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.deposit.name}, ${nearest.centerDistanceKm.toFixed(1)} km away). Expand an etxe closer.`
         : `No active mineral deposit within ${ETXE_WORK_RADIUS_KM} km of your etxeak.`;
     } else {
-      els.placementText.textContent = `Tap inside a highlighted green mineral deposit within ${ETXE_WORK_RADIUS_KM} km of an etxe.`;
+      els.placementText.textContent = `Tap inside a highlighted green mineral deposit within ${ETXE_WORK_RADIUS_KM} km of an etxe${costSuffix}.`;
     }
   } else if (type === "port") {
     const evaluations = state ? evaluateAllPortSites(state, ETXE_WORK_RADIUS_KM) : [];
@@ -1677,10 +1744,10 @@ export function showPlacement(type, state = null) {
         ? `No predefined open-sea port site within ${ETXE_WORK_RADIUS_KM} km (nearest: ${nearest.site.name}, ${nearest.centerDistanceKm.toFixed(1)} km away).`
         : `No predefined open-sea port site within ${ETXE_WORK_RADIUS_KM} km of your etxeak.`;
     } else {
-      els.placementText.textContent = `Tap a highlighted green predefined open-sea port site within ${ETXE_WORK_RADIUS_KM} km of an etxe.`;
+      els.placementText.textContent = `Tap a highlighted green predefined open-sea port site within ${ETXE_WORK_RADIUS_KM} km of an etxe${costSuffix}.`;
     }
   } else {
-    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an existing etxe so builders can reach the site.`;
+    els.placementText.textContent = `Tap within ${ETXE_WORK_RADIUS_KM} km of an existing etxe so builders can reach the site${costSuffix}.`;
   }
   els.placementText.textContent = `${els.placementText.textContent} Hold Shift to place multiple.`;
   els.placementBanner.classList.remove("is-hidden");

@@ -2543,3 +2543,119 @@ iframe[title="Powered by Netlify"] {
   border-color: #2d5f3e;
   background: rgba(217, 238, 223, 0.45);
 }
+
+/* --- Build placement pointer passthrough --- */
+
+.leaflet-container.is-placing .deposit-pill,
+.leaflet-container.is-placing .port-pill,
+.leaflet-container.is-placing .map-pill-anchor {
+  pointer-events: none !important;
+}
+
+/* --- Compact build mosaic grid --- */
+
+.build-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.panel-content .build-tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 82px;
+  border: 1px solid rgba(23, 38, 31, 0.14);
+  border-radius: 12px;
+  padding: 9px 6px 8px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #17261f;
+  text-align: center;
+  transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.panel-content .build-tile:hover {
+  border-color: #2d5f3e;
+  background: rgba(242, 248, 243, 0.96);
+  transform: translateY(-1px);
+}
+
+.panel-content .build-tile.is-unaffordable {
+  background: rgba(236, 234, 227, 0.65);
+  opacity: 0.72;
+}
+
+.build-tile-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid #fffaf0;
+  border-radius: 50%;
+  color: #fffaf0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.build-tile-icon svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.build-tile-icon[data-build-kind="etxe"] {
+  background: #79533a;
+}
+
+.build-tile-icon[data-build-kind="etxe"] svg {
+  fill: currentColor;
+  stroke-width: 1.25;
+}
+
+.build-tile-icon[data-build-kind="road"] {
+  background: #b53f2a;
+}
+
+.build-tile-icon[data-build-kind="field"] {
+  background: #c69a35;
+}
+
+.build-tile-icon[data-build-kind="pasture"] {
+  background: #78935c;
+}
+
+.build-tile-icon[data-build-kind="forest"] {
+  background: #3f6f4d;
+}
+
+.build-tile-icon[data-build-kind="mine"] {
+  background: #59666f;
+}
+
+.build-tile-icon[data-build-kind="port"] {
+  background: #2b6582;
+}
+
+.build-tile-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.build-tile-cost {
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+@media (max-width: 340px) {
+  .build-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

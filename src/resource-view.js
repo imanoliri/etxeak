@@ -5,7 +5,8 @@ import {
   getLivingPeople,
   getResidenceCapacity,
   getResidencePopulation,
-  haversineKm
+  haversineKm,
+  previewAutoOccupations
 } from "./simulation.js";
 import { getLivestockSummary, hasBreedingPair } from "./livestock.js";
 import { isEtxeInheritable } from "./households.js";
@@ -134,9 +135,12 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
 
   const workedByAsset = buildWorkedWorkersByAssetId(state, seasonSummary);
   const assetsOfType = (state.assets ?? []).filter((asset) => asset.type === meta.assetType);
-  const matchingWorkers = livingPeople.filter(
-    (person) => canWork(person) && person.occupation === meta.occupation
-  );
+  const autoPreview = previewAutoOccupations(state);
+  const matchingWorkers = livingPeople.filter((person) => {
+    if (!canWork(person)) return false;
+    if (person.occupation === meta.occupation) return true;
+    return person.occupation === "Auto" && autoPreview.get(person.id) === meta.occupation;
+  });
 
   const workedSiteByWorkerId = new Map();
   for (const activity of seasonSummary?.activities ?? []) {

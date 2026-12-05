@@ -227,7 +227,7 @@ Current reproduction rule:
 - each worked pasture can produce at most one lamb, capped by the number of adult females;
 - newborn sex uses the same deterministic seeded RNG as other simulation randomness.
 
-At the end of Winter, every living animal ages by one year. Slaughter removes an explicit animal, prefers older slaughterable stock, protects an existing adult breeding pair where possible, and uses age-dependent prototype food yields.
+At the end of Winter, every living animal ages by one year. Ordinary slaughter removes an explicit animal, prefers older slaughterable stock, protects an existing adult breeding pair where possible, and uses age-dependent prototype food yields. During seasonal food consumption, if food stores are insufficient, `slaughterOneForEmergency` automatically sacrifices slaughterable sheep (`old` → `adult` → `juvenile`, skipping 0-yield newborns) until food needs are covered or no slaughterable sheep remain—protecting a breeding pair while surplus stock exists, then falling back to the remaining adult pair rather than letting people starve.
 
 The present age thresholds, starting-age distribution, reproduction cap, and slaughter yields are gameplay placeholders. They must remain easy to replace with campaign/species-specific historical data later.
 
@@ -444,8 +444,8 @@ Starting scenarios currently provide only an aggregate starting livestock count.
 
 Builder is treated as a temporary assignment when it replaces another occupation.
 
-- assigning a working person to Builder remembers their last non-Builder occupation;
-- when the final active construction/land-development project completes, Builders automatically return to that remembered occupation;
+- assigning a working person (including `Auto`) to Builder remembers their last non-Builder occupation;
+- when the final active construction/land-development project completes, Builders automatically return to that remembered occupation (including `Auto`);
 - a Builder without remembered work falls back to a sensible nearby non-construction occupation;
 - occupation restoration happens in simulation state, not UI state.
 
@@ -463,7 +463,8 @@ Rocky-terrain areas are campaign geography in `src/scenarios.js`. `src/simulatio
 
 MVP-0 tracks food shortages across the current calendar year.
 
-- every season in which household food is insufficient increments yearly shortage pressure;
+- before declaring a shortage, `resolveConsumption` auto-sacrifices available slaughterable sheep (`slaughterOneForEmergency`) to cover missing food;
+- every season in which household food remains insufficient after emergency slaughter increments yearly shortage pressure;
 - at year end, each shortage season adds age-sensitive mortality risk;
 - each shortage season reduces the annual household birth chance by 5 percentage points from the current 20% prototype baseline, reaching zero after four shortage seasons;
 - after annual demography resolves, the yearly shortage counter resets;
@@ -601,7 +602,7 @@ The first playable version needs only:
 - **Family view** — named people, ages, genealogy, residence, occupation, and work status.
 - **Etxe view** — residents, stores, buildings/assets, and current projects.
 - **Season planning** — suggested labour plus player overrides.
-- **Build/develop controls** — create/expand fields, dwellings, and other enabled assets.
+- **Build/develop controls** — compact mosaic grid with icon, title, and emoji resource costs (`🌾`, `🪵`, `🪨`, `🐑`) to create/expand fields, dwellings, roads, pastures, woodlands, mines, and ports, while keeping deposit/port map overlays non-interactive during placement.
 - **Move people** — reassign eligible family members to another family etxe.
 - **Season summary** — outputs, consumption, population changes, project progress, and notable livestock lifecycle events.
 - **Commerce mode** — reveal static external families, inspect distance/production, and execute value-based trades.

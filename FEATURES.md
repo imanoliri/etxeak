@@ -20,11 +20,11 @@ Implemented on the current MVP-0 branch:
 - interactive topographic/OSM map with scenario, etxe, asset, project, and clickable named individual person markers;
 - persistent individual people, parent/spouse links, and working-age restrictions;
 - a simple graphical family-tree view separating ancestry/kinship from current household membership, per-etxe household browsing (selecting any founding or newly built etxe by name displays its current living residents without forcing camera movement), plus a **Chronicle & Life Timeline** dialog recording household milestones and displaying every family member's occupations and life events together on an interactive timeline SVG graph with per-person and category filters (also directly reachable from any person's map card);
-- automatic occupation choice when a person becomes working-age or is unemployed (`Unassigned`), driven by highest free job demand in their etxe's `1.5 km` surroundings (including remaining `Builder` slots on active construction projects, and continuing proportionally by least-crowded site ratio once sites are covered, independently of household resource stores), plus player occupation overrides;
+- automatic `"Auto"` occupation type (also the default for new working-age youths and incoming spouses): dynamically fills whichever occupation has the most openings relative to total local work locations `(demand - occupied) / demand` in their etxe's `1.5 km` surroundings (including remaining `Builder` slots on active construction projects), breaking exact ties by `Builder > Miner > Forestry > Herder > Farmer`, while leaving explicitly `Unassigned` workers idle and allowing player overrides;
 - automatic occupation-to-asset labour allocation;
 - seasonal field cycle: spring sowing, summer tending, autumn harvest (autumn harvests always set aside seed grain first for next spring's fields before adding remaining food to stores);
 - pasture, forestry, and mining production;
-- family food consumption, food-shortage consequences, and autumn animal slaughter;
+- family food consumption, emergency animal auto-slaughter during hunger (protecting breeding pairs when surplus stock exists, falling back to remaining slaughterable stock before letting people starve, and skipping 0-yield newborns), food-shortage consequences, and autumn animal slaughter;
 - explicit sheep records with age and sex, spring reproduction, yearly aging, age classes, and age-dependent slaughter yields;
 - deterministic annual aging, simple births, and deaths;
 - resource HUD, seasonal summaries, and a continuously rotating 360° seasonal half-disc dial behind a fixed semicircular viewing window with readable season/year label;
@@ -104,12 +104,12 @@ These thresholds are provisional gameplay values rather than a final historical/
 - The simulation records notable transitions into breeding-age adulthood and old age in the season results/history.
 - Age is therefore persistent across years and directly affects breeding eligibility and slaughter value.
 
-### Slaughter
+### Slaughter and emergency hunger sacrifice
 
-- Slaughter remains an explicit **Autumn** action.
-- The simulation selects an older slaughterable animal first rather than deleting an anonymous livestock point.
-- If the flock currently has a breeding-age male/female pair, ordinary slaughter protects that pair where possible.
-- Newborn sheep are not slaughterable through this action.
+- Ordinary slaughter remains an explicit **Autumn** action.
+- If household food falls short during seasonal consumption (`resolveConsumption`), the household automatically sacrifices slaughterable sheep (`slaughterOneForEmergency`) one by one until food needs are covered or no slaughterable sheep remain, preventing avoidable hunger.
+- Both ordinary and emergency slaughter select an older slaughterable animal first (`old` → `adult` → `juvenile`) rather than deleting an anonymous livestock point, and skip 0-yield newborn sheep (`age < 1`).
+- Ordinary slaughter protects an existing adult breeding pair; emergency hunger slaughter protects the breeding pair while surplus slaughterable stock exists, then falls back to the remaining adult pair rather than letting people starve.
 - Prototype food yields are age-sensitive: juvenile = **3 food**, adult = **5 food**, old = **4 food**.
 - These yields are provisional balance values and need historical calibration.
 
@@ -198,17 +198,17 @@ When an opened etxe's male head dies (`isEtxeInheritable`), the etxe shows an in
 
 ## Occupations and work
 
-- Eligible people have persistent occupations.
-- When a person reaches working age, or when a working-age resident is unemployed (`Unassigned`) while free local openings exist (`assignUnemployedWorkers`), they automatically take whichever occupation has the highest free demand in their etxe's `1.5 km` surroundings (`ETXE_WORK_RADIUS_KM`), regardless of household resource stores:
+- Eligible people have persistent occupations (`Auto`, `Farmer`, `Herder`, `Forestry`, `Miner`, `Builder`, `Unassigned`).
+- When a person reaches working age (or joins through founding/inheritance marriage), they enter **`Auto`** occupation. Anyone set to `Auto` dynamically fills whichever role has the most openings relative to total local work locations in their etxe's `1.5 km` surroundings (`ETXE_WORK_RADIUS_KM`), regardless of household resource stores:
   - each nearby productive asset (`field` → `Farmer`, `pasture` → `Herder`, `forest` → `Forestry`, `mine` → `Miner`) counts as `1` local slot, and each unblocked reachable active construction project contributes `Builder` slots equal to its remaining work (`workRequired - progress`);
   - competing workers within range of those local sites reduce remaining free slots;
-  - if unfilled local slots remain, the occupation with the largest free gap is picked (breaking ties by lowest crowding ratio `occupied / demand`, then higher total local demand);
-  - once all local sites are covered, new working-age youths continue distributing proportionally by picking the lowest crowding ratio `occupied / demand` (then higher total local demand) rather than defaulting to `Farmer` — while already-staffed surroundings leave explicitly `Unassigned` workers awaiting the next free productive site or construction project;
-  - when a Builder finishes the last construction project without a prior remembered non-Builder job (such as a formerly `Unassigned` worker or someone who came of age directly into `Builder`), they immediately move into the most free productive role if one is open or return to `Unassigned` if every nearby site is already staffed.
-- The player can override assignments.
+  - `Auto` selects the role maximizing `(demand - occupied) / demand` (i.e. lowest crowding ratio `occupied / demand`, computed with exact cross-multiplication), breaking exact ratio ties by the priority list **`Builder` → `Miner` → `Forestry` → `Herder` → `Farmer`**;
+  - when all local sites and active projects are already staffed (`free === 0`), `Auto` workers wait cleanly without displacing dedicated workers, while an explicitly **`Unassigned`** worker stays idle until assigned;
+  - `Auto` workers automatically join construction projects when `Builder` openings top relative demand and shift into newly built sites on subsequent seasons.
+- The player can override assignments at any time (`Auto`, any explicit role, or `Unassigned`).
 - Occupation is distinct from the task performed this season.
 - Children below the configured work age are not full workers.
-- When a player changes a worker from a normal occupation to **Builder**, the previous non-Builder occupation is remembered. Once no active construction projects remain, that Builder automatically returns to the remembered occupation (or a sensible nearby non-construction fallback if none is known).
+- When a player changes a worker from a normal occupation (including `Auto`) to **Builder**, the previous non-Builder occupation is remembered. Once no active construction projects remain, that Builder automatically returns to that remembered occupation (or a sensible nearby non-construction fallback if none is known).
 
 Initial occupations may include:
 
@@ -246,7 +246,7 @@ At minimum, the simulation should support enough resource flow to make seasonal 
 - construction materials;
 - outputs required by enabled productive assets.
 
-If seasonal food is insufficient, the missing amount is recorded as a **food-shortage season** for that calendar year. Each shortage season raises age-sensitive annual mortality risk and reduces the prototype annual birth chance by 5 percentage points from 20%; four shortage seasons reduce it to zero. The yearly shortage counter resets after winter demography resolves.
+If seasonal food is insufficient, the household first sacrifices slaughterable sheep (`old` → `adult` → `juvenile`) to cover the deficit. If food is still insufficient afterward, the missing amount is recorded as a **food-shortage season** for that calendar year. Each shortage season raises age-sensitive annual mortality risk and reduces the prototype annual birth chance by 5 percentage points from 20%; four shortage seasons reduce it to zero. The yearly shortage counter resets after winter demography resolves.
 
 ## Commerce
 
@@ -293,7 +293,7 @@ All three current construction types query the campaign geography layer before r
 - all projects must also be within the normal 1.5 km etxe work radius;
 - placement shows a translucent green/red suitability grid, and hovering a cell reports its terrain, prototype elevation, slope, and rejection reason;
 - holding `Shift` while clicking during build placement starts the project and keeps the current build placement active so multiple projects of the same type can be queued consecutively without re-opening the Build panel (when building roads, planned unbuilt road endpoints also immediately expand the road-placement area so multi-stage routes can be queued straight across the map and built stage-by-stage automatically by Builders; pressing `Escape` or `Cancel` exits placement mode);
-- active mineral deposits (`Arditurri`, `Irugurutzeta`) are rendered directly on a toggleable **Mineral deposits** map layer during normal play as well as during mine placement, labeled with eligibility status (`Eligible` vs `Out of range`) and plain reasons (e.g. `no etxe within 1.5 km`), using the same reach evaluation as `Establish mine` without changing mine costs or rules.
+- active mineral deposits (`Arditurri`, `Irugurutzeta`) are rendered directly on a toggleable **Mineral deposits** map layer during normal play as well as during mine placement, labeled with eligibility status (`Eligible` vs `Out of range`) and plain reasons (e.g. `no etxe within 1.5 km`), using the same reach evaluation as `Establish mine` without changing mine costs or rules; during any build placement mode, mining-deposit and port-site overlays become non-interactive (`pointer-events: none`) so clicks cannot accidentally open info popups instead of placing a project.
 
 The implemented mine project is a provisional MVP-0 development option:
 
@@ -363,6 +363,6 @@ and can naturally grow from one etxe into several family-controlled etxeak.
 - Resources use a single compact interactive bar (`People` shows `living/capacity`, e.g. `7/8` or `13/16`), where clicking `Food`, `Wood`, `Stone`, `Animals`, or `Etxeak` opens a contextual breakdown of stores, related assets, connected etxeak, assigned workers, and status, and clicking `People` opens the per-etxe Family browser.
 - Zoom and map-layer controls live together on the right edge.
 - Map entities use small pictographic markers rather than unexplained letter codes.
-- Family and Build are secondary actions; **Next season** remains the primary bottom action.
+- Family and Build are secondary actions; **Next season** remains the primary bottom action. The Build panel uses a compact icon-and-title mosaic grid with emoji resource costs (`🌾`, `🪵`, `🪨`, `🐑`), and resource emojis are used consistently across scenario cards, commerce, marriage payment, and placement banners.
 - Selecting an etxe or productive asset opens contextual detail rather than permanently occupying map space.
 - The basemap is visually softened so terrain and gameplay markers remain more prominent than modern map detail.

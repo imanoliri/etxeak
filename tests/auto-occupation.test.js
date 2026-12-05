@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { STARTING_SCENARIOS } from "../src/scenarios.js";
+import { OCCUPATIONS, STARTING_SCENARIOS } from "../src/scenarios.js";
 import {
+  OCCUPATION_AUTO_PRIORITY,
   WORK_AGE,
   advanceSeason,
   chooseAutomaticOccupation,
   createGame,
-  getLocalOccupationDemand
+  getLocalOccupationDemand,
+  previewAutoOccupations,
+  setOccupation
 } from "../src/simulation.js";
 
 function makeCustomSurroundingState({ assets, residences, people, projects = [], stores } = {}) {
@@ -74,7 +77,13 @@ test("sequential coming-of-age stays 2:1 for 2 mines and 1 field before and afte
     assets: [
       { id: "mine-1", type: "mine", name: "Mina 1", coords: [43.267, -1.976] },
       { id: "mine-2", type: "mine", name: "Mina 2", coords: [43.265, -1.977] },
-      { id: "field-1", type: "field", name: "Soro 1", coords: [43.266, -1.975] }
+      {
+        id: "field-1",
+        type: "field",
+        name: "Soro 1",
+        coords: [43.266, -1.975],
+        state: { sown: false, tended: false, sowingFailed: false, sowingFailureReason: null }
+      }
     ],
     people: youths
   });
@@ -95,14 +104,20 @@ test("sequential coming-of-age stays 2:1 for 2 mines and 1 field before and afte
   assert.equal(farmers, 2);
 });
 
-test("annual aging in Winter advances age to WORK_AGE, assigns by local demand, and records chronicle", () => {
+test("annual aging in Winter advances age to WORK_AGE, sets Auto occupation, and works top relative role in Spring", () => {
   const youth = makeYouth("y-winter", WORK_AGE - 1);
   const state = makeCustomSurroundingState({
-    stores: { food: 100, wood: 20, stone: 999, livestock: 0 },
+    stores: { food: 100, wood: 20, stone: 0, livestock: 0 },
     assets: [
       { id: "mine-1", type: "mine", name: "Mina 1", coords: [43.267, -1.976] },
       { id: "mine-2", type: "mine", name: "Mina 2", coords: [43.265, -1.977] },
-      { id: "field-1", type: "field", name: "Soro 1", coords: [43.266, -1.975] }
+      {
+        id: "field-1",
+        type: "field",
+        name: "Soro 1",
+        coords: [43.266, -1.975],
+        state: { sown: false, tended: false, sowingFailed: false, sowingFailureReason: null }
+      }
     ],
     people: [youth]
   });
@@ -110,13 +125,19 @@ test("annual aging in Winter advances age to WORK_AGE, assigns by local demand, 
   advanceSeason(state);
 
   assert.equal(youth.age, WORK_AGE);
-  assert.equal(youth.occupation, "Miner");
-  assert.equal(youth.lastNonBuilderOccupation, "Miner");
+  assert.equal(youth.occupation, "Auto");
+  assert.equal(youth.lastNonBuilderOccupation, "Auto");
+  assert.equal(youth.autoOccupation, "Miner");
   assert.ok(
     state.chronicle.events.some(
       (event) => event.category === "occupation" && event.personIds.includes(youth.id)
     )
   );
+
+  // Next season: youth remains Auto and produces stone as Miner
+  advanceSeason(state);
+  assert.equal(youth.occupation, "Auto");
+  assert.equal(state.stores.stone, 2);
 });
 
 test("surroundings with 3 forests and 1 pasture choose Forestry first and never assign Farmer or Miner", () => {
@@ -202,7 +223,7 @@ test("reachable active projects create Builder demand while empty surroundings k
   assert.equal(chooseAutomaticOccupation(bareState, bareYouth), "Forestry");
 });
 
-test("Builder demand uses remaining project work slots and outranks smaller single productive openings", () => {
+test("Builder demand uses remaining project work slots and distributes proportionally by relative openings", () => {
   const youths = ["b1", "b2", "b3", "b4"].map((id) => makeYouth(id));
   const state = makeCustomSurroundingState({
     assets: [
@@ -238,13 +259,124 @@ test("Builder demand uses remaining project work slots and outranks smaller sing
     youth.occupation = chooseAutomaticOccupation(state, youth);
     picks.push(youth.occupation);
   }
-  assert.deepEqual(picks, ["Builder", "Builder", "Farmer", "Builder"]);
+  assert.deepEqual(picks, ["Builder", "Farmer", "Builder", "Builder"]);
 });
 
-test("unemployed adults automatically take the most free job or building role during advanceSeason", () => {
-  // Case A: active project with existing assets staffed -> Unassigned worker becomes Builder and works immediately
+test("Auto occupation picks highest relative openings over raw free count and breaks ties by build > stone > wood > sheep > farm", () => {
+  assert.equal(OCCUPATIONS.includes("Auto"), true);
+  assert.deepEqual(OCCUPATION_AUTO_PRIORITY, ["Builder", "Miner", "Forestry", "Herder", "Farmer"]);
+
+  // Relative openings: 1 empty mine (1/1 = 100% open) beats 3 fields with 1 farmer (2/3 = 66.7% open)
+  const autoWorker = { ...makeYouth("auto-rel", 22), occupation: "Auto" };
+  const farmer1 = { ...makeYouth("f-1", 25), occupation: "Farmer" };
+  const relativeState = makeCustomSurroundingState({
+    assets: [
+      {
+        id: "field-1",
+        type: "field",
+        name: "Soro 1",
+        coords: [43.266, -1.975],
+        state: { sown: false, tended: false, sowingFailed: false, sowingFailureReason: null }
+      },
+      { id: "field-2", type: "field", name: "Soro 2", coords: [43.2662, -1.9752] },
+      { id: "field-3", type: "field", name: "Soro 3", coords: [43.2664, -1.9754] },
+      { id: "mine-1", type: "mine", name: "Mina 1", coords: [43.2665, -1.976] }
+    ],
+    people: [farmer1, autoWorker]
+  });
+  assert.equal(chooseAutomaticOccupation(relativeState, autoWorker), "Miner");
+
+  // Exact equality tie-breaker at 100% open: Builder > Miner > Forestry > Herder > Farmer
+  const tieSteps = [
+    {
+      expected: "Builder",
+      assets: [
+        { id: "mine-1", type: "mine", name: "Mina", coords: [43.2665, -1.976] },
+        { id: "forest-1", type: "forest", name: "Basoa", coords: [43.2666, -1.976] },
+        { id: "pasture-1", type: "pasture", name: "Larrea", coords: [43.2667, -1.976] },
+        { id: "field-1", type: "field", name: "Soroa", coords: [43.2668, -1.976] }
+      ],
+      projects: [
+        {
+          id: "proj-1",
+          type: "field",
+          name: "Clear field",
+          coords: [43.2662, -1.976],
+          workRequired: 2,
+          progress: 0
+        }
+      ]
+    },
+    {
+      expected: "Miner",
+      assets: [
+        { id: "mine-1", type: "mine", name: "Mina", coords: [43.2665, -1.976] },
+        { id: "forest-1", type: "forest", name: "Basoa", coords: [43.2666, -1.976] },
+        { id: "pasture-1", type: "pasture", name: "Larrea", coords: [43.2667, -1.976] },
+        { id: "field-1", type: "field", name: "Soroa", coords: [43.2668, -1.976] }
+      ],
+      projects: []
+    },
+    {
+      expected: "Forestry",
+      assets: [
+        { id: "forest-1", type: "forest", name: "Basoa", coords: [43.2666, -1.976] },
+        { id: "pasture-1", type: "pasture", name: "Larrea", coords: [43.2667, -1.976] },
+        { id: "field-1", type: "field", name: "Soroa", coords: [43.2668, -1.976] }
+      ],
+      projects: []
+    },
+    {
+      expected: "Herder",
+      assets: [
+        { id: "pasture-1", type: "pasture", name: "Larrea", coords: [43.2667, -1.976] },
+        { id: "field-1", type: "field", name: "Soroa", coords: [43.2668, -1.976] }
+      ],
+      projects: []
+    },
+    {
+      expected: "Farmer",
+      assets: [{ id: "field-1", type: "field", name: "Soroa", coords: [43.2668, -1.976] }],
+      projects: []
+    }
+  ];
+
+  for (const step of tieSteps) {
+    const worker = makeYouth("tie-w", 22);
+    const tieState = makeCustomSurroundingState({
+      assets: step.assets,
+      projects: step.projects,
+      people: [worker]
+    });
+    assert.equal(chooseAutomaticOccupation(tieState, worker), step.expected);
+  }
+
+  // Exact equality tie-breaker at 50% open (1/2 Forestry vs 2/4 Farmer -> Forestry)
+  const halfOpenWorker = makeYouth("tie-half", 22);
+  const halfOpenState = makeCustomSurroundingState({
+    assets: [
+      { id: "forest-1", type: "forest", name: "Baso 1", coords: [43.2661, -1.976] },
+      { id: "forest-2", type: "forest", name: "Baso 2", coords: [43.2662, -1.976] },
+      { id: "field-1", type: "field", name: "Soro 1", coords: [43.2663, -1.976] },
+      { id: "field-2", type: "field", name: "Soro 2", coords: [43.2664, -1.976] },
+      { id: "field-3", type: "field", name: "Soro 3", coords: [43.2665, -1.976] },
+      { id: "field-4", type: "field", name: "Soro 4", coords: [43.2666, -1.976] }
+    ],
+    people: [
+      { ...makeYouth("fo-1", 24), occupation: "Forestry" },
+      { ...makeYouth("fa-1", 25), occupation: "Farmer" },
+      { ...makeYouth("fa-2", 26), occupation: "Farmer" },
+      halfOpenWorker
+    ]
+  });
+  assert.equal(chooseAutomaticOccupation(halfOpenState, halfOpenWorker), "Forestry");
+});
+
+test("Auto adults dynamically take the most open job or building role during advanceSeason while Unassigned stays idle", () => {
+  // Case A: active project with existing assets staffed -> Auto worker builds and keeps Auto occupation
   const farmer = { ...makeYouth("f-staffed", 25), occupation: "Farmer" };
-  const idleAdult = { ...makeYouth("idle-1", 22), occupation: "Unassigned" };
+  const autoAdult = { ...makeYouth("auto-1", 22), occupation: "Auto" };
+  const unassignedAdult = { ...makeYouth("idle-unassigned", 23), occupation: "Unassigned" };
   const projectState = makeCustomSurroundingState({
     date: { year: 1850, seasonIndex: 0 },
     stores: { food: 100, wood: 40, stone: 0, livestock: 0 },
@@ -268,21 +400,20 @@ test("unemployed adults automatically take the most free job or building role du
         progress: 0
       }
     ],
-    people: [farmer, idleAdult]
+    people: [farmer, autoAdult, unassignedAdult]
   });
 
-  advanceSeason(projectState);
-  assert.equal(idleAdult.occupation, "Builder");
-  assert.equal(idleAdult.lastNonBuilderOccupation, undefined);
-  assert.equal(projectState.projects[0].progress, 1);
-  assert.ok(
-    projectState.chronicle.events.some(
-      (event) => event.category === "occupation" && event.personIds.includes(idleAdult.id)
-    )
-  );
+  assert.equal(setOccupation(projectState, autoAdult.id, "Auto"), true);
+  assert.equal(previewAutoOccupations(projectState).get(autoAdult.id), "Builder");
 
-  // Case B: unstaffed mine (free = 1) vs staffed field (free = 0) -> Unassigned worker becomes Miner and mines immediately
-  const minerIdle = { ...makeYouth("idle-miner", 21), occupation: "Unassigned" };
+  advanceSeason(projectState);
+  assert.equal(autoAdult.occupation, "Auto");
+  assert.equal(autoAdult.autoOccupation, "Builder");
+  assert.equal(unassignedAdult.occupation, "Unassigned");
+  assert.equal(projectState.projects[0].progress, 1);
+
+  // Case B: unstaffed mine (100% open) vs staffed field (0% open) -> Auto worker mines immediately
+  const minerAuto = { ...makeYouth("auto-miner", 21), occupation: "Auto" };
   const staffedFarmer = { ...makeYouth("f-2", 25), occupation: "Farmer" };
   const mineState = makeCustomSurroundingState({
     date: { year: 1850, seasonIndex: 0 },
@@ -291,18 +422,18 @@ test("unemployed adults automatically take the most free job or building role du
       { id: "field-1", type: "field", name: "Soroa", coords: [43.266, -1.975] },
       { id: "mine-1", type: "mine", name: "Mina", coords: [43.2665, -1.976] }
     ],
-    people: [staffedFarmer, minerIdle]
+    people: [staffedFarmer, minerAuto]
   });
 
   advanceSeason(mineState);
-  assert.equal(minerIdle.occupation, "Miner");
-  assert.equal(minerIdle.lastNonBuilderOccupation, "Miner");
+  assert.equal(minerAuto.occupation, "Auto");
+  assert.equal(minerAuto.autoOccupation, "Miner");
   assert.equal(mineState.stores.stone, 2);
 });
 
-test("unemployed workers wait cleanly when all sites are filled, then join construction and fill new sites or return to Unassigned", () => {
+test("Auto workers wait without stealing fixed sites, build projects when started, and move into new mines", () => {
   const farmer = { ...makeYouth("f-1", 25), occupation: "Farmer" };
-  const unemployed = { ...makeYouth("u-1", 23), occupation: "Unassigned" };
+  const autoWorker = { ...makeYouth("a-1", 23), occupation: "Auto" };
   const state = makeCustomSurroundingState({
     date: { year: 1850, seasonIndex: 0 },
     stores: { food: 100, wood: 30, stone: 10, livestock: 0 },
@@ -316,15 +447,15 @@ test("unemployed workers wait cleanly when all sites are filled, then join const
       }
     ],
     projects: [],
-    people: [farmer, unemployed]
+    people: [farmer, autoWorker]
   });
 
-  // 1. All local productive sites staffed and no projects -> stays Unassigned
+  // 1. All local productive sites staffed and no projects -> stays Auto with autoOccupation === null
   advanceSeason(state);
-  assert.equal(unemployed.occupation, "Unassigned");
+  assert.equal(autoWorker.occupation, "Auto");
+  assert.equal(autoWorker.autoOccupation, null);
 
-  // 2. Road project starts (1 workRemaining) while all productive sites stay staffed ->
-  // worker automatically builds it AND returns to Unassigned cleanly when done
+  // 2. Road project starts (1 workRemaining) -> Auto worker automatically builds it and stays Auto
   state.projects.push({
     id: "proj-road-done",
     type: "road",
@@ -337,9 +468,10 @@ test("unemployed workers wait cleanly when all sites are filled, then join const
   advanceSeason(state);
   assert.equal(state.projects.length, 0);
   assert.equal(state.roads.length, 1);
-  assert.equal(unemployed.occupation, "Unassigned");
+  assert.equal(autoWorker.occupation, "Auto");
+  assert.equal(previewAutoOccupations(state).get(autoWorker.id), undefined);
 
-  // 3. New Mine project finishes -> formerly unemployed Builder now sees 1 free Mine slot and becomes Miner
+  // 3. New Mine project finishes -> Auto worker builds it, then sees 1 free Mine slot next season and mines
   state.projects.push({
     id: "proj-mine-done",
     type: "mine",
@@ -350,7 +482,11 @@ test("unemployed workers wait cleanly when all sites are filled, then join const
   });
   advanceSeason(state);
   assert.equal(state.projects.length, 0);
-  assert.equal(unemployed.occupation, "Miner");
-  assert.equal(unemployed.lastNonBuilderOccupation, "Miner");
+  assert.equal(autoWorker.occupation, "Auto");
+  assert.equal(previewAutoOccupations(state).get(autoWorker.id), "Miner");
+
+  advanceSeason(state);
+  assert.equal(autoWorker.autoOccupation, "Miner");
+  assert.equal(state.stores.stone, 12);
 });
 
