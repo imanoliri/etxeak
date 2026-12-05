@@ -1,6 +1,7 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
+import { getEtxeWarningState } from "./households.js";
 import { advanceNeighborsSeason, createNeighborStates } from "./neighbors.js";
 import {
   findNearestBuildAnchor,
@@ -166,6 +167,7 @@ export function createGame(scenario, options = {}) {
     if (canWork(person) && person.occupation === "Unassigned") {
       person.occupation = "Auto";
     }
+    person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
     if (
       canWork(person) &&
       person.occupation !== "Builder" &&
@@ -704,6 +706,10 @@ export function advanceSeason(state, options = {}) {
   resolveProjects(state, messages, activities, effectiveOccupations);
   resolveConsumption(state, messages);
 
+  const hadShortage = (state.foodSecurity?.shortageSeasonsThisYear ?? 0) > 0;
+  const workedIds = new Set(activities.flatMap((entry) => entry.workerIds ?? []));
+  updateUnemploymentCounters(state, workedIds);
+
   if (completedSeason === "Winter") {
     resolveAnnualLivestockAging(state, messages);
     resolveAnnualGoldIncome(state, messages, completedYear, {
@@ -715,6 +721,8 @@ export function advanceSeason(state, options = {}) {
   } else {
     state.date.seasonIndex += 1;
   }
+
+  resolveAtRiskUnemploymentRelocations(state, messages, { hadShortage });
 
   if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
     advanceNeighborsSeason(state, options.scenarios ?? STARTING_SCENARIOS);
@@ -1333,6 +1341,131 @@ function hasActiveParentCouple(state, residence, livingPeople = getLivingPeople(
 
 export const BASELINE_MALE_BIRTH_PROB = 0.5;
 export const MAX_MALE_BIRTH_PROB = 0.68;
+export const UNEMPLOYED_RELOCATION_SEASONS = 4;
+
+function updateUnemploymentCounters(state, workedIds) {
+  for (const person of state.people ?? []) {
+    if (!person.alive || !canWork(person)) {
+      person.unemployedSeasons = 0;
+      continue;
+    }
+    if (workedIds.has(person.id)) {
+      person.unemployedSeasons = 0;
+    } else {
+      person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0)) + 1;
+    }
+  }
+}
+
+export function isEtxeAtRiskForUnemployment(state, residence, hadShortage = false) {
+  if (!residence || residence.opened === false) return false;
+  if (hadShortage) return true;
+  const warning = getEtxeWarningState(state, residence);
+  return Boolean(warning?.missingHeads || warning?.missingSuccessor);
+}
+
+export function resolveAtRiskUnemploymentRelocations(state, messages = [], options = {}) {
+  if (!state || !Array.isArray(state.residences) || state.residences.length < 2) return [];
+  const hadShortage = Boolean(
+    options.hadShortage || (state.foodSecurity?.shortageSeasonsThisYear ?? 0) > 0
+  );
+  const residenceById = new Map(state.residences.map((entry) => [entry.id, entry]));
+
+  const candidates = getLivingPeople(state)
+    .filter((person) => {
+      if (!canWork(person)) return false;
+      if ((person.unemployedSeasons ?? 0) < UNEMPLOYED_RELOCATION_SEASONS) return false;
+      const origin = residenceById.get(person.residenceId);
+      if (!origin || origin.opened === false) return false;
+      if (person.headOfResidenceId === origin.id || (origin.headPersonIds ?? []).includes(person.id)) {
+        return false;
+      }
+      return isEtxeAtRiskForUnemployment(state, origin, hadShortage);
+    })
+    .sort(
+      (a, b) =>
+        (b.unemployedSeasons ?? 0) - (a.unemployedSeasons ?? 0) ||
+        a.age - b.age ||
+        String(a.id).localeCompare(String(b.id))
+    );
+
+  const moved = [];
+  for (const person of candidates) {
+    const origin = residenceById.get(person.residenceId);
+    if (!origin) continue;
+    const destCandidates = state.residences
+      .filter((dest) => dest.opened !== false && dest.id !== origin.id)
+      .map((dest) => {
+        const freePlaces = Math.max(
+          0,
+          getResidenceCapacity(dest) - getResidencePopulation(state, dest.id)
+        );
+        if (freePlaces < 1) return null;
+        const demand = getLocalOccupationDemand(state, dest.id, {
+          allowBuilder: true,
+          excludePersonId: person.id
+        });
+        const openJobs = demand
+          .filter((entry) => entry.free > 0 && entry.demand > 0)
+          .map((entry) => ({
+            ...entry,
+            relativeOpenings: entry.openRatio ?? entry.free / entry.demand,
+            priorityIndex: OCCUPATION_AUTO_PRIORITY.indexOf(entry.occupation)
+          }))
+          .sort(
+            (a, b) =>
+              b.relativeOpenings - a.relativeOpenings ||
+              (a.priorityIndex === -1 ? 99 : a.priorityIndex) -
+                (b.priorityIndex === -1 ? 99 : b.priorityIndex) ||
+              b.free - a.free ||
+              String(a.occupation).localeCompare(String(b.occupation))
+          );
+        if (openJobs.length === 0) return null;
+        return {
+          residence: dest,
+          topJob: openJobs[0],
+          freePlaces,
+          distanceKm: haversineKm(origin.coords, dest.coords)
+        };
+      })
+      .filter(Boolean)
+      .sort(
+        (a, b) =>
+          b.topJob.relativeOpenings - a.topJob.relativeOpenings ||
+          b.topJob.free - a.topJob.free ||
+          a.distanceKm - b.distanceKm ||
+          String(a.residence.id).localeCompare(String(b.residence.id))
+      );
+
+    if (destCandidates.length === 0) continue;
+    const chosen = destCandidates[0];
+    const fromName = origin.name;
+    person.residenceId = chosen.residence.id;
+    person.occupation = chosen.topJob.occupation;
+    if (chosen.topJob.occupation !== "Builder") {
+      person.lastNonBuilderOccupation = chosen.topJob.occupation;
+    }
+    person.unemployedSeasons = 0;
+    recordOccupationSpell(state, person, person.occupation);
+
+    const text = `${person.givenName} ${person.surname} left at-risk ${fromName} after 1 year without work, moving to ${chosen.residence.name} as ${person.occupation}.`;
+    messages.push(text);
+    recordChronicleEvent(state, {
+      category: "move",
+      personIds: [person.id],
+      residenceId: chosen.residence.id,
+      text
+    });
+    moved.push({
+      personId: person.id,
+      fromResidenceId: origin.id,
+      toResidenceId: chosen.residence.id,
+      occupation: person.occupation
+    });
+  }
+
+  return moved;
+}
 
 function isEligibleMaleSuccessor(person, headIds) {
   return Boolean(

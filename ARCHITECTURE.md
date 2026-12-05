@@ -472,6 +472,7 @@ MVP-0 tracks food shortages across the current calendar year.
 - at year end, each shortage season adds age-sensitive mortality risk;
 - each shortage season reduces the annual household birth chance by 8 percentage points from the current 32% prototype baseline, reaching zero after four shortage seasons (normal non-zero seasonal food balance does not penalize births);
 - newborn sex (`computeMaleBirthProbability`) uses the `0.5` baseline whenever existing founding/inheritance eligibility rules show adequate male founders or timely maturing boys on the way, applying a hidden bounded male-birth nudge (up to `0.68`) only under genuine lineage shortage and returning to `0.5` once coverage clears;
+- continuous 1-year unemployment relocation (`resolveAtRiskUnemploymentRelocations`) tracks `person.unemployedSeasons` (resetting whenever a working-age resident fills an active job/project slot) and moves non-head working-age residents idle for 4 consecutive seasons at an at-risk etxe (`getEtxeWarningState` missing heads/successor or food shortage) atomically into same-family opened destinations offering both real housing capacity and an open eligible job (preserving family boundaries distinctly from later hiri migration);
 - after annual demography resolves, the yearly shortage counter resets;
 - these are provisional gameplay rates, not final historical calibration.
 

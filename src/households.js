@@ -411,7 +411,7 @@ function isResidentUnemployedForSuccession(state, person) {
     allowBuilder: true
   });
   if (person.occupation === "Auto") {
-    return !demand.some((entry) => entry.available > 0);
+    return !demand.some((entry) => entry.free > 0);
   }
   const matching = demand.find((entry) => entry.occupation === person.occupation);
   return !matching || matching.demand <= 0;
@@ -424,8 +424,8 @@ function describeWorkImpactForDestination(state, person, destResidence, wasUnemp
   });
   const matchingCurrent = destDemand.find((entry) => entry.occupation === person.occupation);
   const topOpen = [...destDemand]
-    .filter((entry) => entry.available > 0)
-    .sort((a, b) => b.available - a.available)[0];
+    .filter((entry) => entry.free > 0)
+    .sort((a, b) => b.free - a.free)[0];
 
   if (wasUnemployed) {
     return topOpen
