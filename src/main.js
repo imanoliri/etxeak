@@ -30,10 +30,12 @@ import {
   clearCommercePartners,
   clearOtherFamilies,
   clearPlacementTerrain,
+  clearRemovalHighlight,
   clearScenarioPreviews,
   closeMapPopups,
   createMap,
   focusOn,
+  highlightRemovalTarget,
   renderGameState,
   renderMineralDeposits,
   renderOtherFamilies,
@@ -57,8 +59,10 @@ import {
   openFamilyPanel,
   openMarriagePanel,
   openPersonPanel,
+  openProjectPanel,
   openResidencePanel,
   openResourcePanel,
+  openRoadPanel,
   openSavePanel,
   renderHud,
   renderScenarioSelection,
@@ -70,6 +74,7 @@ import {
   triggerLoadSavePicker,
   updateSetupAutosaveUI
 } from "./ui.js";
+import { demolishBuilding, removeRoad } from "./demolition.js";
 
 const DEFAULT_SEASON_SECONDS = 7;
 const MIN_SEASON_SECONDS = 1;
@@ -94,6 +99,10 @@ let familyPanelOpen = false;
 let openResidencePanelId = null;
 let openPersonPanelId = null;
 let openResourcePanelKey = null;
+let openAssetPanelId = null;
+let openRoadPanelId = null;
+let openProjectPanelId = null;
+let pendingDemolitionTarget = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
 let hasUnsavedChanges = false;
@@ -134,6 +143,11 @@ function openFamilyView() {
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
+  openAssetPanelId = null;
+  openRoadPanelId = null;
+  openProjectPanelId = null;
+  pendingDemolitionTarget = null;
+  clearRemovalHighlight(mapContext);
   clearExternalFamilyMode();
   if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
     selectedFamilyEtxeId = state.residences[0]?.id ?? null;
@@ -205,6 +219,11 @@ bindStaticActions({
     openResidencePanelId = null;
     openPersonPanelId = null;
     openResourcePanelKey = null;
+    openAssetPanelId = null;
+    openRoadPanelId = null;
+    openProjectPanelId = null;
+    pendingDemolitionTarget = null;
+    clearRemovalHighlight(mapContext);
     if (pendingEtxeOpening) {
       clearExternalFamilyMode();
     }
@@ -239,6 +258,11 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
+  openAssetPanelId = null;
+  openRoadPanelId = null;
+  openProjectPanelId = null;
+  pendingDemolitionTarget = null;
+  clearRemovalHighlight(mapContext);
   chronicleOpen = false;
   chronicleFilters = { personId: "all", categoryGroup: "all" };
   closeChronicleModal();
@@ -336,6 +360,11 @@ function startScenario(scenarioId) {
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
+  openAssetPanelId = null;
+  openRoadPanelId = null;
+  openProjectPanelId = null;
+  pendingDemolitionTarget = null;
+  clearRemovalHighlight(mapContext);
   chronicleOpen = false;
   chronicleFilters = { personId: "all", categoryGroup: "all" };
   closeChronicleModal();
@@ -381,8 +410,37 @@ function refresh() {
     const residence = state.residences.find((entry) => entry.id === openResidencePanelId && entry.opened);
     if (!residence) {
       openResidencePanelId = null;
+      pendingDemolitionTarget = null;
+      clearRemovalHighlight(mapContext);
     } else {
-      openResidencePanel(state, residence.id, residenceHandlers);
+      openResidencePanel(state, residence.id, residenceHandlers, {
+        confirmingDemolition:
+          pendingDemolitionTarget?.kind === "residence" && pendingDemolitionTarget?.id === residence.id
+      });
+    }
+  } else if (openAssetPanelId) {
+    const kept = openAssetPanel(state, openAssetPanelId, demolitionHandlers, {
+      confirming: pendingDemolitionTarget?.kind === "asset" && pendingDemolitionTarget?.id === openAssetPanelId
+    });
+    if (!kept) {
+      openAssetPanelId = null;
+      closePanel();
+    }
+  } else if (openRoadPanelId) {
+    const kept = openRoadPanel(state, openRoadPanelId, demolitionHandlers, {
+      confirming: pendingDemolitionTarget?.kind === "road" && pendingDemolitionTarget?.id === openRoadPanelId
+    });
+    if (!kept) {
+      openRoadPanelId = null;
+      closePanel();
+    }
+  } else if (openProjectPanelId) {
+    const kept = openProjectPanel(state, openProjectPanelId, demolitionHandlers, {
+      confirming: pendingDemolitionTarget?.kind === "project" && pendingDemolitionTarget?.id === openProjectPanelId
+    });
+    if (!kept) {
+      openProjectPanelId = null;
+      closePanel();
     }
   } else if (openPersonPanelId) {
     const keptOpen = openPersonPanel(state, openPersonPanelId, personHandlers, lastSeasonSummary);
@@ -412,6 +470,11 @@ function refreshMap() {
       familyPanelOpen = false;
       openPersonPanelId = null;
       openResourcePanelKey = null;
+      openAssetPanelId = null;
+      openRoadPanelId = null;
+      openProjectPanelId = null;
+      pendingDemolitionTarget = null;
+      clearRemovalHighlight(mapContext);
       const residence = state.residences.find((entry) => entry.id === residenceId);
       if (!residence) return;
       if (!residence.opened) {
@@ -431,10 +494,47 @@ function refreshMap() {
       openResidencePanelId = null;
       openPersonPanelId = null;
       openResourcePanelKey = null;
+      openRoadPanelId = null;
+      openProjectPanelId = null;
+      pendingDemolitionTarget = null;
+      clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
-      openAssetPanel(state, assetId);
+      openAssetPanelId = assetId;
+      openAssetPanel(state, assetId, demolitionHandlers, { confirming: false });
+      renderHudState();
+    },
+    onRoad: (roadId) => {
+      familyPanelOpen = false;
+      openResidencePanelId = null;
+      openPersonPanelId = null;
+      openResourcePanelKey = null;
+      openAssetPanelId = null;
+      openProjectPanelId = null;
+      pendingDemolitionTarget = null;
+      clearRemovalHighlight(mapContext);
+      if (pendingEtxeOpening) {
+        clearExternalFamilyMode();
+      }
+      openRoadPanelId = roadId;
+      openRoadPanel(state, roadId, demolitionHandlers, { confirming: false });
+      renderHudState();
+    },
+    onProject: (projectId) => {
+      familyPanelOpen = false;
+      openResidencePanelId = null;
+      openPersonPanelId = null;
+      openResourcePanelKey = null;
+      openAssetPanelId = null;
+      openRoadPanelId = null;
+      pendingDemolitionTarget = null;
+      clearRemovalHighlight(mapContext);
+      if (pendingEtxeOpening) {
+        clearExternalFamilyMode();
+      }
+      openProjectPanelId = projectId;
+      openProjectPanel(state, projectId, demolitionHandlers, { confirming: false });
       renderHudState();
     },
     onPerson: (personId) => {
@@ -508,7 +608,52 @@ const familyHandlers = {
   }
 };
 
+const demolitionHandlers = {
+  onRequestConfirm(kind, id, inspection) {
+    if (!state || !inspection?.ok) return;
+    pendingDemolitionTarget = { kind, id };
+    highlightRemovalTarget(mapContext, inspection);
+    refresh();
+  },
+  onCancelConfirm(kind, id) {
+    pendingDemolitionTarget = null;
+    clearRemovalHighlight(mapContext);
+    refresh();
+  },
+  onRemoveRoad(roadId) {
+    if (!state) return;
+    const result = removeRoad(state, roadId, STARTING_SCENARIOS);
+    showToast(result.message);
+    if (!result.ok) return;
+    pendingDemolitionTarget = null;
+    openRoadPanelId = null;
+    clearRemovalHighlight(mapContext);
+    hasUnsavedChanges = true;
+    persistAutosave();
+    closePanel();
+    refresh();
+  },
+  onDemolish(kind, id) {
+    if (!state) return;
+    const result = demolishBuilding(state, kind, id);
+    showToast(result.message);
+    if (!result.ok) return;
+    pendingDemolitionTarget = null;
+    if (kind === "asset") openAssetPanelId = null;
+    if (kind === "residence") openResidencePanelId = null;
+    if (kind === "project") openProjectPanelId = null;
+    clearRemovalHighlight(mapContext);
+    hasUnsavedChanges = true;
+    persistAutosave();
+    closePanel();
+    refresh();
+  }
+};
+
 const residenceHandlers = {
+  onRequestConfirm: demolitionHandlers.onRequestConfirm,
+  onCancelConfirm: demolitionHandlers.onCancelConfirm,
+  onDemolish: demolitionHandlers.onDemolish,
   onSelectFounder(manId) {
     if (!state || !pendingEtxeOpening) return;
     const man = state.people.find((person) => person.id === manId && person.alive);
@@ -871,6 +1016,11 @@ function toggleCommerce() {
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
+  openAssetPanelId = null;
+  openRoadPanelId = null;
+  openProjectPanelId = null;
+  pendingDemolitionTarget = null;
+  clearRemovalHighlight(mapContext);
   if (commerceMode) {
     clearExternalFamilyMode();
     return;
@@ -969,6 +1119,11 @@ function handleExitToMenu() {
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
+  openAssetPanelId = null;
+  openRoadPanelId = null;
+  openProjectPanelId = null;
+  pendingDemolitionTarget = null;
+  clearRemovalHighlight(mapContext);
   chronicleOpen = false;
   setCommerceActive(false);
   clearActiveGameLayers(mapContext);
@@ -1000,6 +1155,11 @@ function handleNewGameFromPanel() {
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
+  openAssetPanelId = null;
+  openRoadPanelId = null;
+  openProjectPanelId = null;
+  pendingDemolitionTarget = null;
+  clearRemovalHighlight(mapContext);
   chronicleOpen = false;
   hasUnsavedChanges = false;
   setCommerceActive(false);
@@ -1015,6 +1175,11 @@ function handleOpenSave() {
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
+  openAssetPanelId = null;
+  openRoadPanelId = null;
+  openProjectPanelId = null;
+  pendingDemolitionTarget = null;
+  clearRemovalHighlight(mapContext);
   clearExternalFamilyMode();
   renderHudState();
   openSavePanel(
