@@ -223,6 +223,14 @@ test("proactive succession outlook detects worsening risk once without seasonal 
     alive: true
   });
 
+  const outlooksMaturing = evaluateSuccessionOutlooks(state);
+  assert.equal(outlooksMaturing[0].status, "maturing");
+  assert.equal(outlooksMaturing[0].upcomingCount, 1);
+  assert.equal(
+    outlooksMaturing[0].summary,
+    "No heir available. Next one coming in 4 years (1 coming in total)."
+  );
+
   syncHouseholdProposals(state, partners);
   const proactiveA = state.proposals.items.filter((entry) => entry.proactive);
   assert.equal(proactiveA.length, 1);

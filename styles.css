@@ -2720,6 +2720,12 @@ iframe[title="Powered by Netlify"] {
   color: #64141b;
 }
 
+.marker-warning-badge.is-missing-successor.is-maturing {
+  border-color: #9c6618;
+  background: #fff6dc;
+  color: #6e450c;
+}
+
 .etxe-warning-badges {
   display: flex;
   flex-wrap: wrap;
@@ -2743,6 +2749,12 @@ iframe[title="Powered by Netlify"] {
   border-color: rgba(123, 30, 38, 0.4);
   background: #fde7e4;
   color: #64141b;
+}
+
+.etxe-warning-pill.is-missing-successor.is-maturing {
+  border-color: rgba(156, 102, 24, 0.45);
+  background: #fff6dc;
+  color: #6e450c;
 }
 
 .demolition-box {

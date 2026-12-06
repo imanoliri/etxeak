@@ -135,6 +135,102 @@ export function isEtxeInheritable(state, residenceOrId) {
   return getEtxeParentCoupleStatus(state, residenceOrId).inheritable;
 }
 
+/**
+ * Collect and sort living unmarried underage boys who will mature into eligible heirs.
+ */
+export function getUpcomingMaleHeirs(state, residenceOrId = null) {
+  if (!state) {
+    return { total: 0, upcoming: [], firstTwoYears: [] };
+  }
+
+  const residence =
+    typeof residenceOrId === "string"
+      ? (state.residences ?? []).find((entry) => entry.id === residenceOrId) ?? null
+      : residenceOrId ?? null;
+  const headIds = new Set((state.residences ?? []).flatMap((entry) => entry.headPersonIds ?? []));
+  const headAndPastIds = new Set(
+    residence
+      ? [
+          ...(residence.headPersonIds ?? []),
+          ...(residence.pastHeadCouples ?? []).flatMap((couple) => couple.headPersonIds ?? [])
+        ]
+      : []
+  );
+
+  const tier = (person) => {
+    if (!residence) return 2;
+    if (person.parentIds?.some((id) => headAndPastIds.has(id))) return 0;
+    if (person.residenceId === residence.id) return 1;
+    return 2;
+  };
+
+  const upcoming = getLivingPeople(state)
+    .filter(
+      (person) =>
+        person.sex === "M" &&
+        person.age < WORK_AGE &&
+        person.role !== "head" &&
+        !person.headOfResidenceId &&
+        !person.spouseId &&
+        !headIds.has(person.id)
+    )
+    .map((person) => ({
+      id: person.id,
+      name: `${person.givenName} ${person.surname}`,
+      givenName: person.givenName,
+      surname: person.surname,
+      age: person.age,
+      residenceId: person.residenceId ?? null,
+      yearsUntilReady: Math.max(1, WORK_AGE - person.age)
+    }))
+    .sort((a, b) => {
+      if (a.yearsUntilReady !== b.yearsUntilReady) {
+        return a.yearsUntilReady - b.yearsUntilReady;
+      }
+      if (b.age !== a.age) return b.age - a.age;
+      const tierDelta = tier(a) - tier(b);
+      if (tierDelta !== 0) return tierDelta;
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+  return {
+    total: upcoming.length,
+    upcoming,
+    firstTwoYears: upcoming.slice(0, 2).map((boy) => boy.yearsUntilReady)
+  };
+}
+
+/**
+ * Format a clear "no heir available" summary including when the first two boys come of age and total count coming.
+ */
+export function formatNoHeirSummary(upcoming, { compact = false } = {}) {
+  const total = upcoming?.total ?? 0;
+  const firstTwo = upcoming?.firstTwoYears ?? [];
+  if (total === 0) {
+    return compact
+      ? "No heir available (0 coming)"
+      : "No heir available. None coming of age yet.";
+  }
+
+  if (total === 1) {
+    const y1 = firstTwo[0];
+    return compact
+      ? `No heir · next in ${y1}y (1 total)`
+      : `No heir available. Next one coming in ${y1} ${y1 === 1 ? "year" : "years"} (1 coming in total).`;
+  }
+
+  const [y1, y2] = firstTwo;
+  if (compact) {
+    return y1 === y2
+      ? `No heir · first 2 in ${y1}y (${total} total)`
+      : `No heir · next in ${y1}y, ${y2}y (${total} total)`;
+  }
+
+  return y1 === y2
+    ? `No heir available. First two coming in ${y1} ${y1 === 1 ? "year" : "years"} (${total} coming in total).`
+    : `No heir available. First two coming in ${y1} & ${y2} years (${total} coming in total).`;
+}
+
 export function getEtxeWarningState(state, residenceOrId) {
   const residence =
     typeof residenceOrId === "string"
@@ -149,6 +245,10 @@ export function getEtxeWarningState(state, residenceOrId) {
       missingHeadsLabel: null,
       missingSuccessor: false,
       missingSuccessorLabel: null,
+      missingSuccessorDetail: null,
+      upcomingHeirs: [],
+      upcomingHeirsCount: 0,
+      upcomingFirstTwoYears: [],
       badges: [],
       summary: ""
     };
@@ -178,14 +278,21 @@ export function getEtxeWarningState(state, residenceOrId) {
 
   const eligibleHeirs = getEligibleEtxeHeirs(state, residence.id);
   const missingSuccessor = eligibleHeirs.length === 0;
-  const missingSuccessorLabel = missingSuccessor ? "No eligible successor" : null;
+  const upcoming = getUpcomingMaleHeirs(state, residence);
+  const missingSuccessorLabel = missingSuccessor ? formatNoHeirSummary(upcoming, { compact: true }) : null;
+  const missingSuccessorDetail = missingSuccessor ? formatNoHeirSummary(upcoming, { compact: false }) : null;
 
   const badges = [];
   if (missingHeads) {
     badges.push({ kind: "missing-heads", icon: "⚠", label: missingHeadsLabel });
   }
   if (missingSuccessor) {
-    badges.push({ kind: "missing-successor", icon: "⚠", label: missingSuccessorLabel });
+    badges.push({
+      kind: "missing-successor",
+      tone: upcoming.total > 0 ? "maturing" : "critical",
+      icon: "⚠",
+      label: missingSuccessorLabel
+    });
   }
 
   return {
@@ -196,6 +303,10 @@ export function getEtxeWarningState(state, residenceOrId) {
     missingHeadsLabel,
     missingSuccessor,
     missingSuccessorLabel,
+    missingSuccessorDetail,
+    upcomingHeirs: upcoming.upcoming,
+    upcomingHeirsCount: upcoming.total,
+    upcomingFirstTwoYears: upcoming.firstTwoYears,
     badges,
     summary: badges.map((entry) => entry.label).join(" · ")
   };
