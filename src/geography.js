@@ -378,6 +378,32 @@ const RULES = {
         ? "Open sea — cannot build on water."
         : "A mine requires rocky terrain with a configured exposed mineral deposit."
   },
+  ironMine: {
+    valid: (land) =>
+      land.terrain !== "water" &&
+      Boolean(land.mineralDeposit) &&
+      land.terrain === "exposed-rock" &&
+      land.mineralDeposit.resources.includes("iron"),
+    invalidReason: (land) =>
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : "An iron mine requires an exposed iron-bearing mineral deposit."
+  },
+  smithy: {
+    valid: (land) =>
+      land.terrain !== "water" &&
+      land.terrain !== "exposed-rock" &&
+      land.drainage !== "wet" &&
+      land.slopePercent <= 25,
+    invalidReason: (land) =>
+      land.terrain === "water"
+        ? "Open sea — cannot build on water."
+        : land.terrain === "exposed-rock"
+          ? "A burdinola cannot sit on exposed mineral rock."
+          : land.drainage === "wet"
+            ? "The ground is too wet for a burdinola smithy."
+            : "The slope is too steep for a burdinola smithy."
+  },
   road: {
     valid: (land) => land.terrain !== "water" && land.slopePercent <= 34,
     invalidReason: (land) =>
@@ -414,7 +440,7 @@ export function evaluateBuildSite(type, coords, year = 1100) {
       ? geography.forestZone?.name
       : type === "pasture"
         ? geography.pastureZone?.name
-        : type === "mine"
+        : type === "mine" || type === "ironMine"
           ? geography.mineralDeposit?.name
           : type === "port"
             ? geography.portSite?.name

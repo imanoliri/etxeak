@@ -10,6 +10,8 @@ export const RESOURCE_VALUES = Object.freeze({
   wood: 2,
   stone: 3,
   livestock: 3,
+  iron: 4,
+  tools: 6,
   gold: 10
 });
 export const TRADEABLE_RESOURCES = Object.keys(RESOURCE_VALUES);
@@ -19,6 +21,8 @@ const RESOURCE_LABELS = {
   wood: "Wood",
   stone: "Stone",
   livestock: "Livestock",
+  iron: "Iron",
+  tools: "Tools",
   gold: "Gold"
 };
 
@@ -28,6 +32,8 @@ const PRODUCED_BY_ASSET = {
   forest: ["wood"],
   pasture: ["food", "livestock"],
   mine: ["stone"],
+  ironMine: ["iron"],
+  smithy: ["tools"],
   port: ["gold"]
 };
 

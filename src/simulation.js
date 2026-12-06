@@ -1,5 +1,6 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
-import { checkEraTransition, isOccupationUnlocked } from "./eras.js";
+import { checkEraTransition, getEraInfo, isOccupationUnlocked } from "./eras.js";
+import { ensureToolState, resolveSmithyWork, useToolBonus } from "./tools.js";
 import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
@@ -82,6 +83,24 @@ export const BUILD_TYPES = {
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "mine"
   },
+  ironMine: {
+    label: "Establish iron mine",
+    minEra: 1,
+    cost: { wood: 10, stone: 8 },
+    workRequired: 8,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "ironMine"
+  },
+  smithy: {
+    label: "Build burdinola",
+    minEra: 1,
+    cost: { wood: 10, stone: 8 },
+    workRequired: 6,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "smithy"
+  },
   port: {
     label: "Build port",
     cost: { wood: 12, stone: 8 },
@@ -162,6 +181,7 @@ export function createGame(scenario, options = {}) {
   };
 
   ensureLivestockState(state);
+  ensureToolState(state);
 
   state.people
     .filter((person) => person.role === "head")
@@ -254,7 +274,9 @@ const ASSET_DEMAND_OCCUPATIONS = [
   ["Fisher", "fishery"],
   ["Herder", "pasture"],
   ["Forestry", "forest"],
-  ["Miner", "mine"]
+  ["Miner", "mine"],
+  ["Miner", "ironMine"],
+  ["Smith", "smithy"]
 ];
 
 export const OCCUPATION_AUTO_PRIORITY = [
@@ -650,6 +672,12 @@ export function canAfford(state, cost) {
 export function startProject(state, type, coords, options = {}) {
   const definition = BUILD_TYPES[type];
   if (!definition) return { ok: false, message: "Unknown project type." };
+  if (definition.minEra && getEraInfo(state).id < definition.minEra) {
+    return {
+      ok: false,
+      message: `${definition.label} unlocks in Era ${definition.minEra}.`
+    };
+  }
   if (definition.minLivestock) {
     const livingAnimals = getLivingLivestock(state).length;
     if (livingAnimals < definition.minLivestock) {
@@ -780,7 +808,7 @@ export function startProject(state, type, coords, options = {}) {
     state.stores[resource] -= amount;
   });
 
-  const depositName = type === "mine" ? site.geography?.mineralDeposit?.name ?? null : null;
+  const depositName = type === "mine" || type === "ironMine" ? site.geography?.mineralDeposit?.name ?? null : null;
   const zoneName =
     type === "forest"
       ? site.geography?.forestZone?.name ?? null
@@ -797,7 +825,7 @@ export function startProject(state, type, coords, options = {}) {
     name: portSite
       ? `Port (${portSite.name})`
       : shortDeposit
-        ? `Mine (${shortDeposit})`
+        ? `${type === "ironMine" ? "Iron Mine" : "Mine"} (${shortDeposit})`
         : definition.label,
     coords: targetCoords,
     ...(fromCoords ? { fromCoords } : {}),
@@ -894,11 +922,14 @@ export function advanceSeason(state, options = {}) {
 
 function captureHudResources(state) {
   ensureLivestockState(state);
+  ensureToolState(state);
   return {
     food: state.stores.food,
     wood: state.stores.wood,
     stone: state.stores.stone,
     livestock: state.stores.livestock,
+    iron: Math.max(0, Math.trunc(state.stores?.iron ?? 0)),
+    tools: Math.max(0, Math.trunc(state.stores?.tools ?? 0)),
     gold: Math.max(0, Math.trunc(state.stores?.gold ?? 0)),
     people: getPopulation(state),
     etxeak: state.residences.length
@@ -988,34 +1019,57 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
       const worker = takeWorkerNear(state, pools, asset.coords, "Forestry");
       if (worker) {
         recordActivity(activities, asset, worker);
-        const amount = season === "Winter" ? 3 : 2;
+        const toolBonus = useToolBonus(state, "Forestry");
+        const amount = (season === "Winter" ? 3 : 2) + toolBonus;
         state.stores.wood += amount;
-        messages.push(`${asset.name}: +${amount} wood.`);
+        messages.push(`${asset.name}: +${amount} wood${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "pasture") {
       const worker = takeWorkerNear(state, pools, asset.coords, "Herder");
       if (worker) {
         recordActivity(activities, asset, worker);
         workedPastures += 1;
-        if (season === "Summer") {
-          state.stores.food += 1;
-          messages.push(`${asset.name}: +1 food from animal products.`);
+        const toolBonus = useToolBonus(state, "Herder");
+        const livestockYield = (season === "Summer" ? 1 : 0) + toolBonus;
+        if (livestockYield > 0) {
+          state.stores.food += livestockYield;
+          messages.push(
+            `${asset.name}: +${livestockYield} food from livestock work${toolBonus ? " (+1 tool)" : ""}.`
+          );
         }
       }
     } else if (asset.type === "mine") {
       const worker = takeWorkerNear(state, pools, asset.coords, "Miner");
       if (worker) {
         recordActivity(activities, asset, worker);
-        state.stores.stone += 2;
-        messages.push(`${asset.name}: +2 stone.`);
+        const toolBonus = useToolBonus(state, "Miner");
+        const amount = 2 + toolBonus;
+        state.stores.stone += amount;
+        messages.push(`${asset.name}: +${amount} stone${toolBonus ? " (+1 tool)" : ""}.`);
+      }
+    } else if (asset.type === "ironMine") {
+      const worker = takeWorkerNear(state, pools, asset.coords, "Miner");
+      if (worker) {
+        recordActivity(activities, asset, worker);
+        const toolBonus = useToolBonus(state, "Miner");
+        const amount = 2 + toolBonus;
+        state.stores.iron += amount;
+        messages.push(`${asset.name}: +${amount} iron${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "fishery") {
       const worker = takeWorkerNear(state, pools, asset.coords, "Fisher");
       if (worker) {
         recordActivity(activities, asset, worker);
-        const amount = season === "Winter" ? 1 : 3;
+        const toolBonus = useToolBonus(state, "Fisher");
+        const amount = (season === "Winter" ? 1 : 3) + toolBonus;
         state.stores.food += amount;
-        messages.push(`${asset.name}: +${amount} food from fishing.`);
+        messages.push(`${asset.name}: +${amount} food from fishing${toolBonus ? " (+1 tool)" : ""}.`);
+      }
+    } else if (asset.type === "smithy") {
+      const worker = takeWorkerNear(state, pools, asset.coords, "Smith");
+      if (worker) {
+        recordActivity(activities, asset, worker);
+        resolveSmithyWork(state, asset, worker, messages, { maxCraft: 1 });
       }
     }
   }
@@ -1105,7 +1159,8 @@ function resolveField(state, asset, season, pools, messages, activities) {
 
   if (season === "Autumn") {
     if (worked && asset.state.sown) {
-      const yieldAmount = asset.state.tended ? 9 : 6;
+      const toolBonus = useToolBonus(state, "Farmer");
+      const yieldAmount = (asset.state.tended ? 9 : 6) + toolBonus;
       const fieldCount = state.assets.filter((entry) => entry.type === "field").length;
       state.seedReserve = Math.max(0, Math.trunc(state.seedReserve ?? 0));
       const seedNeeded = Math.max(0, fieldCount - state.seedReserve);
@@ -1391,6 +1446,40 @@ function completeProject(state, project, messages, builderIds = []) {
     };
     state.assets.push(asset);
     messages.push(`${asset.name} was established and is ready for miners.`);
+  }
+
+  if (project.type === "ironMine") {
+    const seq = state.counters.asset++;
+    const shortDeposit = project.depositName
+      ? project.depositName.replace(/\s+mining district$/i, "")
+      : null;
+    const baseName = shortDeposit ? `${shortDeposit} Iron Mine` : `Iron Mine ${seq - 1}`;
+    const name = uniqueAssetName(state, baseName, seq);
+    const asset = {
+      id: `a${seq}`,
+      type: "ironMine",
+      name,
+      coords: [...project.coords],
+      residenceId: project.residenceId,
+      state: {}
+    };
+    state.assets.push(asset);
+    messages.push(`${asset.name} was established and is ready to extract iron ore.`);
+  }
+
+  if (project.type === "smithy") {
+    const seq = state.counters.asset++;
+    const name = uniqueAssetName(state, `Burdinola ${seq - 1}`, seq);
+    const asset = {
+      id: `a${seq}`,
+      type: "smithy",
+      name,
+      coords: [...project.coords],
+      residenceId: project.residenceId,
+      state: {}
+    };
+    state.assets.push(asset);
+    messages.push(`${asset.name} smithy was built and is ready for a Smith.`);
   }
 
   if (project.type === "port") {

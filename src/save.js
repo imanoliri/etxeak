@@ -1,4 +1,5 @@
 import { ensureLivestockState } from "./livestock.js";
+import { ensureToolState } from "./tools.js";
 import { ensureChronicleState } from "./chronicles.js";
 import { ensureProposalState } from "./proposals.js";
 import { ensureHeraldryState, isValidHeraldry } from "./heraldry.js";
@@ -23,6 +24,7 @@ export function exportSavePayload(state, meta = {}) {
   snapshot.roads = Array.isArray(snapshot.roads) ? snapshot.roads : [];
   snapshot.finds = Array.isArray(snapshot.finds) ? snapshot.finds : [];
   ensureLivestockState(snapshot);
+  ensureToolState(snapshot);
   ensureChronicleState(snapshot);
   ensureProposalState(snapshot);
   ensureHeraldryState(snapshot);
@@ -213,6 +215,17 @@ function validateFamilyState(state, label = "save") {
       return `${label} contains an invalid proposals items list.`;
     }
   }
+  if (state.toolWear !== undefined) {
+    if (
+      !isPlainObject(state.toolWear) ||
+      !Number.isInteger(state.toolWear.ticks) ||
+      state.toolWear.ticks < 0 ||
+      !Number.isInteger(state.toolWear.threshold) ||
+      state.toolWear.threshold <= 0
+    ) {
+      return `${label} contains an invalid toolWear state.`;
+    }
+  }
   if (!isPlainObject(state.counters)) {
     return `${label} is missing ID counters.`;
   }
@@ -278,6 +291,7 @@ export function parseAndValidateSave(rawInput) {
   cloned.counters ??= {};
   cloned.counters.road ??= cloned.roads.length + 1;
   ensureLivestockState(cloned);
+  ensureToolState(cloned);
   ensureChronicleState(cloned);
   ensureProposalState(cloned);
   ensureHeraldryState(cloned);
@@ -297,6 +311,7 @@ export function parseAndValidateSave(rawInput) {
       neighbor.counters ??= {};
       neighbor.counters.road ??= neighbor.roads.length + 1;
       ensureLivestockState(neighbor);
+      ensureToolState(neighbor);
       ensureChronicleState(neighbor);
       ensureHeraldryState(neighbor);
       (neighbor.people ?? []).forEach((person) => {

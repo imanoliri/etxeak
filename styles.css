@@ -3132,6 +3132,14 @@ iframe[title="Powered by Netlify"] {
   background: #59666f;
 }
 
+.build-tile-icon[data-build-kind="ironMine"] {
+  background: #6b483b;
+}
+
+.build-tile-icon[data-build-kind="smithy"] {
+  background: #8f4725;
+}
+
 .build-tile-icon[data-build-kind="port"] {
   background: #2b6582;
 }
