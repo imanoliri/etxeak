@@ -116,26 +116,14 @@ The map covers the chosen Gipuzkoa / adjoining northern Navarre region around th
 
 The unchosen families are not simulated as AI households. They serve as **static external contacts** for commerce and for sourcing a wife when opening a newly built etxe.
 
-### Current playable slice
+### Current playable slice (MVP-0 & MVP-1 Four Eras)
 
-The current MVP-0 branch already supports:
+Etxeak now ships both the complete **MVP-0: One House** foundation and the **MVP-1: Four Historical Eras (`1100–1600+`)** milestone (`#12`):
 
-- choosing one of four provisional starting families (each with a distinct founding coat of arms);
-- viewing the chosen family's etxeak (with procedural coats of arms derived at founding and preserved across generations) and productive assets on the real map;
-- viewing the family's genealogy and parent/child relationships;
-- automatically assigning working-age youths and new spouses to the **`Auto`** occupation (dynamically choosing whichever role has the most openings relative to total nearby work locations, breaking ties by `Builder → Miner → Forestry → Herder → Farmer`), with player overrides (`Auto`, explicit roles, or `Unassigned`);
-- changing working-age family members' occupations;
-- advancing automatically through Spring, Summer, Autumn, and Winter on a configurable timer (7 seconds by default), with a rotating seasonal half-disc HUD dial, pause/play, and manual advance controls;
-- sowing, tending, harvesting, herding, forestry, mining, seasonal consumption with emergency sheep auto-sacrifice on hunger, autumn slaughter, and visible failed-sowing warnings only for missing seed reserves; unavailable Farmers leave fields unworked without a failure notification;
-- explicit sheep with persistent age and sex, spring births requiring active herding and a breeding pair, yearly aging through newborn/juvenile/adult/old stages, and age-dependent autumn slaughter yields;
-- deterministic yearly aging, simple births, and deaths using placeholder prototype rates; yearly food shortages now raise mortality risk and reduce the chance of births;
-- starting multi-season projects from a compact icon-and-emoji mosaic Build menu (with deposit/port info popups disabled during placement so taps land cleanly) for a new etxe, road, field, pasture, woodland, port, or mine; mines cost 10 wood and 10 stone, require 10 Builder work, and can only be established on configured rocky terrain;
-- previewing construction suitability through a transparent green/red geography layer whose deterministic terrain, elevation, slope, drainage, historically sourced mining districts, and work-radius checks are independent of the visual basemap;
-- completing construction through Builder labour, with builders automatically returning to their remembered previous occupation when no construction projects remain;
-- moving family members between completed etxeak;
-- opening Commerce mode, automatically zooming out to the other family locations, and trading with them using equal-value barter (food 1, wood 2, stone 3, livestock 3), upward rounding of whole payment units, and a separate distance food cost;
-- exporting and loading portable versioned JSON save files (`Export save` / `Load save`) that preserve full family, neighbor, project, animal, and RNG state across devices;
-- opening a newly built etxe by choosing an eligible working-age unmarried man, selecting a wife family on the same regional zoom-out, paying the marriage value, and moving the founding couple into the new etxe.
+- **8 starting Basque families** across Gipuzkoa and northern Navarre (`#59`: Irizar, Oiarbide, Aldaz, Garate, Elkano/Getaria, Aizpea/Zerain, Etxegarai/Hondarribia, Zabaleta/Amezketa), each with procedural heraldry (`docs/HERALDRY.md`) and deterministic sibling simulation (`src/neighbors.js`);
+- **Pure calendar eras (`src/eras.js`):** Era 0 `1100+` (Rural Etxeak & Fisheries), Era 1 `1140+` (Iron ore deposits, Burdinola smithies, pooled Tools with `+1` gather & 10-season wear), Era 2 `1200+` (`3.0 km` Herriak & Ports), Era 3 `1260+` (`5.5 km` Hiriak up to `16` urban households, Clerks/Policies, Gold economy, outside Invasions & Lanchester battles), and Era 4 `1350+` (Chartered Port shipyards for `Txalupa`, `Nao`, `Galeón`, oceanic voyages with Americas Victory + Keep Playing unlocking `Terra Nova` & `Circumnavigation`, `Renown`, capped anti-farm diplomatic gifts, and 5 historical 12th–16th c. monuments);
+- **Food-Safe Hybrid Auto & 12 occupations:** `Auto` assigns labor safely while showing 1-line compact badges on people cards (`src/simulation.js`, `src/ui.js`);
+- exporting and loading portable versioned JSON save files (`Export save` / `Load save`) plus local autosave (`src/save.js`, `src/autosave.js`) across all eras.
 
 Livestock is still shown as a compact aggregate **Animals** resource in the main HUD, but that number now mirrors explicit living animal records. Giving livestock in commerce or an etxe-founding marriage payment removes real animals; receiving livestock creates real animals.
 

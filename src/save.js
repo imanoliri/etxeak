@@ -5,6 +5,7 @@ import { ensureProposalState } from "./proposals.js";
 import { ensureHeraldryState, isValidHeraldry } from "./heraldry.js";
 import { ensureMaritimeState } from "./maritime.js";
 import { ensureRenownState } from "./renown.js";
+import { ensureInvasionState } from "./invasions.js";
 
 export const SAVE_FORMAT = "etxeak-save";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -311,6 +312,7 @@ export function parseAndValidateSave(rawInput) {
   ensureToolState(cloned);
   ensureMaritimeState(cloned);
   ensureRenownState(cloned);
+  ensureInvasionState(cloned);
   ensureChronicleState(cloned);
   ensureProposalState(cloned);
   ensureHeraldryState(cloned);

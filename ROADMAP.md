@@ -33,9 +33,9 @@ The UI should preview suitability with transparent map overlays and explain why 
 
 **First pass started:** neighboring families now simulate deterministically alongside the player under the same resource, geography, and founding rules (`src/neighbors.js`). Remaining work includes kinship networks across families, migration, succession, inheritance, reciprocal labour, obligations, reputation, and a dynamic local economy.
 
-## 4. Historical institutions and change
+## 4. Historical institutions and change (MVP-1 Four Historical Eras — Shipped)
 
-Add historically timed institutions, technologies, markets, obligations, conflicts, environmental pressures, and opportunities. These systems should change household choices rather than form a linear upgrade tree. Note: standalone MVP-0 baseline gold payouts from completed ports (`#64`) remain distinct from the broader Era 3 `hiriak` / gold economy (`#53`) and Era 4 ocean-expedition design (`#13`).
+**Shipped across `#12`, `#59`, `#75`, `#11`, `#15`, `#14`, `#53`, `#13`, `#71`, `#17`:** Pure calendar windows (`1100+` Era 0 → `1140+` Iron & Tools → `1200+` Herriak & Ports → `1260+` Hiriak, Clerks/Policies, Gold & Invasions → `1350+` Chartered Shipyards, Ocean Voyages, Americas Victory + Keep Playing, Renown Gifts & 5 12th–16th c. Historical Monuments). Rather than a research-point tech tree, historical eras reshape labor, settlement scale (`etxe` → `herri` `3.0 km` → `hiri` `5.5 km`), coastal/transatlantic risk, and persistent generational continuity.
 
 ## 5. Additional regions and periods
 
