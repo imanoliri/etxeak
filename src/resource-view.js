@@ -8,6 +8,7 @@ import {
   haversineKm,
   previewAutoOccupations
 } from "./simulation.js";
+import { canResidenceWorkCoords } from "./settlements.js";
 import { getLivestockSummary, hasBreedingPair } from "./livestock.js";
 import { isEtxeInheritable } from "./households.js";
 import { getConnectedForeignFoundingEtxeak } from "./roads.js";
@@ -213,9 +214,10 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
       .map((residence) => ({
         id: residence.id,
         name: residence.name,
-        distanceKm: haversineKm(residence.coords, asset.coords)
+        distanceKm: haversineKm(residence.coords, asset.coords),
+        canWork: canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
       }))
-      .filter((entry) => entry.distanceKm <= ETXE_WORK_RADIUS_KM)
+      .filter((entry) => entry.canWork)
       .sort((a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name));
 
     const activeWorkers = workedByAsset.get(asset.id) ?? [];

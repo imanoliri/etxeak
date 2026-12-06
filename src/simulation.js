@@ -1,6 +1,13 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { checkEraTransition, getEraInfo, isOccupationUnlocked } from "./eras.js";
 import { ensureToolState, resolveSmithyWork, useToolBonus } from "./tools.js";
+import {
+  HERRI_CAPACITY,
+  HERRI_HOUSEHOLD_CAP,
+  HERRI_RADIUS_KM,
+  canResidenceWorkCoords,
+  getUnifiedWorkResidences
+} from "./settlements.js";
 import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
@@ -103,11 +110,21 @@ export const BUILD_TYPES = {
   },
   port: {
     label: "Build port",
+    minEra: 2,
     cost: { wood: 12, stone: 8 },
     workRequired: 6,
     placement: "near-etxe",
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "port"
+  },
+  herri: {
+    label: "Found herri",
+    minEra: 2,
+    cost: { wood: 18, stone: 14 },
+    workRequired: 8,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "herri"
   },
   fishery: {
     label: "Establish fishery",
@@ -342,7 +359,7 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
     const matchingAssets = assets.filter(
       (asset) =>
         asset.type === assetType &&
-        haversineKm(residence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM
+        canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
     );
     entries.push(
       buildDemandEntry(
@@ -351,7 +368,8 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
         workingPeople,
         residenceId,
         residenceById,
-        (otherResidence, asset) => haversineKm(otherResidence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM,
+        (otherResidence, asset) =>
+          canResidenceWorkCoords(state, otherResidence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM }),
         () => 1,
         effectiveOccupations
       )
@@ -365,7 +383,10 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
           project.dependsOnProjectId &&
           projects.some((other) => other.id === project.dependsOnProjectId)
         ) &&
-        isResidenceConnectedToCoords(state, residence, project.coords, ETXE_WORK_RADIUS_KM)
+        canResidenceWorkCoords(state, residence, project.coords, {
+          etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+          isRoadConnected: isResidenceConnectedToCoords
+        })
     );
     entries.push(
       buildDemandEntry(
@@ -375,7 +396,10 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
         residenceId,
         residenceById,
         (otherResidence, project) =>
-          isResidenceConnectedToCoords(state, otherResidence, project.coords, ETXE_WORK_RADIUS_KM),
+          canResidenceWorkCoords(state, otherResidence, project.coords, {
+            etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+            isRoadConnected: isResidenceConnectedToCoords
+          }),
         (project) => Math.max(1, project.workRequired - project.progress),
         effectiveOccupations
       )
@@ -444,7 +468,7 @@ export function chooseHybridAutoOccupation(state, person, options = {}) {
     (asset) =>
       asset.type === "field" &&
       residence &&
-      haversineKm(residence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM
+      canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
   );
   const hasUnsownSpringField = season === "Spring" && localFields.some((f) => !f.state?.sown);
   const hasSownAutumnField = season === "Autumn" && localFields.some((f) => f.state?.sown);
@@ -1210,8 +1234,9 @@ function takeWorkerNear(state, pools, coords, occupation) {
     const person = available[index];
     const residence = state.residences.find((entry) => entry.id === person.residenceId);
     if (!residence) continue;
+    if (!canResidenceWorkCoords(state, residence, coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })) continue;
     const distance = haversineKm(residence.coords, coords);
-    if (distance <= ETXE_WORK_RADIUS_KM && distance < bestDistance) {
+    if (distance < bestDistance) {
       bestIndex = index;
       bestDistance = distance;
     }
@@ -1241,7 +1266,14 @@ function takeBuilderForProject(state, pools, coords) {
     const person = available[index];
     const residence = state.residences.find((entry) => entry.id === person.residenceId);
     if (!residence) continue;
-    if (!isResidenceConnectedToCoords(state, residence, coords, ETXE_WORK_RADIUS_KM)) continue;
+    if (
+      !canResidenceWorkCoords(state, residence, coords, {
+        etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+        isRoadConnected: isResidenceConnectedToCoords
+      })
+    ) {
+      continue;
+    }
     const distance = haversineKm(residence.coords, coords);
     if (distance < bestDistance) {
       bestIndex = index;
@@ -1368,6 +1400,29 @@ function restoreIdleBuilders(state, messages) {
 
 function completeProject(state, project, messages, builderIds = []) {
   const startMsgCount = messages.length;
+  if (project.type === "herri") {
+    const seq = state.counters.residence++;
+    const residence = {
+      id: `herri-${seq}`,
+      tier: "herri",
+      name: `Herri ${seq - 1}`,
+      coords: [...project.coords],
+      foundedYear: state.date.year,
+      opened: true,
+      openedYear: state.date.year,
+      headPersonIds: [],
+      capacity: HERRI_CAPACITY,
+      householdCap: HERRI_HOUSEHOLD_CAP,
+      influenceRadiusKm: HERRI_RADIUS_KM,
+      heraldry: null
+    };
+    state.residences.push(residence);
+    const unified = getUnifiedWorkResidences(state, residence).filter((r) => r.id !== residence.id);
+    messages.push(
+      `${residence.name} was founded, housing up to ${HERRI_HOUSEHOLD_CAP} rural households and unifying ${unified.length} etxe${unified.length === 1 ? "" : "ak"} within ${HERRI_RADIUS_KM} km.`
+    );
+  }
+
   if (project.type === "etxe") {
     const residence = {
       id: `etxe-${state.counters.residence++}`,
