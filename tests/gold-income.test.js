@@ -24,28 +24,29 @@ test("completed ports award 1 gold per year at winter rollover, stacking across 
   assert.equal(state.date.year, 1101);
   assert.equal(state.stores.gold, 0);
 
-  // Unfinished port project -> still 0 gold at rollover
+  // Unfinished port project in Era 2 (1200+) -> still 0 gold at rollover
+  state.date.year = 1200;
   state.stores.wood = 40;
   state.stores.stone = 40;
   state.residences[0].coords = [...PORT_SITES[0].center];
   const proj = startProject(state, "port", PORT_SITES[0].center);
   assert.equal(proj.ok, true);
   for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
-  assert.equal(state.date.year, 1102);
+  assert.equal(state.date.year, 1201);
   assert.equal(state.stores.gold, 0);
 
-  // Complete port 1 -> pays +1 gold at 1102 winter rollover
+  // Complete port 1 -> pays +1 gold at 1201 winter rollover
   setOccupation(state, "p3", "Builder");
   proj.project.workRequired = 1;
-  advanceSeason(state, { advanceNeighbors: false }); // Spring 1102 completes port 1
+  advanceSeason(state, { advanceNeighbors: false }); // Spring 1201 completes port 1
   assert.equal(state.assets.filter((a) => a.type === "port").length, 1);
 
-  for (let i = 0; i < 3; i += 1) advanceSeason(state, { advanceNeighbors: false }); // Summer, Autumn, Winter 1102
-  assert.equal(state.date.year, 1103);
+  for (let i = 0; i < 3; i += 1) advanceSeason(state, { advanceNeighbors: false }); // Summer, Autumn, Winter 1201
+  assert.equal(state.date.year, 1202);
   assert.equal(state.stores.gold, 1);
   assert.equal(state.annualIncome.lastYearBreakdown.ports, 1);
 
-  // Add second completed port -> pays +2 gold at 1103 winter rollover (total 3)
+  // Add second completed port -> pays +2 gold at 1202 winter rollover (total 3)
   state.assets.push({
     id: "a-port-2",
     type: "port",
@@ -56,7 +57,7 @@ test("completed ports award 1 gold per year at winter rollover, stacking across 
     state: {}
   });
   for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
-  assert.equal(state.date.year, 1104);
+  assert.equal(state.date.year, 1203);
   assert.equal(state.stores.gold, 3);
   assert.equal(state.annualIncome.lastYearBreakdown.ports, 2);
 

@@ -28,6 +28,9 @@ test("ports can only be built at predefined open-sea sites, rejecting unlisted c
   const state = createGame(STARTING_SCENARIOS[0]);
   state.stores.wood = 30;
   state.stores.stone = 30;
+  // Ports require Era 2 (1200+); verify pre-1200 rejection then advance to 1200
+  assert.equal(startProject(state, "port", sanSebastian.center).ok, false);
+  state.date.year = 1200;
   const rejectedProject = startProject(state, "port", [43.2641, -1.9748]);
   assert.equal(rejectedProject.ok, false);
   assert.equal(state.stores.wood, 30);
@@ -36,6 +39,7 @@ test("ports can only be built at predefined open-sea sites, rejecting unlisted c
 test("building and completing a port at a predefined site prevents duplicate ports there", () => {
   const sanSebastian = PORT_SITES.find((s) => s.id === "san-sebastian");
   const state = createGame(STARTING_SCENARIOS[0]);
+  state.date.year = 1200;
   state.stores.wood = 30;
   state.stores.stone = 30;
   state.residences[0].coords = [...sanSebastian.center];

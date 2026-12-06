@@ -14,6 +14,7 @@ import {
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
 import { getEraInfo, getOccupationMinEra, isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
+import { getHerriSummary, getResidenceTier, HERRI_RADIUS_KM } from "./settlements.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
@@ -153,7 +154,8 @@ const BUILD_SHORT_TITLES = {
   mine: "Mine",
   ironMine: "Iron Mine",
   smithy: "Burdinola",
-  port: "Port"
+  port: "Port",
+  herri: "Herri"
 };
 
 function buildIconSvg(type) {
@@ -167,7 +169,8 @@ function buildIconSvg(type) {
     mine: '<path d="m7 6 10 10M17 6 7 16"/><path d="M5 5h5M14 5h5"/>',
     ironMine: '<path d="m6 6 12 12M18 6 6 18"/><circle cx="12" cy="12" r="3"/>',
     smithy: '<path d="M4 14h16l-2 5H6z"/><path d="M7 14V9h7l2 5"/><path d="M16 7l3-3"/>',
-    port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>'
+    port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>',
+    herri: '<path d="M3 12 7.5 8 12 12v7H3z"/><path d="M11 11 16 7l5 4v8H11z"/><path d="M6.5 19v-3h2v3M15 19v-4h2v4"/>'
   };
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[type] ?? icons.etxe}</svg>`;
 }
@@ -1009,6 +1012,7 @@ export function openBuildPanel(state, onStartPlacement) {
         ${buildTile("ironMine", state)}
         ${buildTile("smithy", state)}
         ${buildTile("port", state)}
+        ${buildTile("herri", state)}
       </div>
     </section>
     <section class="panel-section">
@@ -1075,10 +1079,12 @@ function buildTile(type, state) {
               : type === "smithy"
                 ? "Era 1 burdinola turning Iron + Wood into Tools."
                 : type === "port"
-              ? "Predefined open-sea port site."
-              : type === "road"
-                ? "Expands build reach; linking starting etxeak removes trade transport food."
-                : "Stable, drained ground.";
+              ? "Era 2 predefined open-sea port site."
+              : type === "herri"
+                ? `Era 2 village hub unifying etxe labor across ${HERRI_RADIUS_KM} km (up to 4 households).`
+                : type === "road"
+                  ? "Expands build reach; linking starting etxeak removes trade transport food."
+                  : "Stable, drained ground.";
   const tooltip = `${definition.label} · ⚒️${definition.workRequired} work · ${costEmojis} — ${requirementText}${reachNote}`;
 
   return `
@@ -1109,8 +1115,11 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     .map((personId) => state.people.find((person) => person.id === personId && person.alive))
     .filter(Boolean);
 
+  const tier = getResidenceTier(residence);
+  const herriSummary = tier === "herri" ? getHerriSummary(state, residence) : null;
   const isInheritFlow = Boolean(residence.opened && options.inheritanceFlow && isEtxeInheritable(state, residence));
-  els.panelKicker.textContent = isInheritFlow ? "INHERIT ETXE" : residence.opened ? "ETXE" : "OPEN ETXE";
+  const tierLabel = tier === "herri" ? "HERRI" : "ETXE";
+  els.panelKicker.textContent = isInheritFlow ? `INHERIT ${tierLabel}` : residence.opened ? tierLabel : `OPEN ${tierLabel}`;
   els.panelTitle.textContent = residence.name;
 
   if (!residence.opened || isInheritFlow) {
@@ -1249,9 +1258,12 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     : "";
   const assetTypeLabels = {
     field: "Field",
+    fishery: "Fishery",
     forest: "Forest",
     pasture: "Pasture",
     mine: "Mine",
+    ironMine: "Iron Mine",
+    smithy: "Burdinola",
     port: "Port"
   };
   const workableLand = (state.assets ?? [])
@@ -1291,6 +1303,14 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     className: "etxe-roster-crest"
   });
 
+  const herriSectionHtml = herriSummary
+    ? `<section class="panel-section">
+        <h3>Herri district (${herriSummary.radiusKm} km)</h3>
+        <p class="muted">Unifies ${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households so workers can serve any reachable district site.</p>
+        ${herriSummary.unifiedEtxeak.length ? herriSummary.unifiedEtxeak.map((member) => `<div class="asset-row"><strong>${escapeSvgText(member.name)}</strong><span class="muted">👥 ${getResidencePopulation(state, member.id)}/${getResidenceCapacity(member)}</span></div>`).join("") : '<p class="muted">No neighboring etxeak inside 3.0 km yet.</p>'}
+      </section>`
+    : "";
+
   setMarriagePanelMode(false);
   els.panelContent.innerHTML = `
     <section class="panel-section">
@@ -1299,11 +1319,12 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
         <div class="etxe-capacity-card">
           <strong>👥 ${sortedResidents.length}/${capacity}</strong>
           <span>${capacityStatusLine}</span>
-          <small>Gen ${summary?.generation ?? 1} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+          <small>Gen ${summary?.generation ?? 1} · Work radius: ${herriSummary ? `${herriSummary.radiusKm} km unified` : `${ETXE_WORK_RADIUS_KM} km`}</small>
           ${armsLine ? `<small class="etxe-heraldry-summary">${escapeSvgText(armsLine)}</small>` : ""}
         </div>
       </div>
     </section>
+    ${herriSectionHtml}
     ${inheritanceCalloutHtml}
     <section class="panel-section">
       <h3>Residents</h3>

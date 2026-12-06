@@ -2,6 +2,7 @@
 // are presentation only; construction rules query this module.
 
 import { sampleElevationM, sampleSlopePercent, sampleTpiM } from "./terrain-grid.js";
+import { isFeatureUnlocked } from "./eras.js";
 
 export const CAMPAIGN_BOUNDS = {
   south: 42.88,
@@ -415,6 +416,21 @@ const RULES = {
     valid: (land) => Boolean(land.portSite),
     invalidReason: () => "A port can only be built at a predefined open-sea port site (such as San Sebastián or Getaria)."
   },
+  herri: {
+    valid: (land) =>
+      land.terrain !== "water" &&
+      land.terrain !== "exposed-rock" &&
+      land.drainage !== "wet" &&
+      land.slopePercent <= 22,
+    invalidReason: (land) =>
+      land.terrain === "water"
+        ? "Open sea — cannot found a herri on water."
+        : land.terrain === "exposed-rock"
+          ? "A herri cannot sit on exposed mineral rock."
+          : land.drainage === "wet"
+            ? "The ground is too wet for a herri village."
+            : "The slope is too steep for a herri village."
+  },
   fishery: {
     valid: (land) =>
       Boolean(land.fishingZone || land.portSite) &&
@@ -515,6 +531,7 @@ export function evaluateAllMineralDeposits(state, maxDistanceKm = 1.5) {
 
 export function evaluateAllPortSites(state, maxDistanceKm = 1.5) {
   const anchors = collectReachAnchors(state);
+  const eraUnlocked = isFeatureUnlocked(state, "ports");
   const builtSiteIds = new Set(
     (state?.assets ?? [])
       .filter((asset) => asset.type === "port" && asset.portSiteId)
@@ -544,14 +561,16 @@ export function evaluateAllPortSites(state, maxDistanceKm = 1.5) {
     const alreadyBuilt = builtSiteIds.has(site.id);
     const inProgress = activeSiteIds.has(site.id);
     const inRange = Boolean(nearestAnchor) && edgeDistanceKm <= maxDistanceKm;
-    const eligible = !alreadyBuilt && !inProgress && inRange;
+    const eligible = eraUnlocked && !alreadyBuilt && !inProgress && inRange;
     const reachLabel = nearestAnchor?.kind === "road" ? "road network" : (nearestAnchor?.name ?? "etxe");
 
     const reason = alreadyBuilt
       ? `${site.name} port is already built.`
       : inProgress
         ? `${site.name} port is currently under construction.`
-        : eligible
+        : !eraUnlocked
+          ? `${site.name} port unlocks in Era 2 (1200+).`
+          : eligible
           ? `Eligible open-sea port site — within ${maxDistanceKm} km of ${reachLabel}.`
           : nearestAnchor
             ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${reachLabel}, ${centerDistanceKm.toFixed(1)} km away).`

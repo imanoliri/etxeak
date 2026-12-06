@@ -125,6 +125,15 @@ function validateFamilyState(state, label = "save") {
     if (residence.heraldry !== undefined && residence.heraldry !== null && !isValidHeraldry(residence.heraldry)) {
       return `${label} contains an invalid heraldry coat of arms on ${residence.name ?? residence.id}.`;
     }
+    if (residence.tier !== undefined && !["etxe", "herri", "hiri"].includes(residence.tier)) {
+      return `${label} contains an invalid settlement tier on ${residence.name ?? residence.id}.`;
+    }
+    if (
+      residence.influenceRadiusKm !== undefined &&
+      (!Number.isFinite(residence.influenceRadiusKm) || residence.influenceRadiusKm <= 0)
+    ) {
+      return `${label} contains an invalid settlement radius on ${residence.name ?? residence.id}.`;
+    }
     residenceIds.add(residence.id);
   }
   if (!Array.isArray(state.people)) {

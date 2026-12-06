@@ -3144,6 +3144,10 @@ iframe[title="Powered by Netlify"] {
   background: #2b6582;
 }
 
+.build-tile-icon[data-build-kind="herri"] {
+  background: #7a4b2a;
+}
+
 .build-tile-title {
   font-size: 0.76rem;
   font-weight: 800;
