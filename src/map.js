@@ -909,12 +909,13 @@ export function renderGameState(mapContext, state, handlers = {}) {
 
     const warning = getEtxeWarningState(state, residence);
     const needsHeir = residence.opened && isEtxeInheritable(state, residence);
+    const mapBadges = warning.badges.filter((badge) => badge.kind === "missing-heads");
+    const hasMapWarning = warning.missingHeads || needsHeir;
     const homeClass = [
       "etxe-marker",
       residence.opened ? "" : "unopened",
-      warning.hasWarning || needsHeir ? "needs-heir" : "",
-      warning.missingHeads ? "has-missing-heads" : "",
-      warning.missingSuccessor ? "has-no-successor" : ""
+      hasMapWarning ? "needs-heir" : "",
+      warning.missingHeads ? "has-missing-heads" : ""
     ]
       .filter(Boolean)
       .join(" ");
@@ -922,14 +923,13 @@ export function renderGameState(mapContext, state, handlers = {}) {
       icon: heraldicMarkerIcon(residence.heraldry, {
         className: homeClass,
         badgeText: residence.opened ? `${residents}/${capacity}` : "new",
-        warningBadges: warning.badges,
-        needsHeir: warning.hasWarning || needsHeir,
+        warningBadges: mapBadges,
+        needsHeir: hasMapWarning,
         unopened: !residence.opened
       }),
-      zIndexOffset: warning.hasWarning ? 220 : 120
+      zIndexOffset: hasMapWarning ? 220 : 120
     });
-    const popupDetails = [warning.missingHeadsLabel, warning.missingSuccessorDetail].filter(Boolean).join(" · ");
-    const warningPopup = popupDetails ? ` · ⚠ ${escapeHtml(popupDetails)}` : "";
+    const warningPopup = warning.missingHeadsLabel ? ` · ⚠ ${escapeHtml(warning.missingHeadsLabel)}` : "";
     marker.bindPopup(
       `<strong>${escapeHtml(residence.name)}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${warningPopup}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
     );
