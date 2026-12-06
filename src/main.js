@@ -2,6 +2,7 @@ import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
 import { toggleHiriPolicy } from "./settlements.js";
+import { buildShip, continueAfterVictory, launchExpedition } from "./maritime.js";
 import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
 import { clearAutosave, inspectAutosave, loadAutosave, saveAutosave } from "./autosave.js";
 import { tradeWithFamily } from "./commerce.js";
@@ -76,12 +77,14 @@ import {
   openResourcePanel,
   openRoadPanel,
   openSavePanel,
+  openVoyagesPanel,
   renderHud,
   renderScenarioSelection,
   renderSeasonTimer,
   setCommerceActive,
   showPlacement,
   showToast,
+  showVictoryModal,
   startGameUI,
   triggerLoadSavePicker,
   updateSetupAutosaveUI
@@ -117,6 +120,7 @@ let openProjectPanelId = null;
 let openFindPanelId = null;
 let proposalsPanelOpen = false;
 let heirPanelOpen = false;
+let voyagesPanelOpen = false;
 let pendingDemolitionTarget = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
@@ -158,6 +162,7 @@ function openFamilyView() {
   if (!state) return;
   proposalsPanelOpen = false;
   heirPanelOpen = false;
+  voyagesPanelOpen = false;
   openFindPanelId = null;
   openResidencePanelId = null;
   openPersonPanelId = null;
@@ -212,12 +217,27 @@ bindStaticActions({
     familyPanelOpen = false;
     heirPanelOpen = false;
     proposalsPanelOpen = false;
+    voyagesPanelOpen = false;
     openFindPanelId = null;
     openResidencePanelId = null;
     openPersonPanelId = null;
     openResourcePanelKey = null;
     clearExternalFamilyMode();
     openBuildPanel(state, beginPlacement);
+    renderHudState();
+  },
+  onVoyages: () => {
+    if (!state) return;
+    familyPanelOpen = false;
+    heirPanelOpen = false;
+    proposalsPanelOpen = false;
+    openFindPanelId = null;
+    openResidencePanelId = null;
+    openPersonPanelId = null;
+    openResourcePanelKey = null;
+    clearExternalFamilyMode();
+    voyagesPanelOpen = true;
+    openVoyagesPanel(state, voyageHandlers);
     renderHudState();
   },
   onCommerce: toggleCommerce,
@@ -257,6 +277,14 @@ bindStaticActions({
   onTimerSeconds: setAutoplaySeconds,
   onReselectRoadStart: reselectRoadStart,
   onCancelPlacement: cancelPlacement,
+  onKeepPlaying: () => {
+    if (!state) return;
+    continueAfterVictory(state);
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
+    showToast("Terra Nova & Circumnavigation unlocked!");
+  },
   onClosePanel: () => {
     familyPanelOpen = false;
     openResidencePanelId = null;
@@ -268,6 +296,7 @@ bindStaticActions({
     openFindPanelId = null;
     proposalsPanelOpen = false;
     heirPanelOpen = false;
+    voyagesPanelOpen = false;
     pendingDemolitionTarget = null;
     clearRemovalHighlight(mapContext);
     if (pendingEtxeOpening) {
@@ -310,6 +339,7 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
   openFindPanelId = null;
   proposalsPanelOpen = false;
   heirPanelOpen = false;
+  voyagesPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -413,6 +443,7 @@ function startScenario(scenarioId) {
   openFindPanelId = null;
   proposalsPanelOpen = false;
   heirPanelOpen = false;
+  voyagesPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -500,6 +531,8 @@ function refresh() {
     }
   } else if (proposalsPanelOpen) {
     openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
+  } else if (voyagesPanelOpen) {
+    openVoyagesPanel(state, voyageHandlers);
   } else if (heirPanelOpen) {
     openHeirStatusPanel(state, { onOpenPerson: resourceHandlers.onOpenPerson });
   } else if (openPersonPanelId) {
@@ -1226,6 +1259,7 @@ function toggleCommerce() {
   openFindPanelId = null;
   proposalsPanelOpen = false;
   heirPanelOpen = false;
+  voyagesPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   if (commerceMode) {
@@ -1334,6 +1368,7 @@ function handleExitToMenu() {
   openFindPanelId = null;
   proposalsPanelOpen = false;
   heirPanelOpen = false;
+  voyagesPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -1373,6 +1408,7 @@ function handleNewGameFromPanel() {
   openFindPanelId = null;
   proposalsPanelOpen = false;
   heirPanelOpen = false;
+  voyagesPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -1396,6 +1432,7 @@ function handleOpenSave() {
   openFindPanelId = null;
   proposalsPanelOpen = false;
   heirPanelOpen = false;
+  voyagesPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   clearExternalFamilyMode();
@@ -1477,11 +1514,38 @@ function handleNextSeason() {
   if (wasRunning) resetAutoplayCountdown();
 }
 
+const voyageHandlers = {
+  onBuildShip(classId) {
+    if (!state) return;
+    const result = buildShip(state, classId);
+    showToast(result.message);
+    if (result.ok) {
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onLaunchExpedition(routeId, shipId) {
+    if (!state) return;
+    const result = launchExpedition(state, routeId, shipId);
+    showToast(result.message);
+    if (result.ok) {
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  }
+};
+
 function resolveSeason() {
   lastSeasonSummary = advanceSeason(state);
   hasUnsavedChanges = true;
   persistAutosave();
   refresh();
+  if (lastSeasonSummary?.victoryTriggered) {
+    pauseAutoplay();
+    showVictoryModal(state);
+  }
   return lastSeasonSummary;
 }
 

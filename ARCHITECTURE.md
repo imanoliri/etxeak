@@ -377,6 +377,7 @@ The MVP-0 implementation is deliberately lightweight and framework-free:
 - `src/eras.js` — pure calendar era windows (`1100+`, `1140+`, `1200+`, `1260+`, `1350+`), feature unlocks, and occupation era gates (`#12`, `#75`);
 - `src/tools.js` — Era 1 pooled tool stock, `10`-season slow wear, `+1` gathering bonus (including livestock work), and `Burdinola` smithy production (`#15`);
 - `src/settlements.js` — pure-domain settlement hierarchy (`Etxe -> Herri 3.0 km unified village district -> Hiri 5.5 km chartered town`), unifying multi-household labor reach, Hiri urban housing/migration, and town charters/policies without UI coupling (`#14`, `#53`);
+- `src/maritime.js` — Era 4 shipyards at Chartered Ports (`Txalupa`, `Nao`, `Galeón`), seasonal expedition progression (`Coastal Whaling`, `Iceland`, `Americas`, post-victory `Terra Nova` & `Circumnavigation`), and Dynasty Victory state (`#13`);
 - `src/terrain-grid.js` — offline 192 × 180 SRTM/Terrarium z10 elevation, slope, and TPI raster covering 100% of `CAMPAIGN_BOUNDS`;
 - `src/geography.js` — deterministic campaign bounds, full-map DEM terrain/soil classification, water masking, mineral/port/woodland/pasture content, coordinate queries, and per-building suitability rules;
 - `src/finds.js` — deterministic terrain-weighted collectible resource finds (`generateInitialFinds`, `evaluateFindReach`, `collectResourceFind`) using an independent seed (never mutating `state.rngState`), rewarding expansion beyond the starting etxe with finite one-time hauls synced with livestock and Chronicles;

@@ -22,6 +22,7 @@ const RESOURCE_META = {
   iron: { title: "Iron", kicker: "RESOURCE", assetType: "ironMine", occupation: "Miner", unitLabel: "iron mines" },
   tools: { title: "Tools", kicker: "RESOURCE", assetType: "smithy", occupation: "Smith", unitLabel: "smithies" },
   gold: { title: "Gold", kicker: "RESOURCE", assetType: "port", occupation: null, unitLabel: "ports" },
+  renown: { title: "Renown", kicker: "DYNASTY", assetType: null, occupation: "Churchman", unitLabel: "renown" },
   etxeak: { title: "Etxeak", kicker: "ETXEAK", assetType: null, occupation: null, unitLabel: "etxeak" }
 };
 
@@ -186,6 +187,30 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
       workers: [],
       projects,
       annualBreakdown: last
+    };
+  }
+
+  if (resourceKey === "renown") {
+    const completedVoyages = Object.values(state.maritime?.completedByRoute ?? {}).reduce(
+      (sum, n) => sum + n,
+      0
+    );
+    const monuments = (state.assets ?? []).filter((asset) => asset.type === "monument");
+    return {
+      key: "renown",
+      kicker: meta.kicker,
+      title: meta.title,
+      occupation: meta.occupation,
+      assetType: "monument",
+      metrics: [
+        { label: "Total Renown", value: String(state.stores?.renown ?? 0) },
+        { label: "Ships built", value: String(state.maritime?.ships?.length ?? 0) },
+        { label: "Completed voyages", value: String(completedVoyages) },
+        { label: "Monuments built", value: String(monuments.length) }
+      ],
+      sites: [],
+      workers: [],
+      projects
     };
   }
 

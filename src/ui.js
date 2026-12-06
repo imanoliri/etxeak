@@ -22,6 +22,14 @@ import {
   HERRI_RADIUS_KM,
   HIRI_RADIUS_KM
 } from "./settlements.js";
+import {
+  EXPEDITION_ROUTES,
+  SHIP_CLASSES,
+  canLaunchExpedition,
+  ensureMaritimeState,
+  getCharteredPorts,
+  hasUnlockedAmericas
+} from "./maritime.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
@@ -86,6 +94,7 @@ const els = {
   actionDock: document.querySelector("#action-dock"),
   familyButton: document.querySelector("#family-button"),
   buildButton: document.querySelector("#build-button"),
+  voyagesButton: document.querySelector("#voyages-button"),
   commerceButton: document.querySelector("#commerce-button"),
   chronicleButton: document.querySelector("#chronicle-button"),
   saveButton: document.querySelector("#save-button"),
@@ -109,6 +118,10 @@ const els = {
   summaryTitle: document.querySelector("#summary-title"),
   summaryContent: document.querySelector("#summary-content"),
   closeSummary: document.querySelector("#close-summary"),
+  victoryOverlay: document.querySelector("#victory-overlay"),
+  victoryTitle: document.querySelector("#victory-title"),
+  victoryContent: document.querySelector("#victory-content"),
+  keepPlayingButton: document.querySelector("#keep-playing-button"),
   proposalBanner: document.querySelector("#proposal-banner"),
   placementBanner: document.querySelector("#placement-banner"),
   placementText: document.querySelector("#placement-text"),
@@ -187,6 +200,7 @@ function buildIconSvg(type) {
 export function bindStaticActions(handlers) {
   els.familyButton.addEventListener("click", handlers.onFamily);
   els.buildButton.addEventListener("click", handlers.onBuild);
+  els.voyagesButton?.addEventListener("click", handlers.onVoyages);
   els.commerceButton.addEventListener("click", handlers.onCommerce);
   els.chronicleButton?.addEventListener("click", handlers.onOpenChronicle);
   els.saveButton?.addEventListener("click", handlers.onOpenSave);
@@ -230,6 +244,10 @@ export function bindStaticActions(handlers) {
   els.closeSummary.addEventListener("click", () => {
     els.summaryOverlay.classList.add("is-hidden");
     handlers.onCloseSummary?.();
+  });
+  els.keepPlayingButton?.addEventListener("click", () => {
+    els.victoryOverlay?.classList.add("is-hidden");
+    handlers.onKeepPlaying?.();
   });
   els.reselectRoadStart?.addEventListener("click", () => handlers.onReselectRoadStart?.());
   els.cancelPlacement.addEventListener("click", handlers.onCancelPlacement);
@@ -371,6 +389,9 @@ export function renderHud(state, seasonSummary = null, options = {}) {
     ...(isFeatureUnlocked(state, "gold")
       ? [{ key: "gold", icon: "💰", label: "Gold", value: state.stores?.gold ?? 0 }]
       : []),
+    ...(isFeatureUnlocked(state, "renown")
+      ? [{ key: "renown", icon: "⭐", label: "Renown", value: state.stores?.renown ?? 0 }]
+      : []),
     { key: "people", icon: "👥", label: "People", value: occupancy.label },
     { key: "etxeak", icon: "🏠", label: "Etxeak", value: state.residences.length }
   ];
@@ -395,6 +416,7 @@ export function renderHud(state, seasonSummary = null, options = {}) {
   renderSeasonFeedback(seasonSummary);
   renderProposalBanner(state, options.proposalHandlers);
   els.slaughterButton.classList.toggle("is-hidden", getCurrentSeason(state) !== "Autumn");
+  els.voyagesButton?.classList.toggle("is-hidden", !isFeatureUnlocked(state, "ships"));
 }
 
 export function renderHeirWarningBanner(state) {
@@ -2705,4 +2727,101 @@ export function showToast(message) {
   els.toast.textContent = message;
   els.toast.classList.remove("is-hidden");
   toastTimer = setTimeout(() => els.toast.classList.add("is-hidden"), 2600);
+}
+
+export function showVictoryModal(state) {
+  if (!els.victoryOverlay) return;
+  const year = state?.maritime?.victoryYear ?? state?.date?.year ?? 1350;
+  els.victoryTitle.textContent = `${state.familyName} Reached the Americas (${year})`;
+  els.victoryContent.innerHTML = `
+    <div class="summary-line">First transatlantic crossing completed · ⭐ ${state.stores?.renown ?? 0} Renown</div>
+    <div class="summary-line">Terra Nova whaling station &amp; Galeón Circumnavigation are now unlocked if you keep playing.</div>
+  `;
+  els.victoryOverlay.classList.remove("is-hidden");
+}
+
+export function hideVictoryModal() {
+  els.victoryOverlay?.classList.add("is-hidden");
+}
+
+export function openVoyagesPanel(state, handlers = {}) {
+  setMarriagePanelMode(false);
+  ensureMaritimeState(state);
+  els.panelKicker.textContent = "ERA 4 · SEAFARING";
+  els.panelTitle.textContent = "Shipyard & Voyages";
+
+  const charteredPorts = getCharteredPorts(state);
+  const dockedShips = state.maritime.ships.filter((ship) => ship.status === "docked");
+  const atSea = state.maritime.expeditions;
+  const americasDone = hasUnlockedAmericas(state);
+
+  const shipsHtml = state.maritime.ships.length
+    ? state.maritime.ships
+        .map((ship) => {
+          const active = atSea.find((exp) => exp.shipId === ship.id);
+          return `<div class="asset-row"><strong>${escapeSvgText(ship.label)}</strong><span class="muted">${active ? `At sea: ${escapeSvgText(active.label)} (${active.remainingSeasons} season${active.remainingSeasons === 1 ? "" : "s"} left)` : `Docked · ${escapeSvgText(ship.portName)}`}</span></div>`;
+        })
+        .join("")
+    : '<p class="muted">No ships built yet.</p>';
+
+  const buildCardsHtml = Object.values(SHIP_CLASSES)
+    .map((shipDef) => {
+      const costText = formatCostEmojis(shipDef.cost);
+      const canBuild = charteredPorts.length > 0 && canAfford(state, shipDef.cost);
+      return `<button type="button" class="wife-option-card${canBuild ? "" : " is-unaffordable"}" data-build-ship="${shipDef.id}">
+        <div class="wife-option-top"><strong>${escapeSvgText(shipDef.label)}</strong><span class="marriage-value-badge">${costText}</span></div>
+        <span class="wife-family-meta">${escapeSvgText(shipDef.summary)}</span>
+      </button>`;
+    })
+    .join("");
+
+  const routesHtml = Object.values(EXPEDITION_ROUTES)
+    .map((route) => {
+      const lockedByAmericas = route.hardRequiresAmericas && !americasDone;
+      const compatibleShip = dockedShips.find((ship) => canLaunchExpedition(state, route.id, ship.id).ok) ?? null;
+      const statusHint = lockedByAmericas
+        ? "Locked · Complete Americas first"
+        : compatibleShip
+          ? `Launch with ${compatibleShip.label}`
+          : "Need eligible docked ship & gold";
+      return `<button type="button" class="wife-option-card${compatibleShip ? "" : " is-unaffordable"}" data-launch-route="${route.id}" data-launch-ship="${compatibleShip?.id ?? ""}">
+        <div class="wife-option-top"><strong>${escapeSvgText(route.label)}</strong><span class="marriage-value-badge">💰${route.supplyCostGold} · ⭐+${route.rewardRenown}</span></div>
+        <span class="wife-family-meta">${escapeSvgText(route.summary)}</span>
+        <span class="wife-etxe-preview">${escapeSvgText(statusHint)}</span>
+      </button>`;
+    })
+    .join("");
+
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <p class="muted">Chartered Ports: <strong>${charteredPorts.length}</strong>${charteredPorts.length ? ` (${escapeSvgText(charteredPorts.map((p) => p.name).join(", "))})` : " — charter a Hiri with Port Charter first"} · Renown: <strong>⭐ ${state.stores?.renown ?? 0}</strong></p>
+    </section>
+    <section class="panel-section">
+      <h3>Build ships at Chartered Port</h3>
+      <div class="hiri-policy-list">${buildCardsHtml}</div>
+    </section>
+    <section class="panel-section">
+      <h3>Fleet (${state.maritime.ships.length})</h3>
+      ${shipsHtml}
+    </section>
+    <section class="panel-section">
+      <h3>Oceanic expeditions</h3>
+      <div class="hiri-policy-list">${routesHtml}</div>
+    </section>
+  `;
+
+  els.panelContent.querySelectorAll("[data-build-ship]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onBuildShip?.(button.dataset.buildShip);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-launch-route]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const shipId = button.dataset.launchShip;
+      handlers.onLaunchExpedition?.(button.dataset.launchRoute, shipId);
+    });
+  });
+
+  els.sidePanel.classList.remove("is-hidden");
 }
