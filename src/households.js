@@ -147,7 +147,11 @@ export function getUpcomingMaleHeirs(state, residenceOrId = null) {
     typeof residenceOrId === "string"
       ? (state.residences ?? []).find((entry) => entry.id === residenceOrId) ?? null
       : residenceOrId ?? null;
-  const headIds = new Set((state.residences ?? []).flatMap((entry) => entry.headPersonIds ?? []));
+  const residences = state.residences ?? [];
+  const residenceNameById = new Map(
+    residences.map((entry) => [entry.id, entry.name])
+  );
+  const headIds = new Set(residences.flatMap((entry) => entry.headPersonIds ?? []));
   const headAndPastIds = new Set(
     residence
       ? [
@@ -181,6 +185,7 @@ export function getUpcomingMaleHeirs(state, residenceOrId = null) {
       surname: person.surname,
       age: person.age,
       residenceId: person.residenceId ?? null,
+      residenceName: residenceNameById.get(person.residenceId) ?? "No etxe",
       yearsUntilReady: Math.max(1, WORK_AGE - person.age)
     }))
     .sort((a, b) => {
@@ -229,6 +234,36 @@ export function formatNoHeirSummary(upcoming, { compact = false } = {}) {
   return y1 === y2
     ? `No heir available. First two coming in ${y1} ${y1 === 1 ? "year" : "years"} (${total} coming in total).`
     : `No heir available. First two coming in ${y1} & ${y2} years (${total} coming in total).`;
+}
+
+/**
+ * Evaluate the family-wide heir availability warning (shown once under the resource bar).
+ */
+export function getFamilyHeirWarningState(state) {
+  const empty = {
+    hasWarning: false,
+    tone: null,
+    label: null,
+    detail: null,
+    upcomingHeirs: [],
+    upcomingHeirsCount: 0,
+    upcomingFirstTwoYears: []
+  };
+  if (!state) return empty;
+  const openedResidences = (state.residences ?? []).filter((entry) => entry?.opened);
+  if (openedResidences.length === 0) return empty;
+  if (getEligibleEtxeFounders(state).length > 0) return empty;
+
+  const upcoming = getUpcomingMaleHeirs(state, null);
+  return {
+    hasWarning: true,
+    tone: upcoming.total > 0 ? "maturing" : "critical",
+    label: formatNoHeirSummary(upcoming, { compact: true }),
+    detail: formatNoHeirSummary(upcoming, { compact: false }),
+    upcomingHeirs: upcoming.upcoming,
+    upcomingHeirsCount: upcoming.total,
+    upcomingFirstTwoYears: upcoming.firstTwoYears
+  };
 }
 
 export function getEtxeWarningState(state, residenceOrId) {

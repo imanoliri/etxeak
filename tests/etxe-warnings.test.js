@@ -5,7 +5,12 @@ import path from "node:path";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
 import { createGame } from "../src/simulation.js";
-import { formatNoHeirSummary, getEtxeWarningState, getUpcomingMaleHeirs } from "../src/households.js";
+import {
+  formatNoHeirSummary,
+  getEtxeWarningState,
+  getFamilyHeirWarningState,
+  getUpcomingMaleHeirs
+} from "../src/households.js";
 
 test("getEtxeWarningState distinguishes healthy, one-head, no-successor, combined, and unopened cases", () => {
   // 1. Healthy: active couple and eligible unmarried working-age male (p3 age 15)
@@ -114,6 +119,34 @@ test("getEtxeWarningState distinguishes healthy, one-head, no-successor, combine
   const unopened = getEtxeWarningState(healthyState, "etxe-2");
   assert.equal(unopened.opened, false);
   assert.equal(unopened.hasWarning, false);
+
+  // 6. Family-wide heir warning checks
+  assert.equal(getFamilyHeirWarningState(healthyState).hasWarning, false);
+
+  const familyTwoState = createGame(STARTING_SCENARIOS[0]);
+  familyTwoState.people.find((p) => p.id === "p3").alive = false;
+  const familyTwoBoys = getFamilyHeirWarningState(familyTwoState);
+  assert.equal(familyTwoBoys.hasWarning, true);
+  assert.equal(familyTwoBoys.tone, "maturing");
+  assert.equal(
+    familyTwoBoys.detail,
+    "No heir available. First two coming in 3 & 9 years (2 coming in total)."
+  );
+  assert.equal(familyTwoBoys.upcomingHeirsCount, 2);
+  assert.equal(familyTwoBoys.upcomingHeirs[0].age, 9);
+  assert.equal(familyTwoBoys.upcomingHeirs[0].residenceName, "Irizar Etxezarreta");
+  assert.equal(familyTwoBoys.upcomingHeirs[1].age, 3);
+  assert.equal(familyTwoBoys.upcomingHeirs[1].residenceName, "Irizar Etxezarreta");
+
+  const familyFourBoys = getFamilyHeirWarningState(fourBoysState);
+  assert.equal(familyFourBoys.hasWarning, true);
+  assert.equal(familyFourBoys.tone, "maturing");
+  assert.equal(familyFourBoys.upcomingHeirsCount, 4);
+
+  const familyZeroBoys = getFamilyHeirWarningState(noSuccessorState);
+  assert.equal(familyZeroBoys.hasWarning, true);
+  assert.equal(familyZeroBoys.tone, "critical");
+  assert.equal(familyZeroBoys.detail, "No heir available. None coming of age yet.");
 });
 
 test("etxe map markers are enlarged separately from assets and render warning badges", () => {
@@ -157,6 +190,20 @@ test("browser QA fixes prevent reload TDZ crash, HUD overlap, tofu emojis, road 
   assert.match(stylesCss, /\.game-shell:has\(\.side-panel:not\(\.is-hidden\)\) \.top-hud-stack/);
   assert.match(stylesCss, /\.marker-stack[\s\S]*?scale\(var\(--map-marker-scale,\s*1\)\)/);
   assert.match(uiJs, /getResourceLabel\(resource\).*state\.stores\[resource\]/);
+
+  const indexHtml = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  assert.match(
+    indexHtml,
+    /<section id="resource-bar"[\s\S]*?<button id="heir-warning-banner"/,
+    "index.html must place #heir-warning-banner directly under #resource-bar"
+  );
+  assert.match(
+    mapJs,
+    /badge\.kind === "missing-heads"/,
+    "map.js must filter etxe map marker badges strictly to per-etxe missing-heads"
+  );
+  assert.match(uiJs, /function renderHeirWarningBanner|export function renderHeirWarningBanner/);
+  assert.match(uiJs, /export function openHeirStatusPanel[\s\S]*?Age \$\{boy\.age\}[\s\S]*?Etxe:/);
 
   for (const name of fs.readdirSync(path.join(repoRoot, "src"))) {
     if (!name.endsWith(".js")) continue;

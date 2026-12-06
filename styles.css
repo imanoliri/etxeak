@@ -2158,6 +2158,7 @@ select {
 }
 
 .top-hud-stack .resource-bar,
+.top-hud-stack .heir-warning-banner,
 .top-hud-stack .season-feedback,
 .top-hud-stack .proposal-banner {
   position: static;
@@ -2165,6 +2166,65 @@ select {
   left: auto;
   transform: none;
   width: 100%;
+}
+
+.heir-warning-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  border-radius: 12px;
+  padding: 6px 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(18, 28, 22, 0.12);
+  cursor: pointer;
+}
+
+.heir-warning-banner.is-maturing {
+  border: 1.5px solid rgba(156, 102, 24, 0.55);
+  background: rgba(255, 247, 222, 0.97);
+  color: #633c09;
+}
+
+.heir-warning-banner.is-critical {
+  border: 1.5px solid rgba(123, 30, 38, 0.5);
+  background: rgba(253, 232, 229, 0.97);
+  color: #64141b;
+}
+
+.heir-warning-cta {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(23, 38, 31, 0.1);
+}
+
+.heir-candidate-list {
+  display: grid;
+  gap: 8px;
+}
+
+.heir-candidate-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(23, 38, 31, 0.14);
+  border-radius: 11px;
+  padding: 9px 11px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #17261f;
+  cursor: pointer;
+}
+
+.heir-candidate-row:hover {
+  border-color: #2d5f3e;
+  background: rgba(242, 248, 243, 0.96);
 }
 
 .proposal-banner {

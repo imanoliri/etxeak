@@ -33,6 +33,7 @@ import {
   getEtxeHouseholdSummary,
   getEtxeWarningState,
   getFamilyEtxeSummaries,
+  getFamilyHeirWarningState,
   getMarriageCandidate,
   getMarriageOptions,
   getMarriagePaymentResources,
@@ -70,6 +71,7 @@ const els = {
   timerSeconds: document.querySelector("#timer-seconds"),
   timerCountdown: document.querySelector("#timer-countdown"),
   resourceBar: document.querySelector("#resource-bar"),
+  heirWarningBanner: document.querySelector("#heir-warning-banner"),
   seasonFeedback: document.querySelector("#season-feedback"),
   actionDock: document.querySelector("#action-dock"),
   familyButton: document.querySelector("#family-button"),
@@ -182,6 +184,9 @@ export function bindStaticActions(handlers) {
       handlers.onSelectResource?.(item.dataset.resourceKey);
     }
   });
+  els.heirWarningBanner?.addEventListener("click", () => {
+    handlers.onOpenHeirStatus?.();
+  });
   els.setupResumeButton?.addEventListener("click", () => {
     handlers.onResumeAutosave?.();
   });
@@ -275,6 +280,7 @@ export function exitToMenuUI(autosaveInfo = {}) {
   els.actionDock.classList.add("is-hidden");
   els.timeBlock?.classList.add("is-hidden");
   els.resourceBar.classList.add("is-hidden");
+  els.heirWarningBanner?.classList.add("is-hidden");
   els.seasonFeedback?.classList.add("is-hidden");
   els.proposalBanner?.classList.add("is-hidden");
   els.seasonDialWrap?.classList.add("is-hidden");
@@ -353,9 +359,80 @@ export function renderHud(state, seasonSummary = null, options = {}) {
     })
     .join("");
 
+  renderHeirWarningBanner(state);
   renderSeasonFeedback(seasonSummary);
   renderProposalBanner(state, options.proposalHandlers);
   els.slaughterButton.classList.toggle("is-hidden", getCurrentSeason(state) !== "Autumn");
+}
+
+export function renderHeirWarningBanner(state) {
+  if (!els.heirWarningBanner) return;
+  const heirWarning = getFamilyHeirWarningState(state);
+  if (!heirWarning.hasWarning) {
+    els.heirWarningBanner.classList.add("is-hidden");
+    els.heirWarningBanner.classList.remove("is-maturing", "is-critical");
+    els.heirWarningBanner.innerHTML = "";
+    return;
+  }
+
+  els.heirWarningBanner.classList.toggle("is-maturing", heirWarning.tone === "maturing");
+  els.heirWarningBanner.classList.toggle("is-critical", heirWarning.tone === "critical");
+  const ctaLabel = heirWarning.upcomingHeirsCount > 0 ? "View list" : "Details";
+  els.heirWarningBanner.innerHTML = `
+    <span class="heir-warning-text"><span aria-hidden="true">⚠</span> ${escapeSvgText(heirWarning.detail)}</span>
+    <span class="heir-warning-cta">${ctaLabel}</span>
+  `;
+  els.heirWarningBanner.classList.remove("is-hidden");
+}
+
+export function openHeirStatusPanel(state, handlers = {}) {
+  setMarriagePanelMode(false);
+  const heirWarning = getFamilyHeirWarningState(state);
+  els.panelKicker.textContent = "SUCCESSION";
+  els.panelTitle.textContent = "Upcoming heirs";
+
+  const statusText = heirWarning.hasWarning
+    ? heirWarning.detail
+    : "Eligible working-age unmarried men are available now.";
+
+  const rowsHtml = heirWarning.upcomingHeirs.length
+    ? `<div class="heir-candidate-list">${heirWarning.upcomingHeirs
+        .map(
+          (boy) => `<button type="button" class="heir-candidate-row" data-open-person="${boy.id}">
+            <div class="etxe-head">
+              <strong>${escapeSvgText(boy.name)}</strong>
+              <span>Age ${boy.age}</span>
+            </div>
+            <div class="etxe-head muted">
+              <span>Ready in ${boy.yearsUntilReady} ${boy.yearsUntilReady === 1 ? "year" : "years"}</span>
+              <span>Etxe: ${escapeSvgText(boy.residenceName)}</span>
+            </div>
+          </button>`
+        )
+        .join("")}</div>`
+    : `<p class="muted">No unmarried boys under age ${WORK_AGE} are living in the family yet.</p>`;
+
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <div class="etxe-roster-card">
+        <strong>${escapeSvgText(statusText)}</strong>
+        <span class="muted">Boys become eligible heirs at age ${WORK_AGE}.</span>
+      </div>
+    </section>
+    <section class="panel-section">
+      <h3>Upcoming males (${heirWarning.upcomingHeirsCount})</h3>
+      ${rowsHtml}
+    </section>
+  `;
+
+  els.panelContent.querySelectorAll("[data-open-person]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onOpenPerson?.(button.dataset.openPerson);
+    });
+  });
+
+  els.sidePanel.classList.remove("is-hidden");
+  return true;
 }
 
 export function renderProposalBanner(state, handlers = {}) {
@@ -443,7 +520,7 @@ export function openFamilyPanel(state, handlers, options = {}) {
       const selected = residence.id === selectedId;
       const warning = getEtxeWarningState(state, residence);
       const tabStatus = opened
-        ? `${population}/${capacity}${warning.hasWarning ? ` · ⚠ ${warning.summary}` : ""}`
+        ? `${population}/${capacity}${warning.missingHeads ? ` · ⚠ ${warning.missingHeadsLabel}` : ""}`
         : "unopened";
       const miniShield = renderShieldSvg(residence.heraldry, {
         width: 16,
@@ -455,7 +532,7 @@ export function openFamilyPanel(state, handlers, options = {}) {
       return `
         <button
           type="button"
-          class="etxe-tab ${selected ? "is-selected" : ""}${inheritable || warning.hasWarning ? " is-inheritable" : ""}"
+          class="etxe-tab ${selected ? "is-selected" : ""}${inheritable || warning.missingHeads ? " is-inheritable" : ""}"
           data-select-etxe="${residence.id}"
           aria-pressed="${selected ? "true" : "false"}"
         >
@@ -1099,8 +1176,9 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   const warning = getEtxeWarningState(state, residence);
   const sortedResidents = summary?.residents ?? residents;
   const heirsAvailable = summary?.inheritable ? getEligibleEtxeHeirs(state, residence.id).length : 0;
-  const warningBadgesHtml = warning.badges.length
-    ? `<div class="etxe-warning-badges">${warning.badges
+  const headWarningBadges = warning.badges.filter((badge) => badge.kind === "missing-heads");
+  const warningBadgesHtml = headWarningBadges.length
+    ? `<div class="etxe-warning-badges">${headWarningBadges
         .map(
           (badge) =>
             `<span class="etxe-warning-pill is-${badge.kind}${badge.tone ? ` is-${badge.tone}` : ""}"><span aria-hidden="true">${badge.icon}</span> ${badge.label}</span>`
@@ -1111,18 +1189,17 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     ? heirsAvailable > 0
       ? `${summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`} Arrange inheritance so an heir and wife can carry on the etxe.`
       : `${summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`} ${warning.missingSuccessorDetail ?? ""}`.trim()
-    : warning.missingSuccessorDetail ?? `${residence.name} currently has no eligible unmarried male successor.`;
-  const inheritanceCalloutHtml =
-    summary?.inheritable || warning.hasWarning
-      ? `<section class="panel-section">
-          <div class="inheritance-callout">
-            <strong>${summary?.inheritable ? "Succession warning" : "Lineage warning"}</strong>
-            ${warningBadgesHtml}
-            <span class="muted">${calloutCopy}</span>
-            ${summary?.inheritable && heirsAvailable > 0 ? `<button type="button" class="primary wide" data-start-inheritance="${residence.id}">Arrange inheritance</button>` : ""}
-          </div>
-        </section>`
-      : "";
+    : "";
+  const inheritanceCalloutHtml = summary?.inheritable
+    ? `<section class="panel-section">
+        <div class="inheritance-callout">
+          <strong>Succession warning</strong>
+          ${warningBadgesHtml}
+          <span class="muted">${calloutCopy}</span>
+          ${heirsAvailable > 0 ? `<button type="button" class="primary wide" data-start-inheritance="${residence.id}">Arrange inheritance</button>` : ""}
+        </div>
+      </section>`
+    : "";
   const assetTypeLabels = {
     field: "Field",
     forest: "Forest",

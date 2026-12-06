@@ -66,6 +66,7 @@ import {
   openBuildPanel,
   openFamilyPanel,
   openFindPanel,
+  openHeirStatusPanel,
   openMarriagePanel,
   openPersonPanel,
   openProjectPanel,
@@ -114,6 +115,7 @@ let openRoadPanelId = null;
 let openProjectPanelId = null;
 let openFindPanelId = null;
 let proposalsPanelOpen = false;
+let heirPanelOpen = false;
 let pendingDemolitionTarget = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
@@ -154,6 +156,7 @@ function renderHudState() {
 function openFamilyView() {
   if (!state) return;
   proposalsPanelOpen = false;
+  heirPanelOpen = false;
   openFindPanelId = null;
   openResidencePanelId = null;
   openPersonPanelId = null;
@@ -193,6 +196,9 @@ bindStaticActions({
       return;
     }
     familyPanelOpen = false;
+    heirPanelOpen = false;
+    proposalsPanelOpen = false;
+    openFindPanelId = null;
     openResidencePanelId = null;
     openPersonPanelId = null;
     clearExternalFamilyMode();
@@ -203,6 +209,9 @@ bindStaticActions({
   onBuild: () => {
     if (!state) return;
     familyPanelOpen = false;
+    heirPanelOpen = false;
+    proposalsPanelOpen = false;
+    openFindPanelId = null;
     openResidencePanelId = null;
     openPersonPanelId = null;
     openResourcePanelKey = null;
@@ -211,6 +220,24 @@ bindStaticActions({
     renderHudState();
   },
   onCommerce: toggleCommerce,
+  onOpenHeirStatus: () => {
+    if (!state) return;
+    familyPanelOpen = false;
+    proposalsPanelOpen = false;
+    openResidencePanelId = null;
+    openPersonPanelId = null;
+    openResourcePanelKey = null;
+    openAssetPanelId = null;
+    openRoadPanelId = null;
+    openProjectPanelId = null;
+    openFindPanelId = null;
+    pendingDemolitionTarget = null;
+    clearRemovalHighlight(mapContext);
+    clearExternalFamilyMode();
+    heirPanelOpen = true;
+    openHeirStatusPanel(state, { onOpenPerson: resourceHandlers.onOpenPerson });
+    renderHudState();
+  },
   onOpenChronicle: () => {
     if (!state) return;
     chronicleFilters = { personId: "all", categoryGroup: "all" };
@@ -239,6 +266,7 @@ bindStaticActions({
     openProjectPanelId = null;
     openFindPanelId = null;
     proposalsPanelOpen = false;
+    heirPanelOpen = false;
     pendingDemolitionTarget = null;
     clearRemovalHighlight(mapContext);
     if (pendingEtxeOpening) {
@@ -280,6 +308,7 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
   openProjectPanelId = null;
   openFindPanelId = null;
   proposalsPanelOpen = false;
+  heirPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -382,6 +411,7 @@ function startScenario(scenarioId) {
   openProjectPanelId = null;
   openFindPanelId = null;
   proposalsPanelOpen = false;
+  heirPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -469,6 +499,8 @@ function refresh() {
     }
   } else if (proposalsPanelOpen) {
     openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
+  } else if (heirPanelOpen) {
+    openHeirStatusPanel(state, { onOpenPerson: resourceHandlers.onOpenPerson });
   } else if (openPersonPanelId) {
     const keptOpen = openPersonPanel(state, openPersonPanelId, personHandlers, lastSeasonSummary);
     if (!keptOpen) {
@@ -499,6 +531,7 @@ function refreshMap() {
       openRoadPanelId = null;
       openProjectPanelId = null;
       proposalsPanelOpen = false;
+      heirPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       openFindPanelId = findId;
@@ -522,6 +555,7 @@ function refreshMap() {
       openProjectPanelId = null;
       openFindPanelId = null;
       proposalsPanelOpen = false;
+      heirPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       const residence = state.residences.find((entry) => entry.id === residenceId);
@@ -548,6 +582,7 @@ function refreshMap() {
       openProjectPanelId = null;
       openFindPanelId = null;
       proposalsPanelOpen = false;
+      heirPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
@@ -567,6 +602,7 @@ function refreshMap() {
       openProjectPanelId = null;
       openFindPanelId = null;
       proposalsPanelOpen = false;
+      heirPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
@@ -586,6 +622,7 @@ function refreshMap() {
       openRoadPanelId = null;
       openFindPanelId = null;
       proposalsPanelOpen = false;
+      heirPanelOpen = false;
       pendingDemolitionTarget = null;
       clearRemovalHighlight(mapContext);
       if (pendingEtxeOpening) {
@@ -697,6 +734,7 @@ const proposalHandlers = {
     openRoadPanelId = null;
     openProjectPanelId = null;
     openFindPanelId = null;
+    heirPanelOpen = false;
     pendingDemolitionTarget = null;
     clearRemovalHighlight(mapContext);
     proposalsPanelOpen = true;
@@ -897,6 +935,8 @@ const resourceHandlers = {
   },
   onOpenPerson(personId) {
     familyPanelOpen = false;
+    heirPanelOpen = false;
+    proposalsPanelOpen = false;
     openResidencePanelId = null;
     openResourcePanelKey = null;
     openPersonPanelId = personId;
@@ -1174,6 +1214,7 @@ function toggleCommerce() {
   openProjectPanelId = null;
   openFindPanelId = null;
   proposalsPanelOpen = false;
+  heirPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   if (commerceMode) {
@@ -1281,6 +1322,7 @@ function handleExitToMenu() {
   openProjectPanelId = null;
   openFindPanelId = null;
   proposalsPanelOpen = false;
+  heirPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -1319,6 +1361,7 @@ function handleNewGameFromPanel() {
   openProjectPanelId = null;
   openFindPanelId = null;
   proposalsPanelOpen = false;
+  heirPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -1341,6 +1384,7 @@ function handleOpenSave() {
   openProjectPanelId = null;
   openFindPanelId = null;
   proposalsPanelOpen = false;
+  heirPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   clearExternalFamilyMode();
