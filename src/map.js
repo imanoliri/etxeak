@@ -14,6 +14,7 @@ const PLAYABLE_BOUNDS = window.L.latLngBounds(
 
 const markerKinds = {
   field: "field",
+  fishery: "fishery",
   forest: "forest",
   pasture: "pasture",
   mine: "mine",
@@ -33,6 +34,7 @@ function markerSvg(kind) {
   const icons = {
     home: '<path d="M4 11.5 12 5l8 6.5v8H14v-5h-4v5H4z"/>',
     field: '<path d="M12 21V5"/><path d="M12 8c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 11c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/><path d="M12 14c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 17c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/>',
+    fishery: '<path d="M3 16c2 1.2 4 1.2 6 0s4-1.2 6 0 4 1.2 6 0"/><path d="M5 10c3-3 7-3 10 0 2-1.5 3.5-1.8 4-1.5-.2 1.5-.8 3-2 4.5-3 2-7 2-10 0l-2-3Z"/>',
     forest: '<path d="M12 3 7 10h3l-5 7h5v4h4v-4h5l-5-7h3z"/>',
     pasture: '<path d="M7 11.5c0-2.5 2-4.5 4.5-4.5H15c2.8 0 5 2.2 5 5v2.5h-2v4h-2v-4H9v4H7v-4H5.5A1.5 1.5 0 0 1 4 13v-1.5h3Z"/><path d="M7 11.5V8.8A2.8 2.8 0 0 0 4.2 6H3"/><circle cx="16.5" cy="10" r=".7"/>',
     mine: '<path d="m7 6 10 10M17 6 7 16"/><path d="M5 5h5M14 5h5"/>',

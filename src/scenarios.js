@@ -5,6 +5,12 @@ export const OCCUPATIONS = [
   "Forestry",
   "Miner",
   "Builder",
+  "Fisher",
+  "Smith",
+  "Merchant",
+  "Clerk",
+  "Churchman",
+  "Soldier",
   "Unassigned"
 ];
 
@@ -156,7 +162,7 @@ export const STARTING_SCENARIOS = [
     people: people([
       ["p1", "Joan", "Etxeberria", "M", 37, "head", "Farmer"],
       ["p2", "Grazia", "Zarautz", "F", 33, "head", "Herder"],
-      ["p3", "Txomin", "Etxeberria", "M", 16, "child", "Forestry"],
+      ["p3", "Txomin", "Etxeberria", "M", 16, "child", "Fisher"],
       ["p4", "Marina", "Etxeberria", "F", 13, "child", "Farmer"],
       ["p5", "Mikel", "Etxeberria", "M", 8, "child", "Unassigned"],
       ["p6", "Oria", "Etxeberria", "F", 4, "child", "Unassigned"]
@@ -164,7 +170,8 @@ export const STARTING_SCENARIOS = [
     assets: [
       { id: "a1", type: "field", name: "Coastal terrace field", coords: [43.3010, -2.1990], residenceId: "etxe-1", state: {} },
       { id: "a2", type: "pasture", name: "Askizu headland pasture", coords: [43.2975, -2.2120], residenceId: "etxe-1", state: {} },
-      { id: "a3", type: "forest", name: "Meaga oakwood", coords: [43.2930, -2.2040], residenceId: "etxe-1", state: {} }
+      { id: "a3", type: "forest", name: "Meaga oakwood", coords: [43.2930, -2.2040], residenceId: "etxe-1", state: {} },
+      { id: "a4", type: "fishery", name: "Getaria cove fishery", coords: [43.3050, -2.1990], residenceId: "etxe-1", state: {} }
     ]
   },
   {
@@ -215,7 +222,8 @@ export const STARTING_SCENARIOS = [
       { id: "a1", type: "field", name: "Bidasoa flat field", coords: [43.3660, -1.7920], residenceId: "etxe-1", state: {} },
       { id: "a2", type: "field", name: "Estuary field", coords: [43.3580, -1.7920], residenceId: "etxe-1", state: {} },
       { id: "a3", type: "pasture", name: "Jaizkibel meadow", coords: [43.3580, -1.8020], residenceId: "etxe-1", state: {} },
-      { id: "a4", type: "forest", name: "Jaizkibel pinewood", coords: [43.3535, -1.8055], residenceId: "etxe-1", state: {} }
+      { id: "a4", type: "forest", name: "Jaizkibel pinewood", coords: [43.3535, -1.8055], residenceId: "etxe-1", state: {} },
+      { id: "a5", type: "fishery", name: "Bidasoa mouth fishery", coords: [43.3700, -1.7920], residenceId: "etxe-1", state: {} }
     ]
   },
   {

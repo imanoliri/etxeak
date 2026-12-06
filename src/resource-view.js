@@ -68,6 +68,15 @@ function describeAssetStatus(state, asset, meta, activeWorkers, reachableWorkers
         statusTone: "ok"
       };
     }
+    if (asset.type === "fishery") {
+      if (activeWorkers.length > 0) {
+        const names = activeWorkers.map((p) => p.givenName).join(", ");
+        return { statusLabel: `Worked last season (${names})`, statusTone: "ok" };
+      }
+      return reachableWorkers.length > 0
+        ? { statusLabel: `Ready (${reachableWorkers.length} reachable fisher)`, statusTone: "idle" }
+        : { statusLabel: "Needs a reachable Fisher", statusTone: "warn" };
+    }
     if (activeWorkers.length > 0) {
       return { statusLabel: "Worked last season", statusTone: "ok" };
     }
@@ -178,12 +187,14 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
   }
 
   const workedByAsset = buildWorkedWorkersByAssetId(state, seasonSummary);
-  const assetsOfType = (state.assets ?? []).filter((asset) => asset.type === meta.assetType);
+  const assetTypes = resourceKey === "food" ? ["field", "fishery"] : [meta.assetType];
+  const occTypes = resourceKey === "food" ? ["Farmer", "Fisher"] : [meta.occupation];
+  const assetsOfType = (state.assets ?? []).filter((asset) => assetTypes.includes(asset.type));
   const autoPreview = previewAutoOccupations(state);
   const matchingWorkers = livingPeople.filter((person) => {
     if (!canWork(person)) return false;
-    if (person.occupation === meta.occupation) return true;
-    return person.occupation === "Auto" && autoPreview.get(person.id) === meta.occupation;
+    if (occTypes.includes(person.occupation)) return true;
+    return person.occupation === "Auto" && occTypes.includes(autoPreview.get(person.id));
   });
 
   const workedSiteByWorkerId = new Map();
@@ -242,9 +253,10 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
   if (resourceKey === "food") {
     const requiredFood = Math.max(1, Math.ceil(livingPeople.length * 0.65));
     const shortageSeasons = state.foodSecurity?.shortageSeasonsThisYear ?? 0;
+    const fieldCount = assetsOfType.filter((asset) => asset.type === "field").length;
     metrics = [
       { label: "In stores", value: String(state.stores?.food ?? 0) },
-      { label: "Seed reserve", value: `${state.seedReserve ?? 0}/${assetsOfType.length}` },
+      { label: "Seed reserve", value: `${state.seedReserve ?? 0}/${fieldCount}` },
       { label: "Consumption", value: `−${requiredFood}/season` },
       { label: "Hunger this year", value: shortageSeasons > 0 ? `${shortageSeasons} season${shortageSeasons === 1 ? "" : "s"}` : "None" }
     ];
