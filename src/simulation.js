@@ -400,8 +400,122 @@ export function chooseAutomaticOccupation(state, person, options = {}) {
   return "Farmer";
 }
 
-export function resolveAutoOccupations(state, { mutate = true } = {}) {
+export function chooseHybridAutoOccupation(state, person, options = {}) {
+  if (!person || !canWork(person)) {
+    return { occupation: "Unassigned", reason: "Below working age" };
+  }
+
+  const allowBuilder = options.allowBuilder !== false;
+  const entries = getLocalOccupationDemand(state, person.residenceId, {
+    allowBuilder,
+    excludePersonId: person.id,
+    effectiveOccupations: options.effectiveOccupations ?? null
+  });
+  const byOcc = new Map(entries.map((entry) => [entry.occupation, entry]));
+  const season = getCurrentSeason(state);
+  const population = getPopulation(state);
+  const lowFoodThreshold = Math.max(8, Math.ceil(population * 2));
+  const isLowFood = (state.stores?.food ?? 0) < lowFoodThreshold;
+
+  const residence = (state.residences ?? []).find((r) => r.id === person.residenceId);
+  const localFields = (state.assets ?? []).filter(
+    (asset) =>
+      asset.type === "field" &&
+      residence &&
+      haversineKm(residence.coords, asset.coords) <= ETXE_WORK_RADIUS_KM
+  );
+  const hasUnsownSpringField = season === "Spring" && localFields.some((f) => !f.state?.sown);
+  const hasSownAutumnField = season === "Autumn" && localFields.some((f) => f.state?.sown);
+  const builderEntry = byOcc.get("Builder");
+  const hasBuildCompetition = Boolean(allowBuilder && builderEntry && builderEntry.free > 0);
+  const needsSpringSowingGuard =
+    hasUnsownSpringField && (isLowFood || hasBuildCompetition || (state.stores?.food ?? 0) < Math.max(24, population * 4));
+
+  // Tier 1: Food-safety floor, Autumn harvest of sown crops & Spring sowing guard
+  const farmerEntry = byOcc.get("Farmer");
+  if ((needsSpringSowingGuard || hasSownAutumnField) && farmerEntry?.free > 0) {
+    return {
+      occupation: "Farmer",
+      reason: isLowFood
+        ? "Low food safety guard"
+        : season === "Spring"
+          ? "Spring sowing"
+          : "Autumn harvest"
+    };
+  }
+
+  if (isLowFood) {
+    for (const foodOcc of ["Farmer", "Fisher", "Herder"]) {
+      const candidate = byOcc.get(foodOcc);
+      if (candidate && candidate.free > 0) {
+        return { occupation: foodOcc, reason: "Low food safety guard" };
+      }
+    }
+  }
+
+  // Tier 2: Active construction projects
+  if (hasBuildCompetition) {
+    return { occupation: "Builder", reason: "Active construction project" };
+  }
+
+  // Tier 3: Balanced crowding fill across open sites
+  const openEntries = entries.filter((entry) => entry.free > 0 && entry.demand > 0);
+  if (openEntries.length > 0) {
+    const sorted = [...openEntries].sort((a, b) => {
+      const ratioDiff = a.occupied * b.demand - b.occupied * a.demand;
+      if (ratioDiff !== 0) return ratioDiff;
+      const rankA = OCCUPATION_AUTO_PRIORITY.indexOf(a.occupation);
+      const rankB = OCCUPATION_AUTO_PRIORITY.indexOf(b.occupation);
+      const prioA = rankA === -1 ? OCCUPATION_AUTO_PRIORITY.length : rankA;
+      const prioB = rankB === -1 ? OCCUPATION_AUTO_PRIORITY.length : rankB;
+      return prioA - prioB;
+    });
+    return { occupation: sorted[0].occupation, reason: "Balanced local demand" };
+  }
+
+  return { occupation: null, reason: "Waiting — all local sites staffed" };
+}
+
+export function resolveAutoOccupations(state, { mutate = true, returnDetails = false } = {}) {
   const effectiveOccupations = new Map();
+  const autoReasons = new Map();
+  const livingWorkers = getLivingPeople(state).filter((person) => canWork(person));
+
+  for (const person of livingWorkers) {
+    if (person.occupation !== "Auto" && person.occupation !== "Unassigned") {
+      effectiveOccupations.set(person.id, person.occupation);
+      if (mutate) delete person.autoReason;
+    }
+  }
+
+  for (const person of livingWorkers) {
+    if (person.occupation !== "Auto") continue;
+    const picked = chooseHybridAutoOccupation(state, person, {
+      allowBuilder: true,
+      effectiveOccupations
+    });
+    autoReasons.set(person.id, picked.reason);
+    if (picked.occupation && picked.occupation !== "Auto" && picked.occupation !== "Unassigned") {
+      effectiveOccupations.set(person.id, picked.occupation);
+      if (mutate) {
+        person.autoOccupation = picked.occupation;
+        person.autoReason = picked.reason;
+      }
+    } else if (mutate) {
+      person.autoOccupation = null;
+      person.autoReason = picked.reason;
+    }
+  }
+
+  if (returnDetails) {
+    return { effectiveOccupations, autoReasons };
+  }
+  return effectiveOccupations;
+}
+
+export function previewAutoOccupationDetails(state) {
+  const effectiveOccupations = new Map();
+  const autoReasons = new Map();
   const livingWorkers = getLivingPeople(state).filter((person) => canWork(person));
 
   for (const person of livingWorkers) {
@@ -412,28 +526,17 @@ export function resolveAutoOccupations(state, { mutate = true } = {}) {
 
   for (const person of livingWorkers) {
     if (person.occupation !== "Auto") continue;
-    const entries = getLocalOccupationDemand(state, person.residenceId, {
-      allowBuilder: true,
-      excludePersonId: person.id,
-      effectiveOccupations
-    });
-    if (!entries.some((entry) => entry.free > 0)) {
-      if (mutate) person.autoOccupation = null;
-      continue;
-    }
-    const chosen = chooseAutomaticOccupation(state, person, {
+    const picked = chooseHybridAutoOccupation(state, person, {
       allowBuilder: true,
       effectiveOccupations
     });
-    if (chosen && chosen !== "Auto" && chosen !== "Unassigned") {
-      effectiveOccupations.set(person.id, chosen);
-      if (mutate) person.autoOccupation = chosen;
-    } else if (mutate) {
-      person.autoOccupation = null;
+    autoReasons.set(person.id, picked.reason);
+    if (picked.occupation && picked.occupation !== "Auto" && picked.occupation !== "Unassigned") {
+      effectiveOccupations.set(person.id, picked.occupation);
     }
   }
 
-  return effectiveOccupations;
+  return { effectiveOccupations, autoReasons };
 }
 
 export function previewAutoOccupations(state) {
@@ -461,9 +564,12 @@ export function setOccupation(state, personId, occupation) {
 
   person.occupation = occupation;
   if (occupation === "Auto") {
-    person.autoOccupation = previewAutoOccupations(state).get(person.id) ?? null;
+    const details = previewAutoOccupationDetails(state);
+    person.autoOccupation = details.effectiveOccupations.get(person.id) ?? null;
+    person.autoReason = details.autoReasons.get(person.id) ?? "Waiting — all local sites staffed";
   } else {
     delete person.autoOccupation;
+    delete person.autoReason;
   }
   if (previous !== occupation) {
     recordOccupationSpell(state, person, occupation);
