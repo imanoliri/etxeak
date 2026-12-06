@@ -141,5 +141,108 @@ export const STARTING_SCENARIOS = [
       { id: "a3", type: "pasture", name: "Low pasture", coords: [43.141, -2.07], residenceId: "etxe-1", state: {} },
       { id: "a4", type: "mine", name: "Stone working", coords: [43.128, -2.087], residenceId: "etxe-1", state: {} }
     ]
+  },
+  {
+    id: "etxeberria-zarautz",
+    familyName: "Etxeberria Zarautz",
+    placeName: "Getaria · Coast",
+    description:
+      "A coastal household above Getaria's natural harbor with sheltered terraces and steep hills, built for sea trade and future harbors.",
+    center: [43.3010, -2.2040],
+    seed: 110055,
+    marriageNames: ["Grazia", "Toda", "Katalin", "Oria", "Marina", "Mentzia", "Ines", "Milia"],
+    kinSurnames: ["Zarautz", "Azkarate", "Elkano", "Balentziaga", "Aizpurua", "Iturbe", "Larrañaga", "Alkorta"],
+    stores: { food: 36, wood: 11, stone: 8, livestock: 4 },
+    people: people([
+      ["p1", "Joan", "Etxeberria", "M", 37, "head", "Farmer"],
+      ["p2", "Grazia", "Zarautz", "F", 33, "head", "Herder"],
+      ["p3", "Txomin", "Etxeberria", "M", 16, "child", "Forestry"],
+      ["p4", "Marina", "Etxeberria", "F", 13, "child", "Farmer"],
+      ["p5", "Mikel", "Etxeberria", "M", 8, "child", "Unassigned"],
+      ["p6", "Oria", "Etxeberria", "F", 4, "child", "Unassigned"]
+    ]),
+    assets: [
+      { id: "a1", type: "field", name: "Coastal terrace field", coords: [43.3010, -2.1990], residenceId: "etxe-1", state: {} },
+      { id: "a2", type: "pasture", name: "Askizu headland pasture", coords: [43.2975, -2.2120], residenceId: "etxe-1", state: {} },
+      { id: "a3", type: "forest", name: "Meaga oakwood", coords: [43.2930, -2.2040], residenceId: "etxe-1", state: {} }
+    ]
+  },
+  {
+    id: "aizpea-goierri",
+    familyName: "Aizpea Goierri",
+    placeName: "Zerain · Goierri",
+    description:
+      "An iron-country upland house beside the Aizpea mineral workings—rich in stone and future ore, but tight on valley farmland.",
+    center: [43.0165, -2.2730],
+    seed: 110066,
+    marriageNames: ["Sancha", "Urraka", "Elbira", "Klara", "Berdina", "Madalen", "Auria", "Zuria"],
+    kinSurnames: ["Tellería", "Gabilondo", "Alustiza", "Ormaetxea", "Lasa", "Agirre", "Zurutuza", "Etxezarreta"],
+    stores: { food: 31, wood: 14, stone: 14, livestock: 5 },
+    people: people([
+      ["p1", "Iñigo", "Aizpea", "M", 40, "head", "Miner"],
+      ["p2", "Sancha", "Goierri", "F", 34, "head", "Farmer"],
+      ["p3", "Esteban", "Aizpea", "M", 17, "child", "Miner"],
+      ["p4", "Elbira", "Aizpea", "F", 14, "child", "Herder"],
+      ["p5", "Matxin", "Aizpea", "M", 10, "child", "Unassigned"],
+      ["p6", "Klara", "Aizpea", "F", 5, "child", "Unassigned"]
+    ]),
+    assets: [
+      { id: "a1", type: "field", name: "Zerain valley plot", coords: [43.0205, -2.2680], residenceId: "etxe-1", state: {} },
+      { id: "a2", type: "pasture", name: "Goierri ridge pasture", coords: [43.0045, -2.2780], residenceId: "etxe-1", state: {} },
+      { id: "a3", type: "mine", name: "Aizpea rock working", coords: [43.0085, -2.2730], residenceId: "etxe-1", state: {} }
+    ]
+  },
+  {
+    id: "bidasoa-jaizkibel",
+    familyName: "Bidasoa Jaizkibel",
+    placeName: "Hondarribia · Estuary",
+    description:
+      "A frontier estuary family guarding the Bidasoa mouth near coastal flats, woodlands, and Aiako Harria mineral slopes.",
+    center: [43.3620, -1.7970],
+    seed: 110077,
+    marriageNames: ["Teresa", "Mentzia", "Ines", "Domenja", "Belaskita", "Estefania", "Amagoia", "Oneka"],
+    kinSurnames: ["Jaizkibel", "Irun", "Altzaga", "Urdinola", "Irureta", "Salaberria", "Eskudero", "Berasategi"],
+    stores: { food: 35, wood: 16, stone: 7, livestock: 5 },
+    people: people([
+      ["p1", "Andres", "Bidasoa", "M", 35, "head", "Farmer"],
+      ["p2", "Teresa", "Jaizkibel", "F", 31, "head", "Forestry"],
+      ["p3", "Haritz", "Bidasoa", "M", 15, "child", "Farmer"],
+      ["p4", "Mentzia", "Bidasoa", "F", 13, "child", "Herder"],
+      ["p5", "Pello", "Bidasoa", "M", 7, "child", "Unassigned"],
+      ["p6", "Amagoia", "Bidasoa", "F", 3, "child", "Unassigned"]
+    ]),
+    assets: [
+      { id: "a1", type: "field", name: "Bidasoa flat field", coords: [43.3660, -1.7920], residenceId: "etxe-1", state: {} },
+      { id: "a2", type: "field", name: "Estuary field", coords: [43.3580, -1.7920], residenceId: "etxe-1", state: {} },
+      { id: "a3", type: "pasture", name: "Jaizkibel meadow", coords: [43.3580, -1.8020], residenceId: "etxe-1", state: {} },
+      { id: "a4", type: "forest", name: "Jaizkibel pinewood", coords: [43.3535, -1.8055], residenceId: "etxe-1", state: {} }
+    ]
+  },
+  {
+    id: "aralar-amezketa",
+    familyName: "Aralar Amezketa",
+    placeName: "Amezketa · Aralar",
+    description:
+      "A high pastoral household below the Aralar passes with strong flocks and beechwoods, facing tighter grain yields and long roads.",
+    center: [43.0470, -2.0840],
+    seed: 110088,
+    marriageNames: ["Lopa", "Jurdana", "Gontrodo", "Margarita", "Eulalia", "Ximena", "Aldonza", "Zuria"],
+    kinSurnames: ["Amezketa", "Aralar", "Aristi", "Alberdi", "Ibarguren", "Mujika", "Otaegi", "Urkiola"],
+    stores: { food: 30, wood: 17, stone: 8, livestock: 9 },
+    people: people([
+      ["p1", "Bitor", "Aralar", "M", 42, "head", "Herder"],
+      ["p2", "Lopa", "Amezketa", "F", 36, "head", "Forestry"],
+      ["p3", "Koldo", "Aralar", "M", 18, "child", "Herder"],
+      ["p4", "Jurdana", "Aralar", "F", 15, "child", "Farmer"],
+      ["p5", "Domingo", "Aralar", "M", 12, "child", "Builder"],
+      ["p6", "Gontrodo", "Aralar", "F", 8, "child", "Unassigned"],
+      ["p7", "Lukas", "Aralar", "M", 4, "child", "Unassigned"]
+    ]),
+    assets: [
+      { id: "a1", type: "field", name: "Amezketa stream field", coords: [43.0510, -2.0940], residenceId: "etxe-1", state: {} },
+      { id: "a2", type: "pasture", name: "Aralar summer pasture", coords: [43.0380, -2.0880], residenceId: "etxe-1", state: {} },
+      { id: "a3", type: "pasture", name: "Errekabeltz slope pasture", coords: [43.0410, -2.0920], residenceId: "etxe-1", state: {} },
+      { id: "a4", type: "forest", name: "Aralar beechwood", coords: [43.0430, -2.0840], residenceId: "etxe-1", state: {} }
+    ]
   }
 ];

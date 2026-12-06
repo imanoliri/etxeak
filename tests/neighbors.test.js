@@ -159,7 +159,7 @@ test("multi-generation neighbor growth builds multiple extra etxeak, respects co
 
   // Legitimate constraint -> stall -> recovery
   const s = createGame(STARTING_SCENARIOS[0]);
-  const stalled = s.neighbors[0];
+  const stalled = s.neighbors.find((n) => n.scenarioId === "aldaz-goienetxe") ?? s.neighbors[0];
   stalled.stores.food = 5; // below safe reserve
   stalled.stores.wood = 2;
   stalled.stores.stone = 0;

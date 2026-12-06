@@ -14,7 +14,11 @@ export const GEOGRAPHY_ZONES = [
   { id: "hernani-valley", name: "Hernani valley floor", center: [43.2641, -1.9748], radiusKm: 3.3, terrain: "valley", elevationM: 45 },
   { id: "oiartzun-valley", name: "Oiartzun valley", center: [43.2992, -1.858], radiusKm: 3.1, terrain: "valley", elevationM: 75 },
   { id: "goizueta-valley", name: "Upper Urumea valley", center: [43.1717, -1.864], radiusKm: 2.8, terrain: "valley", elevationM: 155 },
-  { id: "tolosa-valley", name: "Oria valley floor", center: [43.1348, -2.078], radiusKm: 3.2, terrain: "valley", elevationM: 90 }
+  { id: "tolosa-valley", name: "Oria valley floor", center: [43.1348, -2.078], radiusKm: 3.2, terrain: "valley", elevationM: 90 },
+  { id: "getaria-coast", name: "Getaria coast", center: [43.3010, -2.2040], radiusKm: 2.6, terrain: "valley", elevationM: 35 },
+  { id: "zerain-goierri", name: "Zerain upland", center: [43.0165, -2.2730], radiusKm: 2.6, terrain: "hillside", elevationM: 340 },
+  { id: "hondarribia-estuary", name: "Bidasoa estuary", center: [43.3620, -1.7970], radiusKm: 2.8, terrain: "valley", elevationM: 20 },
+  { id: "amezketa-aralar", name: "Amezketa · Aralar", center: [43.0470, -2.0840], radiusKm: 2.8, terrain: "hillside", elevationM: 250 }
 ];
 
 export const MINERAL_DEPOSITS = [
@@ -136,7 +140,10 @@ export const FOREST_ZONES = [
   { id: "uzturre-woodland", name: "Uzturre woodland", center: [43.146, -2.057], radiusKm: 0.95 },
   { id: "amarotz-woodland", name: "Amarotz woodland", center: [43.122, -2.092], radiusKm: 0.8 },
   { id: "ernio-woodland", name: "Ernio woodland", center: [43.168, -2.132], radiusKm: 1.1 },
-  { id: "aralar-beechwood", name: "Aralar beechwood", center: [43.045, -2.075], radiusKm: 1.6 }
+  { id: "aralar-beechwood", name: "Aralar beechwood", center: [43.045, -2.075], radiusKm: 1.2 },
+  { id: "meaga-oakwood", name: "Meaga oakwood", center: [43.2930, -2.2040], radiusKm: 0.45 },
+  { id: "zerain-beechwood", name: "Zerain beechwood", center: [43.0255, -2.2780], radiusKm: 0.55 },
+  { id: "jaizkibel-pinewood", name: "Jaizkibel pinewood", center: [43.3535, -1.8055], radiusKm: 0.50 }
 ];
 
 export const PASTURE_ZONES = [
@@ -149,7 +156,11 @@ export const PASTURE_ZONES = [
   { id: "oria-meadow-pasture", name: "Oria meadow pasture", center: [43.143, -2.067], radiusKm: 0.55 },
   { id: "hernialde-grazing-slopes", name: "Hernialde grazing slopes", center: [43.156, -2.095], radiusKm: 0.9 },
   { id: "berastegi-upland-meadows", name: "Berastegi upland meadows", center: [43.125, -1.995], radiusKm: 1.1 },
-  { id: "aralar-upland-pastures", name: "Aralar upland pastures", center: [43.015, -2.095], radiusKm: 1.5 }
+  { id: "aralar-upland-pastures", name: "Aralar upland pastures", center: [43.015, -2.095], radiusKm: 1.5 },
+  { id: "askizu-headland-pasture", name: "Askizu headland pasture", center: [43.2975, -2.2120], radiusKm: 0.45 },
+  { id: "goierri-ridge-pasture", name: "Goierri ridge pasture", center: [43.0045, -2.2780], radiusKm: 0.45 },
+  { id: "jaizkibel-lower-pasture", name: "Jaizkibel lower pasture", center: [43.3580, -1.8020], radiusKm: 0.35 },
+  { id: "amezketa-ridge-pasture", name: "Aralar summer pasture", center: [43.0385, -2.0905], radiusKm: 0.45 }
 ];
 
 // Predefined open-sea port sites modeled on real Gipuzkoan coastal harbors.

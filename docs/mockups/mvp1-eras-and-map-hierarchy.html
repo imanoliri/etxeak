@@ -1,0 +1,1049 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etxeak MVP 1 · Eras Timeline, 8-Family Map &amp; Settlement Hierarchy (#12, #14, #53, #59, #71)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 22px 16px 48px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #ece8dc;
+    color: #17261f;
+    line-height: 1.45;
+  }
+  .sheet {
+    max-width: 1160px;
+    margin: 0 auto;
+    display: grid;
+    gap: 18px;
+  }
+  .hero {
+    background: #17261f;
+    color: #f8f6ef;
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: grid;
+    gap: 10px;
+    box-shadow: 0 12px 30px rgba(17, 27, 22, 0.22);
+  }
+  .kicker {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: #e2b74b;
+  }
+  .kicker-terra {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: #7a4b2a;
+  }
+  .hero h1 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.42rem, 3vw, 2.05rem);
+    line-height: 1.12;
+  }
+  .hero p { margin: 0; opacity: 0.9; font-size: 0.9rem; max-width: 84ch; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 2px; }
+  .hero-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(248, 246, 239, 0.12);
+    border: 1px solid rgba(248, 246, 239, 0.22);
+  }
+
+  .section {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.15);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(17, 27, 22, 0.08);
+    display: grid;
+    gap: 14px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1px solid rgba(23, 38, 31, 0.12);
+    padding-bottom: 10px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.22rem;
+  }
+  .section-head span {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.65;
+  }
+  .muted { color: rgba(23, 38, 31, 0.74); font-size: 0.84rem; margin: 0; }
+
+  .era-bar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .era-btn {
+    text-align: left;
+    border: 1px solid rgba(23, 38, 31, 0.18);
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 10px 11px;
+    cursor: pointer;
+    display: grid;
+    gap: 3px;
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .era-btn:hover { border-color: #17261f; transform: translateY(-1px); }
+  .era-btn.is-active {
+    background: #17261f;
+    color: #f8f6ef;
+    border-color: #17261f;
+    box-shadow: 0 6px 16px rgba(23, 38, 31, 0.2);
+  }
+  .era-btn .era-yr {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #7a4b2a;
+  }
+  .era-btn.is-active .era-yr { color: #e2b74b; }
+  .era-btn strong { font-family: Georgia, serif; font-size: 0.94rem; }
+  .era-btn small { font-size: 0.72rem; opacity: 0.78; line-height: 1.25; }
+
+  .hud-strip {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 12px;
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 13px;
+    padding: 13px 15px;
+  }
+  .res-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .res-chip {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #eef4ef;
+    border: 1px solid rgba(36, 89, 58, 0.24);
+    color: #17261f;
+  }
+  .res-chip.is-new {
+    background: #fdf5df;
+    border-color: rgba(182, 130, 20, 0.5);
+    color: #6b4408;
+  }
+  .res-chip.is-locked {
+    background: #f2f1ec;
+    border-color: rgba(23, 38, 31, 0.12);
+    color: rgba(23, 38, 31, 0.45);
+    text-decoration: line-through;
+  }
+
+  .map-layout {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .map-box {
+    background: #dfe5d5;
+    border: 1px solid rgba(23, 38, 31, 0.22);
+    border-radius: 14px;
+    overflow: hidden;
+    display: grid;
+  }
+  .layer-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 9px 11px;
+    background: rgba(248, 246, 239, 0.94);
+    border-bottom: 1px solid rgba(23, 38, 31, 0.14);
+  }
+  .layer-toggle {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(23, 38, 31, 0.2);
+    background: #ffffff;
+    color: #17261f;
+    cursor: pointer;
+  }
+  .layer-toggle.is-on {
+    background: #17261f;
+    color: #f8f6ef;
+    border-color: #17261f;
+  }
+  .map-svg-wrap { position: relative; width: 100%; }
+  .map-svg { width: 100%; height: auto; display: block; }
+  .map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 8px 12px;
+    font-size: 0.72rem;
+    background: rgba(248, 246, 239, 0.92);
+    border-top: 1px solid rgba(23, 38, 31, 0.12);
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  .inspector {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.15);
+    border-radius: 14px;
+    padding: 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .inspector h3 { margin: 0; font-family: Georgia, serif; font-size: 1.08rem; }
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .stat-card {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.1);
+    border-radius: 9px;
+    padding: 7px 9px;
+  }
+  .stat-card small { display: block; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.66; font-weight: 800; }
+  .stat-card strong { font-size: 0.84rem; }
+  .family-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .fam-pill {
+    text-align: left;
+    border: 1px solid rgba(23, 38, 31, 0.16);
+    background: #fbfaf6;
+    border-radius: 9px;
+    padding: 6px 8px;
+    cursor: pointer;
+    font-size: 0.74rem;
+    display: grid;
+    gap: 1px;
+  }
+  .fam-pill.is-active {
+    background: #17261f;
+    color: #f8f6ef;
+    border-color: #17261f;
+  }
+  .fam-pill span { font-size: 0.62rem; opacity: 0.72; }
+
+  .tier-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tier-btn {
+    border: 1px solid rgba(23, 38, 31, 0.2);
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .tier-btn.is-active {
+    background: #17261f;
+    color: #f8f6ef;
+    border-color: #17261f;
+  }
+  .tier-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .reach-card {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 14px;
+    padding: 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .policy-list { display: grid; gap: 8px; }
+  .policy-item {
+    border: 1px solid rgba(23, 38, 31, 0.15);
+    background: #fbfaf6;
+    border-radius: 11px;
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .policy-item.is-active {
+    background: #eef6ef;
+    border-color: #24593a;
+  }
+  .policy-item.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #e9e4d5;
+    color: #17261f;
+    white-space: nowrap;
+  }
+  .badge.is-green { background: #d6eadb; color: #174627; }
+  .badge.is-gold { background: #f8e9be; color: #6a4607; }
+  .badge.is-warn { background: #f8dedd; color: #7e1f20; }
+
+  @media (max-width: 900px) {
+    .era-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hud-strip, .map-layout, .tier-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    body { padding: 12px 10px 36px; }
+    .era-bar, .family-list, .stat-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="hero">
+      <div class="kicker">Etxeak MVP 1 · Design Mockup 1 of 3</div>
+      <h1>Four Eras Calendar Progression, 8-Family Map &amp; Etxe → Herri → Hiri Hierarchy</h1>
+      <p>Interactive review prototype reconciling tickets <code>#12</code>, <code>#14</code>, <code>#53</code>, <code>#59</code>, and <code>#71</code>. Pure Calendar Windows unlock each era across Gipuzkoa together; Ports unlock in Era 2 (<code>1200+</code>), Gold &amp; Chartered Hiriak in Era 3 (<code>1260+</code>), and Ocean Expeditions + Historical Monuments in Era 4 (<code>1350+</code>).</p>
+      <div class="pill-row">
+        <span class="hero-pill">Pure Calendar Unlocks (No Tech Tree)</span>
+        <span class="hero-pill">8 Starting Families (#59)</span>
+        <span class="hero-pill">Ports in Era 2 (#14) · Gold in Era 3 (#53)</span>
+        <span class="hero-pill">5 Historical Monuments (#71)</span>
+      </div>
+    </header>
+
+    <section class="section" aria-label="Era Calendar Timeline">
+      <div class="section-head">
+        <h2>1. Pure Calendar Era Windows (<code>#12</code>)</h2>
+        <span>Click an Era to update the entire mockup</span>
+      </div>
+      <div id="era-bar" class="era-bar"></div>
+      <div id="hud-strip" class="hud-strip"></div>
+    </section>
+
+    <section class="section" aria-label="Campaign Map and 8 Families">
+      <div class="section-head">
+        <h2>2. Gipuzkoa Campaign Map: 8 Starting Families, Deposits, Ports &amp; Monuments (<code>#59</code>, <code>#14</code>, <code>#71</code>)</h2>
+        <span>Click any family marker or card to inspect opening trade-offs</span>
+      </div>
+      <div class="map-layout">
+        <div class="map-box">
+          <div id="layer-toolbar" class="layer-toolbar"></div>
+          <div class="map-svg-wrap">
+            <svg id="campaign-map" class="map-svg" viewBox="0 0 760 470" role="img" aria-label="Gipuzkoa campaign map"></svg>
+          </div>
+          <div class="map-legend">
+            <span><i class="legend-dot" style="background:#17261f"></i>MVP 0 Family (4)</span>
+            <span><i class="legend-dot" style="background:#9e2a2b"></i>New MVP 1 Family (4)</span>
+            <span><i class="legend-dot" style="background:#5a4d41"></i>Iron Deposit (#15)</span>
+            <span><i class="legend-dot" style="background:#1d5f8a"></i>Named Port (#14 Era 2+)</span>
+            <span><i class="legend-dot" style="background:#b68214"></i>Historical Monument (#71 Era 4)</span>
+          </div>
+        </div>
+        <aside class="inspector">
+          <div class="kicker-terra">Starting Roster (4 → 8)</div>
+          <div id="family-list" class="family-list"></div>
+          <div id="family-detail"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" aria-label="Settlement Hierarchy and Bureaucracy">
+      <div class="section-head">
+        <h2>3. Settlement Hierarchy &amp; Hiri Bureaucracy (<code>#14</code> Herriak · <code>#53</code> Hiriak)</h2>
+        <span>Compare reach, housing, and Clerks + Gold policies</span>
+      </div>
+      <div id="tier-tabs" class="tier-tabs"></div>
+      <div class="tier-grid">
+        <div id="tier-diagram" class="reach-card"></div>
+        <div id="tier-bureaucracy" class="reach-card"></div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(function () {
+  const ERAS = [
+    {
+      id: 0,
+      year: "1100+",
+      title: "Era 0 · Rural Etxeak",
+      subtitle: "Single-etxe barter & succession",
+      summary: "Baseline MVP 0 household economy expanded to 8 starting families plus coastal/river Fishers and Food-Safe Hybrid Auto.",
+      unlocked: ["Etxe (1.5 km, 8 people)", "Fields, Pastures, Woodlands, Stone Quarries", "Fisher (coast/river food)", "Food-Safe Hybrid Auto"],
+      resources: [
+        { name: "Food", state: "base" },
+        { name: "Wood", state: "base" },
+        { name: "Stone", state: "base" },
+        { name: "Livestock", state: "base" },
+        { name: "Iron", state: "locked" },
+        { name: "Tools", state: "locked" },
+        { name: "Gold", state: "locked" },
+        { name: "Renown", state: "locked" }
+      ],
+      note: "Ports & Gold are deferred under Era progression; roads already waive barter transport food."
+    },
+    {
+      id: 1,
+      year: "1140+",
+      title: "Era 1 · Iron & Tools",
+      subtitle: "Burdinola smithies & +1 gather",
+      summary: "Documented mineral districts unlock Iron extraction distinct from Stone. Smiths craft pooled Tools (+1 yield, slow wear).",
+      unlocked: ["Iron Deposits (8 districts)", "Burdinola / Smithy", "Smith (#75)", "Pooled Tools (+1 gather incl. livestock, ~8–12 season wear)"],
+      resources: [
+        { name: "Food", state: "base" },
+        { name: "Wood", state: "base" },
+        { name: "Stone", state: "base" },
+        { name: "Livestock", state: "base" },
+        { name: "Iron", state: "new" },
+        { name: "Tools", state: "new" },
+        { name: "Gold", state: "locked" },
+        { name: "Renown", state: "locked" }
+      ],
+      note: "Families race for Arditurri, Aizpea, Irugurutzeta, and Arritzaga iron ore."
+    },
+    {
+      id: 2,
+      year: "1200+",
+      title: "Era 2 · Herriak & Ports",
+      subtitle: "Unified etxe reach & sea trade",
+      summary: "Rural Herriak house 3–4 households and unify etxeak within ~3.0 km for shared labor. Named coastal Ports unlock.",
+      unlocked: ["Herri (3–4 households, ~3.0 km unification)", "Named Open-Sea Ports (6 sites)", "Merchant / Tradesman", "Port-to-port 0-food sea barter"],
+      resources: [
+        { name: "Food", state: "base" },
+        { name: "Wood", state: "base" },
+        { name: "Stone", state: "base" },
+        { name: "Livestock", state: "base" },
+        { name: "Iron", state: "base" },
+        { name: "Tools", state: "base" },
+        { name: "Gold", state: "locked" },
+        { name: "Renown", state: "locked" }
+      ],
+      note: "Ports waive sea transport food in Era 2, before Gold & Chartered Shipyards arrive in Eras 3–4."
+    },
+    {
+      id: 3,
+      year: 1260,
+      yearLabel: "1260+",
+      title: "Era 3 · Hiriak & Gold",
+      subtitle: "16 urban households & Clerks",
+      summary: "Chartered Hiriak house up to 16 households inside the town, dispatch labor 5–6 km, introduce Gold, and require Clerks + Gold policies.",
+      unlocked: ["Hiri (up to 16 inside households, 5–6 km dispatch)", "Gold Economy (Port commerce + Herri/Hiri base gold)", "Clerks & Town Policies (Port Charter)", "Soldier / Militia (#17 Outside Invasions)"],
+      resources: [
+        { name: "Food", state: "base" },
+        { name: "Wood", state: "base" },
+        { name: "Stone", state: "base" },
+        { name: "Livestock", state: "base" },
+        { name: "Iron", state: "base" },
+        { name: "Tools", state: "base" },
+        { name: "Gold", state: "new" },
+        { name: "Renown", state: "locked" }
+      ],
+      note: "Port Charter policy upgrades an Era 2 Port in the Hiri's reach for full Gold commerce & Era 4 shipbuilding."
+    },
+    {
+      id: 4,
+      year: "1350+",
+      title: "Era 4 · Ocean & Renown",
+      subtitle: "Ship classes, Americas & Monuments",
+      summary: "Chartered Ports build 3 ship classes (Txalupa, Nao, Galeon). Americas Victory opens Terra Nova; Gifts & Historical Monuments earn Renown.",
+      unlocked: ["3 Ship Classes (Txalupa / Nao / Galeon)", "Whaling → Iceland → Americas (Victory!)", "Terra Nova (post-Americas) & Circumnavigation", "Gifts + 5 Real Monuments + Churchman/Scholar"],
+      resources: [
+        { name: "Food", state: "base" },
+        { name: "Wood", state: "base" },
+        { name: "Stone", state: "base" },
+        { name: "Livestock", state: "base" },
+        { name: "Iron", state: "base" },
+        { name: "Tools", state: "base" },
+        { name: "Gold", state: "base" },
+        { name: "Renown", state: "new" }
+      ],
+      note: "Urgull's 1950 Cristo is excluded for historical dating; Urgull hosts 12th-c. Castillo de la Mota instead."
+    }
+  ];
+
+  // Bounds: south 42.88, north 43.48, west -2.42, east -1.65
+  function project(lat, lon) {
+    const x = ((lon - (-2.42)) / (-1.65 - (-2.42))) * 760;
+    const y = ((43.48 - lat) / (43.48 - 42.88)) * 470;
+    return [Math.round(x), Math.round(y)];
+  }
+
+  const FAMILIES = [
+    {
+      id: "irizar",
+      name: "Irizar Etxezarreta",
+      place: "Hernani · Urumea",
+      origin: "MVP 0",
+      coords: [43.2641, -1.9748],
+      profile: "Balanced alluvial valley baseline",
+      strengths: "2 fertile fields, 5 sheep, easy central roads",
+      tradeoff: "Must expand east or south to reach Iron",
+      eraHook: "Strong Era 2 Herri hub connecting coast & inland"
+    },
+    {
+      id: "oiarbide",
+      name: "Oiarbide Aranburu",
+      place: "Oiartzun valley",
+      origin: "MVP 0",
+      coords: [43.2992, -1.8580],
+      profile: "Woodland-heavy builder opening",
+      strengths: "20 wood, 2 woodlands, short step to Arditurri",
+      tradeoff: "Single field — vulnerable in lean harvests",
+      eraHook: "Natural Era 1 Burdinola timber+iron synergy"
+    },
+    {
+      id: "aldaz",
+      name: "Aldaz Goienetxe",
+      place: "Goizueta · upper Urumea",
+      origin: "MVP 0",
+      coords: [43.1717, -1.8640],
+      profile: "Upland pastoral & woodland",
+      strengths: "8 sheep, strong timber, near Elama-Artikutza",
+      tradeoff: "Tight food margin & remote from coastal ports",
+      eraHook: "Relies on Herri shared labor & river road links"
+    },
+    {
+      id: "zubia",
+      name: "Zubia Ormaetxea",
+      place: "Tolosa · Oria",
+      origin: "MVP 0",
+      coords: [43.1348, -2.0780],
+      profile: "River valley stone & arable start",
+      strengths: "13 stone, 2 fields, Oria corridor anchor",
+      tradeoff: "Small 5-person household, low starting wood",
+      eraHook: "Head start on stone-heavy Era 3 Hiri masonry"
+    },
+    {
+      id: "getaria",
+      name: "Etxeberria-Zarautz (Getaria)",
+      place: "Getaria · Coast",
+      origin: "New MVP 1",
+      coords: [43.3010, -2.2040],
+      profile: "Coastal Fisher & early Port race",
+      strengths: "Fisher steady food + direct Getaria port & San Salvador site",
+      tradeoff: "Scarce timber and steep coastal slopes; far from iron",
+      eraHook: "Prime Era 2 Port & Era 4 Whaling/Iceland launch"
+    },
+    {
+      id: "zerain",
+      name: "Aizpea-Goierri (Zerain)",
+      place: "Zerain · Goierri",
+      origin: "New MVP 1",
+      coords: [43.0125, -2.2730],
+      profile: "Iron-country upland",
+      strengths: "Immediate reach to Aizpea high-confidence Iron deposit",
+      tradeoff: "Rocky slopes, tight valley soil, long road to sea",
+      eraHook: "Dominates Era 1 Tools & supplies coastal ports by trade"
+    },
+    {
+      id: "hondarribia",
+      name: "Bidasoa-Jaizkibel (Hondarribia)",
+      place: "Hondarribia · Estuary",
+      origin: "New MVP 1",
+      coords: [43.3620, -1.7970],
+      profile: "Frontier estuary, fishing & Irugurutzeta",
+      strengths: "Estuary Fisher + close to Irugurutzeta iron & Guadalupe site",
+      tradeoff: "Map-edge trade distances & invasion frontier exposure (#17)",
+      eraHook: "Strong dual coastal + iron position; tests #17 militia defense"
+    },
+    {
+      id: "amezketa",
+      name: "Aralar-Amezketa (Amezketa)",
+      place: "Amezketa · Aralar",
+      origin: "New MVP 1",
+      coords: [43.0470, -2.0840],
+      profile: "High pastoral & mountain pass",
+      strengths: "Large Aralar upland flocks + Arritzaga iron/copper access",
+      tradeoff: "Harsh winter food pressure & steepest transport cost to ports",
+      eraHook: "Herri unification bridges high pastures with valley grain"
+    }
+  ];
+
+  const DEPOSITS = [
+    { name: "Arditurri", coords: [43.2788, -1.8078], note: "High-conf Iron" },
+    { name: "Irugurutzeta", coords: [43.3180, -1.7722], note: "Iron" },
+    { name: "Aizpea", coords: [43.0086, -2.2738], note: "High-conf Iron" },
+    { name: "Bizkotx", coords: [43.1924, -1.9648], note: "Leitzaran Iron" },
+    { name: "Elama-Artikutza", coords: [43.2118, -1.8025], note: "Mountain Iron" },
+    { name: "Buruntza", coords: [43.2469, -2.0114], note: "Stone + Iron" },
+    { name: "Ernio", coords: [43.1602, -2.1496], note: "Iron + Stone" },
+    { name: "Arritzaga", coords: [43.0265, -2.0628], note: "Iron + Copper" }
+  ];
+
+  const PORTS = [
+    { name: "Getaria", coords: [43.3046, -2.2016] },
+    { name: "Orio", coords: [43.2839, -2.1319] },
+    { name: "San Sebastián", coords: [43.3238, -1.9922] },
+    { name: "Pasaia", coords: [43.3266, -1.9261] },
+    { name: "Hondarribia", coords: [43.3712, -1.7897] },
+    { name: "Mutriku", coords: [43.3075, -2.3827] }
+  ];
+
+  const MONUMENTS = [
+    { name: "Castillo de la Mota (Urgull)", date: "12th c.", coords: [43.3249, -1.9888] },
+    { name: "San Salvador (Getaria)", date: "14th–15th c.", coords: [43.3042, -2.2036] },
+    { name: "San Vicente (Donostia)", date: "1507", coords: [43.3242, -1.9846] },
+    { name: "Convent of San Telmo", date: "1544", coords: [43.3250, -1.9849] },
+    { name: "Guadalupe (Jaizkibel)", date: "16th c.", coords: [43.3636, -1.8096] }
+  ];
+
+  const TIERS = {
+    etxe: {
+      label: "Era 0+ · Rural Etxe",
+      eraMin: 0,
+      capacity: "1 household (up to 8 people)",
+      radius: "1.5 km work radius",
+      marker: "Individual etxe marker on map",
+      laborRule: "Workers only reach sites & projects inside their own etxe's 1.5 km circle.",
+      cost: "8 Wood + 4 Stone · 4 Builder work",
+      detail: "Each newly constructed etxe requires an eligible unmarried man + spouse from another family to open."
+    },
+    herri: {
+      label: "Era 2 · Herri (Rural Village)",
+      eraMin: 2,
+      capacity: "3–4 households inside village",
+      radius: "~3.0 km unification radius",
+      marker: "Herri hub linking nearby rural etxeak",
+      laborRule: "Unifies etxeak inside ~3.0 km: a worker in Etxe A can work sites inside unified Etxe B's 1.5 km ring. Zero thin-air production.",
+      cost: "Wood + Stone (moderate rural investment)",
+      detail: "Unlocks predefined Ports in Era 2 and later generates annual base Gold once Era 3 begins."
+    },
+    hiri: {
+      label: "Era 3 · Hiri (Chartered Town)",
+      eraMin: 3,
+      capacity: "Up to 16 urban households INSIDE Hiri",
+      radius: "5–6 km large dispatch radius",
+      marker: "Single walled Hiri marker (no rural etxe spam)",
+      laborRule: "Surplus/unemployed young adults move inside the Hiri to form urban households. Hiri dispatches town labor to player-built sites in 5–6 km, flagging shortages/unfilled slots.",
+      cost: "Heavy Stone + Wood + Gold Policy Upkeep",
+      detail: "Requires Clerks + Gold upkeep to keep Hiri Policies active (including Port Charter for Era 4 Ocean Shipyards)."
+    }
+  };
+
+  const POLICIES = [
+    { id: "port-charter", name: "Port Charter", clerks: 1, gold: 2, desc: "Enables Chartered Port upgrades in Hiri reach for Era 3 Gold commerce & Era 4 Ocean Shipyards." },
+    { id: "market-fair", name: "Market Fair", clerks: 1, gold: 1, desc: "Boosts Merchant port-commerce Gold yields and regional trade throughput." },
+    { id: "iron-ordinance", name: "Ironworks Ordinance", clerks: 1, gold: 1, desc: "Coordinates Burdinola fuel/iron supply and slows tool wear across town workshops." }
+  ];
+
+  const state = {
+    era: 2,
+    familyId: "getaria",
+    tier: "herri",
+    layers: { deposits: true, ports: true, monuments: true, reach: true },
+    activePolicies: { "port-charter": true, "market-fair": false, "iron-ordinance": false }
+  };
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    return node;
+  }
+
+  function renderEraBar() {
+    const bar = document.getElementById("era-bar");
+    bar.replaceChildren();
+    ERAS.forEach((era) => {
+      const btn = el("button", "era-btn" + (state.era === era.id ? " is-active" : ""));
+      btn.type = "button";
+      btn.append(
+        el("span", "era-yr", era.yearLabel || String(era.year)),
+        el("strong", "", era.title),
+        el("small", "", era.subtitle)
+      );
+      btn.addEventListener("click", () => {
+        state.era = era.id;
+        if (state.era >= 3) state.tier = "hiri";
+        else if (state.era >= 2) state.tier = "herri";
+        else state.tier = "etxe";
+        renderAll();
+      });
+      bar.appendChild(btn);
+    });
+
+    const cur = ERAS[state.era];
+    const hud = document.getElementById("hud-strip");
+    hud.replaceChildren();
+
+    const left = el("div");
+    left.append(
+      el("div", "kicker-terra", "Active Era Snapshot · " + (cur.yearLabel || cur.year)),
+      el("p", "muted", cur.summary)
+    );
+    const chips = el("div", "res-chips");
+    cur.resources.forEach((r) => {
+      const cls = r.state === "new" ? "res-chip is-new" : r.state === "locked" ? "res-chip is-locked" : "res-chip";
+      chips.appendChild(el("span", cls, r.state === "new" ? r.name + " (New)" : r.name));
+    });
+    left.appendChild(chips);
+
+    const right = el("div");
+    right.append(el("div", "kicker-terra", "Key Unlocks & Rule"), el("p", "muted", cur.note));
+    const ul = el("ul");
+    ul.style.margin = "6px 0 0 16px";
+    ul.style.padding = "0";
+    ul.style.fontSize = "0.78rem";
+    cur.unlocked.forEach((item) => {
+      ul.appendChild(el("li", "", item));
+    });
+    right.appendChild(ul);
+    hud.append(left, right);
+  }
+
+  function renderMap() {
+    const toolbar = document.getElementById("layer-toolbar");
+    toolbar.replaceChildren();
+    [
+      ["deposits", "Iron Deposits (8)"],
+      ["ports", "Named Ports (Era 2+)"],
+      ["monuments", "Historical Monuments (Era 4)"],
+      ["reach", "Settlement Reach Ring"]
+    ].forEach(([key, label]) => {
+      const btn = el("button", "layer-toggle" + (state.layers[key] ? " is-on" : ""), label);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        state.layers[key] = !state.layers[key];
+        renderMap();
+      });
+      toolbar.appendChild(btn);
+    });
+
+    const svg = document.getElementById("campaign-map");
+    svg.replaceChildren();
+
+    // Sea + coastline silhouette (Bay of Biscay north of ~43.31-43.38)
+    svg.appendChild(svgEl("rect", { x: 0, y: 0, width: 760, height: 470, fill: "#e6eadb" }));
+    svg.appendChild(svgEl("path", {
+      d: "M 0 0 L 760 0 L 760 92 C 700 94, 650 86, 618 88 C 585 92, 545 112, 480 120 C 425 128, 360 126, 290 152 C 235 162, 195 140, 125 144 C 70 148, 30 142, 0 140 Z",
+      fill: "#bcd2df",
+      stroke: "#7c9fb2",
+      "stroke-width": 1.5
+    }));
+
+    // Subtle mountain & valley contours
+    [
+      "M 40 310 Q 170 250 320 295 T 670 250",
+      "M 60 390 Q 250 330 430 370 T 720 330",
+      "M 110 220 Q 260 190 420 225 T 700 180"
+    ].forEach((d) => {
+      svg.appendChild(svgEl("path", { d, fill: "none", stroke: "#c4ccb5", "stroke-width": 1.2, "stroke-dasharray": "4 4" }));
+    });
+
+    svg.appendChild(svgEl("text", { x: 20, y: 34, fill: "#284d63", "font-size": 12, "font-weight": 700, "letter-spacing": 2 })).textContent = "BAY OF BISCAY · KANTAURI ITSASOA";
+
+    // Selected family reach ring
+    const selected = FAMILIES.find((f) => f.id === state.familyId) || FAMILIES[0];
+    const [sx, sy] = project(selected.coords[0], selected.coords[1]);
+    if (state.layers.reach) {
+      const rPx = state.era >= 3 ? 88 : state.era >= 2 ? 52 : 28;
+      svg.appendChild(svgEl("circle", {
+        cx: sx,
+        cy: sy,
+        r: rPx,
+        fill: state.era >= 3 ? "rgba(226, 183, 75, 0.14)" : "rgba(23, 38, 31, 0.08)",
+        stroke: state.era >= 3 ? "#b68214" : "#17261f",
+        "stroke-width": 1.6,
+        "stroke-dasharray": "5 4"
+      }));
+    }
+
+    // Iron deposits
+    if (state.layers.deposits) {
+      const dim = state.era < 1 ? 0.35 : 1;
+      DEPOSITS.forEach((d) => {
+        const [x, y] = project(d.coords[0], d.coords[1]);
+        const g = svgEl("g", { opacity: dim });
+        g.appendChild(svgEl("polygon", {
+          points: `${x},${y - 7} ${x + 7},${y + 5} ${x - 7},${y + 5}`,
+          fill: "#5a4d41",
+          stroke: "#f8f6ef",
+          "stroke-width": 1.2
+        }));
+        const t = svgEl("text", { x: x + 9, y: y + 4, fill: "#46392f", "font-size": 9.5, "font-weight": 700 });
+        t.textContent = d.name;
+        g.appendChild(t);
+        svg.appendChild(g);
+      });
+    }
+
+    // Named Ports (Era 2+)
+    if (state.layers.ports) {
+      const dim = state.era < 2 ? 0.32 : 1;
+      PORTS.forEach((p) => {
+        const [x, y] = project(p.coords[0], p.coords[1]);
+        const g = svgEl("g", { opacity: dim });
+        g.appendChild(svgEl("rect", {
+          x: x - 5,
+          y: y - 5,
+          width: 10,
+          height: 10,
+          rx: 2,
+          fill: "#1d5f8a",
+          stroke: "#f8f6ef",
+          "stroke-width": 1.4
+        }));
+        const t = svgEl("text", { x: x, y: y - 9, "text-anchor": "middle", fill: "#134363", "font-size": 9.5, "font-weight": 800 });
+        t.textContent = p.name;
+        g.appendChild(t);
+        svg.appendChild(g);
+      });
+    }
+
+    // Historical Monuments (Era 4)
+    if (state.layers.monuments) {
+      const dim = state.era < 4 ? 0.3 : 1;
+      MONUMENTS.forEach((m, idx) => {
+        const [x, y] = project(m.coords[0], m.coords[1]);
+        const g = svgEl("g", { opacity: dim });
+        g.appendChild(svgEl("polygon", {
+          points: `${x},${y - 8} ${x + 6},${y} ${x},${y + 8} ${x - 6},${y}`,
+          fill: "#b68214",
+          stroke: "#f8f6ef",
+          "stroke-width": 1.2
+        }));
+        const t = svgEl("text", { x: x + 9, y: y + (idx % 2 === 0 ? -4 : 10), fill: "#6b4408", "font-size": 9, "font-weight": 700 });
+        t.textContent = m.name.split(" (")[0];
+        g.appendChild(t);
+        svg.appendChild(g);
+      });
+    }
+
+    // 8 Families
+    FAMILIES.forEach((f) => {
+      const [x, y] = project(f.coords[0], f.coords[1]);
+      const isSel = f.id === state.familyId;
+      const fill = f.origin === "MVP 0" ? "#17261f" : "#9e2a2b";
+      const g = svgEl("g", { style: "cursor:pointer" });
+      if (isSel) {
+        g.appendChild(svgEl("circle", { cx: x, cy: y, r: 16, fill: "none", stroke: "#e2b74b", "stroke-width": 3 }));
+      }
+      g.appendChild(svgEl("circle", { cx: x, cy: y, r: 10, fill, stroke: "#f8f6ef", "stroke-width": 2 }));
+      const label = svgEl("text", {
+        x,
+        y: y + 21,
+        "text-anchor": "middle",
+        fill: "#17261f",
+        "font-size": 10.5,
+        "font-weight": isSel ? 800 : 700
+      });
+      label.textContent = f.place.split(" ·")[0];
+      g.appendChild(label);
+      g.addEventListener("click", () => {
+        state.familyId = f.id;
+        renderFamilies();
+        renderMap();
+      });
+      svg.appendChild(g);
+    });
+  }
+
+  function renderFamilies() {
+    const list = document.getElementById("family-list");
+    list.replaceChildren();
+    FAMILIES.forEach((f) => {
+      const btn = el("button", "fam-pill" + (f.id === state.familyId ? " is-active" : ""));
+      btn.type = "button";
+      btn.append(el("strong", "", f.place.split(" ·")[0]), el("span", "", f.origin));
+      btn.addEventListener("click", () => {
+        state.familyId = f.id;
+        renderFamilies();
+        renderMap();
+      });
+      list.appendChild(btn);
+    });
+
+    const f = FAMILIES.find((item) => item.id === state.familyId) || FAMILIES[0];
+    const detail = document.getElementById("family-detail");
+    detail.replaceChildren();
+    detail.append(
+      el("h3", "", f.name),
+      el("p", "muted", f.place + " · " + f.profile)
+    );
+    const grid = el("div", "stat-row");
+    [
+      ["Origin", f.origin],
+      ["Opening Edge", f.strengths],
+      ["Main Trade-Off", f.tradeoff],
+      ["4-Era Arc", f.eraHook]
+    ].forEach(([k, v]) => {
+      const card = el("div", "stat-card");
+      card.append(el("small", "", k), el("strong", "", v));
+      grid.appendChild(card);
+    });
+    detail.appendChild(grid);
+  }
+
+  function renderHierarchy() {
+    const tabs = document.getElementById("tier-tabs");
+    tabs.replaceChildren();
+    Object.entries(TIERS).forEach(([id, t]) => {
+      const btn = el("button", "tier-btn" + (state.tier === id ? " is-active" : ""), t.label);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        state.tier = id;
+        renderHierarchy();
+      });
+      tabs.appendChild(btn);
+    });
+
+    const t = TIERS[state.tier];
+    const unlocked = state.era >= t.eraMin;
+
+    const left = document.getElementById("tier-diagram");
+    left.replaceChildren();
+    const headRow = el("div");
+    headRow.style.display = "flex";
+    headRow.style.justifyContent = "space-between";
+    headRow.style.alignItems = "center";
+    headRow.append(
+      el("strong", "", t.label),
+      el("span", "badge " + (unlocked ? "is-green" : "is-warn"), unlocked ? "Unlocked in Selected Era" : "Unlocks in Era " + t.eraMin)
+    );
+    left.appendChild(headRow);
+
+    // SVG reach visualization
+    const svg = svgEl("svg", { viewBox: "0 0 420 190", style: "width:100%;height:auto;background:#f7f4eb;border-radius:10px;border:1px solid rgba(23,38,31,0.1)" });
+    if (state.tier === "etxe") {
+      svg.appendChild(svgEl("circle", { cx: 165, cy: 95, r: 64, fill: "rgba(36,89,58,0.09)", stroke: "#24593a", "stroke-dasharray": "4 3" }));
+      svg.appendChild(svgEl("circle", { cx: 165, cy: 95, r: 10, fill: "#17261f" }));
+      svg.appendChild(svgEl("rect", { x: 202, y: 66, width: 12, height: 12, rx: 2, fill: "#7a4b2a" }));
+      svg.appendChild(svgEl("rect", { x: 295, y: 120, width: 12, height: 12, rx: 2, fill: "#b0a999" }));
+      const l1 = svgEl("text", { x: 165, y: 118, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#17261f" });
+      l1.textContent = "Etxe (1.5 km · 8 people)";
+      const l2 = svgEl("text", { x: 301, y: 146, "text-anchor": "middle", "font-size": 9.5, fill: "#7e1f20" });
+      l2.textContent = "Out of reach";
+      svg.append(l1, l2);
+    } else if (state.tier === "herri") {
+      svg.appendChild(svgEl("circle", { cx: 210, cy: 95, r: 84, fill: "rgba(36,89,58,0.08)", stroke: "#24593a", "stroke-width": 1.6, "stroke-dasharray": "5 4" }));
+      svg.appendChild(svgEl("circle", { cx: 145, cy: 95, r: 44, fill: "none", stroke: "#59655f", "stroke-dasharray": "3 3" }));
+      svg.appendChild(svgEl("circle", { cx: 275, cy: 95, r: 44, fill: "none", stroke: "#59655f", "stroke-dasharray": "3 3" }));
+      svg.appendChild(svgEl("line", { x1: 145, y1: 95, x2: 275, y2: 95, stroke: "#7a4b2a", "stroke-width": 2 }));
+      svg.appendChild(svgEl("circle", { cx: 210, cy: 95, r: 11, fill: "#7a4b2a" }));
+      svg.appendChild(svgEl("circle", { cx: 145, cy: 95, r: 7, fill: "#17261f" }));
+      svg.appendChild(svgEl("circle", { cx: 275, cy: 95, r: 7, fill: "#17261f" }));
+      svg.appendChild(svgEl("rect", { x: 305, y: 80, width: 11, height: 11, fill: "#24593a" }));
+      const lbl = svgEl("text", { x: 210, y: 24, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "#17261f" });
+      lbl.textContent = "Herri (~3.0 km) unifies Etxe A ↔ Etxe B work reach";
+      svg.appendChild(lbl);
+    } else {
+      svg.appendChild(svgEl("circle", { cx: 210, cy: 95, r: 88, fill: "rgba(226,183,75,0.14)", stroke: "#b68214", "stroke-width": 1.8, "stroke-dasharray": "6 4" }));
+      svg.appendChild(svgEl("rect", { x: 193, y: 78, width: 34, height: 34, rx: 6, fill: "#17261f", stroke: "#e2b74b", "stroke-width": 2 }));
+      const hTxt = svgEl("text", { x: 210, y: 99, "text-anchor": "middle", "font-size": 10, "font-weight": 800, fill: "#f8f6ef" });
+      hTxt.textContent = "16 HH";
+      svg.appendChild(hTxt);
+      [[140, 62], [275, 58], [150, 134], [278, 128]].forEach(([sx, sy]) => {
+        svg.appendChild(svgEl("line", { x1: 210, y1: 95, x2: sx, y2: sy, stroke: "#b68214", "stroke-dasharray": "2 2" }));
+        svg.appendChild(svgEl("rect", { x: sx - 5, y: sy - 5, width: 10, height: 10, fill: "#24593a" }));
+      });
+      const lbl = svgEl("text", { x: 210, y: 22, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "#6b4408" });
+      lbl.textContent = "Hiri dispatches urban labor to player sites in 5–6 km";
+      svg.appendChild(lbl);
+    }
+    left.appendChild(svg);
+
+    const grid = el("div", "stat-row");
+    [
+      ["Housing", t.capacity],
+      ["Work Reach", t.radius],
+      ["Cost / Upkeep", t.cost],
+      ["Map Marker", t.marker]
+    ].forEach(([k, v]) => {
+      const card = el("div", "stat-card");
+      card.append(el("small", "", k), el("strong", "", v));
+      grid.appendChild(card);
+    });
+    left.append(grid, el("p", "muted", t.laborRule + " " + t.detail));
+
+    const right = document.getElementById("tier-bureaucracy");
+    right.replaceChildren();
+    right.append(
+      el("div", "kicker-terra", "Era 3 Hiri Bureaucracy & Gold (#53)"),
+      el("h3", "", "Clerks, Gold Upkeep & Chartered Policies")
+    );
+    const era3Open = state.era >= 3;
+    let totalClerks = 0;
+    let totalGold = 0;
+    const plist = el("div", "policy-list");
+    POLICIES.forEach((p) => {
+      const active = era3Open && state.activePolicies[p.id];
+      if (active) {
+        totalClerks += p.clerks;
+        totalGold += p.gold;
+      }
+      const row = el("div", "policy-item" + (active ? " is-active" : "") + (!era3Open ? " is-disabled" : ""));
+      const info = el("div");
+      info.append(el("strong", "", p.name), el("p", "muted", p.desc));
+      const badge = el("span", "badge " + (active ? "is-green" : "is-gold"),
+        !era3Open ? "Era 3 (1260+)" : (active ? "Active · " : "Inactive · ") + p.clerks + " Clerk / " + p.gold + " Gold/yr"
+      );
+      row.append(info, badge);
+      row.addEventListener("click", () => {
+        if (!era3Open) return;
+        state.activePolicies[p.id] = !state.activePolicies[p.id];
+        renderHierarchy();
+      });
+      plist.appendChild(row);
+    });
+
+    const summary = el("div", "stat-card");
+    summary.append(
+      el("small", "", "Active Town Commitment"),
+      el("strong", "", era3Open
+        ? `${totalClerks} Clerk(s) assigned · ${totalGold} Gold/yr upkeep · Port Charter ${state.activePolicies["port-charter"] ? "READY for Era 4 Ships" : "inactive"}`
+        : "Switch timeline above to Era 3 (1260+) or Era 4 (1350+) to toggle Hiri policies.")
+    );
+    right.append(plist, summary);
+  }
+
+  function renderAll() {
+    renderEraBar();
+    renderMap();
+    renderFamilies();
+    renderHierarchy();
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

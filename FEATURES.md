@@ -16,7 +16,7 @@ Only the chosen family is directly controlled by the player during play. The oth
 
 Implemented on the current MVP-0 branch:
 
-- four data-driven starting-family scenarios, each with a distinct founding coat of arms;
+- eight data-driven starting-family scenarios (`src/scenarios.js`), preserving the four original inland MVP-0 families alongside four MVP-1 regional starts (`Getaria · Coast`, `Zerain · Goierri`, `Hondarribia · Estuary`, and `Amezketa · Aralar`), each with a distinct founding coat of arms and reviewed design mockups (`docs/mockups/`);
 - procedural etxe heraldry (`src/heraldry.js`, `src/heraldry-svg.js`, documented in [docs/HERALDRY.md](docs/HERALDRY.md) and [docs/mockups/procedural-heraldry.html](docs/mockups/procedural-heraldry.html)): opening a new etxe deterministically combines recognizable traits from both parents (with an occasional distinguishing mark that descendants can keep, lose, or replace), persists `residence.heraldry` across saves without rerolling on reload, keeps ancestral arms intact on succession, and displays shields on scenario cards, map markers (with separate ownership rings and `needs-heir` warning pips), Household tabs/rosters, and Chronicles;
 - interactive topographic/OSM map with scenario, etxe, asset, project, and clickable named individual person markers;
 - persistent individual people, parent/spouse links, working-age restrictions, and ordered inherited surname lists (`person.surnames`, up to 8 alternating paternal/maternal surnames for sons and daughters alike, keeping compact views readable while exposing full surnames in person details and Chronicles);

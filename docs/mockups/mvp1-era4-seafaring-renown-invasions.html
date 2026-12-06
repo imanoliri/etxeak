@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etxeak MVP 1 · Era 4 Seafaring, Renown &amp; Outside Invasions (#13, #71, #17)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 22px 16px 48px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #ece8dc;
+    color: #17261f;
+    line-height: 1.45;
+  }
+  .sheet { max-width: 1160px; margin: 0 auto; display: grid; gap: 18px; }
+  .hero {
+    background: #17261f;
+    color: #f8f6ef;
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: grid;
+    gap: 10px;
+    box-shadow: 0 12px 30px rgba(17, 27, 22, 0.22);
+  }
+  .kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: #e2b74b; }
+  .kicker-terra { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: #7a4b2a; }
+  .hero h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.42rem, 3vw, 2.05rem); line-height: 1.12; }
+  .hero p { margin: 0; opacity: 0.9; font-size: 0.9rem; max-width: 84ch; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .hero-pill { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(248,246,239,0.12); border: 1px solid rgba(248,246,239,0.22); }
+
+  .section {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.15);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(17, 27, 22, 0.08);
+    display: grid;
+    gap: 14px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1px solid rgba(23, 38, 31, 0.12);
+    padding-bottom: 10px;
+  }
+  .section-head h2 { margin: 0; font-family: Georgia, serif; font-size: 1.22rem; }
+  .section-head span { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.65; }
+  .muted { color: rgba(23, 38, 31, 0.74); font-size: 0.84rem; margin: 0; }
+
+  .victory-banner {
+    background: linear-gradient(135deg, #1b3828, #274f38);
+    color: #f8f6ef;
+    border: 2px solid #e2b74b;
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .btn {
+    border: 1px solid rgba(23, 38, 31, 0.24);
+    background: #ffffff;
+    color: #17261f;
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn.is-primary { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+  .btn.is-gold { background: #e2b74b; color: #17261f; border-color: #b68214; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .ship-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .card {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 13px;
+    padding: 13px;
+    display: grid;
+    gap: 7px;
+    align-content: start;
+  }
+  .card.is-selected { border: 2px solid #17261f; background: #fbfaf5; }
+  .card.is-locked { opacity: 0.56; background: #f2f0e8; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card-head strong { font-family: Georgia, serif; font-size: 1rem; }
+  .badge {
+    font-size: 0.66rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #e9e4d5;
+    color: #17261f;
+    white-space: nowrap;
+  }
+  .badge.is-green { background: #d6eadb; color: #174627; }
+  .badge.is-gold { background: #f8e9be; color: #6a4607; }
+  .badge.is-warn { background: #f8dedd; color: #7e1f20; }
+
+  .route-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+  }
+  .split-2 {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .monument-list { display: grid; gap: 8px; }
+  .mon-row {
+    background: #fbfaf6;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 11px;
+    padding: 10px 11px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .mon-row.is-built { background: #eef6ef; border-color: #24593a; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  select, input[type="range"] { accent-color: #17261f; }
+  select {
+    border: 1px solid rgba(23, 38, 31, 0.22);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 0.78rem;
+    background: #fbfaf6;
+  }
+  .slider-row { display: grid; gap: 4px; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 700; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.1);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .kpi small { display: block; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.65; }
+  .kpi strong { font-size: 0.92rem; }
+  .hist-note {
+    background: #f3efe2;
+    border-left: 4px solid #7a4b2a;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.8rem;
+  }
+
+  @media (max-width: 900px) {
+    .ship-grid, .split-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    body { padding: 12px 10px 36px; }
+    .kpi-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="hero">
+      <div class="kicker">Etxeak MVP 1 · Design Mockup 3 of 3</div>
+      <h1>Era 4 Shipyards &amp; Expeditions, Renown (Gifts + Monuments) &amp; Outside Invasions</h1>
+      <p>Interactive review prototype for <code>#13</code> (3 Ship Classes, route unlocks &amp; Americas Victory + Keep Playing for Terra Nova), <code>#71</code> (Capped Gifts + 5 Historical Gipuzkoa Monuments), and <code>#17</code> (Era 3–4 Outside Invasions with nonlinear Lanchester defender advantage; <code>#16</code> closed).</p>
+      <div class="pill-row">
+        <span class="hero-pill">Chartered Ports Only (#13)</span>
+        <span class="hero-pill">1st Americas = Victory + Keep Playing</span>
+        <span class="hero-pill">Renown: Gifts &amp; 5 Real Monuments (#71)</span>
+        <span class="hero-pill">Nonlinear Invasion Curve (#17)</span>
+      </div>
+    </header>
+
+    <section class="section" aria-label="Era 4 Shipyard and Routes">
+      <div class="section-head">
+        <h2>1. Era 4 Chartered Port Shipyard, Ship Classes &amp; Route Progression (<code>#13</code>)</h2>
+        <span>Select a Chartered Port, Ship Class &amp; test Americas Victory</span>
+      </div>
+      <div id="shipyard-controls" class="ctrl-row"></div>
+      <div id="victory-slot"></div>
+      <div id="ship-grid" class="ship-grid"></div>
+      <div id="route-grid" class="route-grid"></div>
+    </section>
+
+    <section class="section" aria-label="Renown Gifts and Real Map Monuments">
+      <div class="section-head">
+        <h2>2. Land-Based Renown: Anti-Farm Gifts &amp; Historical Monuments (<code>#71</code>)</h2>
+        <span>Completion burst + Churchman/Scholar annual Renown</span>
+      </div>
+      <div class="split-2">
+        <div id="gift-panel" class="card"></div>
+        <div class="card">
+          <div class="kicker-terra">Predefined Historical Map Sites (12th–16th c.)</div>
+          <div id="monument-list" class="monument-list"></div>
+          <div class="hist-note">
+            <strong>Historical dating guardrail:</strong> Mount Urgull's <em>Cristo</em> (1950) is excluded under <code>AGENTS.md</code>; Mount Urgull hosts the authentic 12th-century <strong>Castillo de la Mota</strong> instead.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-label="Outside Invasions Nonlinear Curve">
+      <div class="section-head">
+        <h2>3. Era 3–4 Outside Invasions &amp; Nonlinear Lanchester Curve (<code>#17</code>)</h2>
+        <span>#16 inter-etxe attacks closed · Soldier/Militia defense</span>
+      </div>
+      <div class="split-2">
+        <div id="invasion-controls" class="card"></div>
+        <div id="invasion-chart" class="card"></div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(function () {
+  const CHARTERED_PORTS = ["Getaria (Chartered)", "San Sebastián (Chartered)", "Pasaia (Chartered)", "Hondarribia (Chartered)"];
+
+  const SHIPS = [
+    { id: 1, name: "Class I · Coastal Txalupa", cost: "18 Wood · 4 Iron · 4 Tools · 6 Crew", note: "Fast coastal hull for whaling." },
+    { id: 2, name: "Class II · Ocean Nao / Caravel", cost: "36 Wood · 10 Iron · 8 Livestock · 14 Crew", note: "Ocean-capable for Iceland & Americas Victory." },
+    { id: 3, name: "Class III · Grand Galeón", cost: "60 Wood · 18 Iron · 14 Livestock · 24 Crew", note: "Largest vessel for Terra Nova & Circumnavigation." }
+  ];
+
+  const ROUTES = [
+    { id: "whaling", name: "Coastal Whaling", minClass: 1, profile: "+Food, modest Gold & +4 Renown", gate: "Open at any Chartered Port" },
+    { id: "iceland", name: "Iceland Fishing", minClass: 2, profile: "+Food & steady Gold, +8 Renown", gate: "Requires >= 1 Whaling completion" },
+    { id: "americas", name: "Americas Victory Expedition", minClass: 2, profile: "Gold-heavy cargo (+45 Gold, +20 Renown) · TRIGGERS VICTORY", gate: "Requires >= 1 Iceland completion" },
+    { id: "terranova", name: "Terra Nova (Newfoundland)", minClass: 3, profile: "Food-heavy return (+38 Food, +10 Gold, +14 Renown)", gate: "HARD GATE: 1st completed Americas expedition" },
+    { id: "circumnav", name: "Circumnavigation / Exploration", minClass: 3, profile: "Pure Renown prestige (+45 Renown)", gate: "Class III Galeón + Americas / Ocean mastery" }
+  ];
+
+  const MONUMENTS = [
+    { id: "mota", name: "Castillo de la Mota (Mount Urgull)", era: "12th c.", burst: 16, annual: 3, built: true, staffed: true },
+    { id: "salvador", name: "Church of San Salvador (Getaria)", era: "14th–15th c.", burst: 18, annual: 4, built: false, staffed: false },
+    { id: "vicente", name: "Church of San Vicente (Donostia)", era: "1507", burst: 15, annual: 3, built: false, staffed: false },
+    { id: "santelmo", name: "Convent of San Telmo (Donostia)", era: "1544", burst: 22, annual: 5, built: false, staffed: false },
+    { id: "guadalupe", name: "Sanctuary of Guadalupe (Jaizkibel)", era: "16th c.", burst: 18, annual: 4, built: false, staffed: false }
+  ];
+
+  const state = {
+    port: CHARTERED_PORTS[0],
+    shipClass: 2,
+    whalingDone: 1,
+    icelandDone: 1,
+    americasDone: 0,
+    keepPlaying: false,
+    renown: 24,
+    giftTarget: "Zubia Ormaetxea",
+    giftResource: "Livestock",
+    giftAmount: 3,
+    giftsThisYear: 1,
+    pingPongBlocked: false,
+    invaders: 16,
+    militia: 22,
+    neighborAid: 6,
+    leadSeasons: 3
+  };
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    return node;
+  }
+
+  function renderShipyard() {
+    const ctrls = document.getElementById("shipyard-controls");
+    ctrls.replaceChildren();
+
+    const sel = el("select");
+    CHARTERED_PORTS.forEach((p) => {
+      const o = el("option", "", p);
+      o.value = p;
+      if (state.port === p) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", () => {
+      state.port = sel.value;
+      renderShipyard();
+    });
+
+    const launchAmericas = el("button", "btn is-primary", state.americasDone > 0 ? "Complete Another Americas Voyage" : "Simulate 1st Americas Expedition");
+    launchAmericas.type = "button";
+    launchAmericas.addEventListener("click", () => {
+      state.americasDone += 1;
+      state.renown += 20;
+      if (state.shipClass < 3) state.shipClass = 3;
+      renderAll();
+    });
+
+    const resetBtn = el("button", "btn", "Reset Voyages");
+    resetBtn.type = "button";
+    resetBtn.addEventListener("click", () => {
+      state.americasDone = 0;
+      state.keepPlaying = false;
+      state.shipClass = 2;
+      renderAll();
+    });
+
+    ctrls.append(el("strong", "", "Launch Port:"), sel, launchAmericas, resetBtn, el("span", "badge is-gold", "Total Renown: " + state.renown));
+
+    const vSlot = document.getElementById("victory-slot");
+    vSlot.replaceChildren();
+    if (state.americasDone > 0) {
+      const banner = el("div", "victory-banner");
+      const txt = el("div");
+      txt.append(
+        el("div", "kicker", "Campaign Victory Triggered!"),
+        el("strong", "", "1st Americas Expedition returned safely to " + state.port + "! Terra Nova is now unlocked."),
+        el("p", "", state.keepPlaying ? "Keep Playing active: pursue Terra Nova food fleets, Circumnavigation & maximum Renown." : "You won the campaign. Choose Keep Playing to continue into Terra Nova & Circumnavigation.")
+      );
+      const keepBtn = el("button", "btn is-gold", state.keepPlaying ? "Keep Playing Active" : "Keep Playing → Unlock Terra Nova");
+      keepBtn.type = "button";
+      keepBtn.addEventListener("click", () => {
+        state.keepPlaying = true;
+        renderShipyard();
+      });
+      banner.append(txt, keepBtn);
+      vSlot.appendChild(banner);
+    }
+
+    const sGrid = document.getElementById("ship-grid");
+    sGrid.replaceChildren();
+    SHIPS.forEach((s) => {
+      const card = el("div", "card" + (state.shipClass === s.id ? " is-selected" : ""));
+      const head = el("div", "card-head");
+      head.append(el("strong", "", s.name), el("span", "badge is-gold", state.shipClass >= s.id ? "Built" : "Select"));
+      const btn = el("button", "btn", state.shipClass === s.id ? "Selected Class" : "Build Class " + s.id);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        state.shipClass = s.id;
+        renderShipyard();
+      });
+      card.append(head, el("p", "muted", s.cost), el("p", "muted", s.note), btn);
+      sGrid.appendChild(card);
+    });
+
+    const rGrid = document.getElementById("route-grid");
+    rGrid.replaceChildren();
+    ROUTES.forEach((r) => {
+      const classOk = state.shipClass >= r.minClass;
+      const prereqOk =
+        r.id === "whaling" ||
+        (r.id === "iceland" && state.whalingDone >= 1) ||
+        (r.id === "americas" && state.icelandDone >= 1) ||
+        (r.id === "terranova" && state.americasDone >= 1) ||
+        (r.id === "circumnav" && state.americasDone >= 1);
+      const unlocked = classOk && prereqOk;
+      const card = el("div", "card" + (!unlocked ? " is-locked" : ""));
+      const head = el("div", "card-head");
+      head.append(
+        el("strong", "", r.name),
+        el("span", "badge " + (unlocked ? "is-green" : "is-warn"), unlocked ? `Ready · Class ${r.minClass}+` : `Locked · Class ${r.minClass}+`)
+      );
+      card.append(head, el("p", "muted", r.profile), el("p", "muted", "Gate: " + r.gate));
+      rGrid.appendChild(card);
+    });
+  }
+
+  function renderRenown() {
+    const giftPanel = document.getElementById("gift-panel");
+    giftPanel.replaceChildren();
+    giftPanel.append(
+      el("div", "kicker-terra", "Generosity Without Favor Ledgers (#71)"),
+      el("h3", "", "Gift Simulator & Anti-Farm Guardrails")
+    );
+
+    const row = el("div", "ctrl-row");
+    const famSel = el("select");
+    ["Zubia Ormaetxea", "Oiarbide Aranburu", "Getaria-Zarautz", "Aizpea-Zerain"].forEach((n) => {
+      const o = el("option", "", n);
+      o.value = n;
+      if (state.giftTarget === n) o.selected = true;
+      famSel.appendChild(o);
+    });
+    famSel.addEventListener("change", () => { state.giftTarget = famSel.value; renderRenown(); });
+
+    const resSel = el("select");
+    ["Food", "Wood", "Stone", "Iron", "Livestock", "Gold"].forEach((r) => {
+      const o = el("option", "", r);
+      o.value = r;
+      if (state.giftResource === r) o.selected = true;
+      resSel.appendChild(o);
+    });
+    resSel.addEventListener("change", () => { state.giftResource = resSel.value; renderRenown(); });
+
+    const pingBtn = el("button", "btn", state.pingPongBlocked ? "Clear Reverse Gift" : "Simulate Reverse Gift (Ping-Pong Test)");
+    pingBtn.type = "button";
+    pingBtn.addEventListener("click", () => {
+      state.pingPongBlocked = !state.pingPongBlocked;
+      renderRenown();
+    });
+
+    row.append(famSel, resSel, pingBtn);
+
+    const mult = { Food: 1, Wood: 2, Stone: 3, Livestock: 3, Iron: 4, Gold: 8 }[state.giftResource] || 2;
+    const rawRenown = Math.max(1, Math.round((state.giftAmount * mult) / (1 + state.giftsThisYear * 0.5)));
+    const capRemaining = Math.max(0, 3 - state.giftsThisYear);
+    const allowed = capRemaining > 0 && !state.pingPongBlocked;
+
+    const sendBtn = el("button", "btn is-primary", allowed ? `Send ${state.giftAmount} ${state.giftResource} (+${rawRenown} Renown)` : "Blocked by Anti-Farm Rule");
+    sendBtn.type = "button";
+    sendBtn.disabled = !allowed;
+    sendBtn.addEventListener("click", () => {
+      state.giftsThisYear += 1;
+      state.renown += rawRenown;
+      renderAll();
+    });
+
+    const resetGifts = el("button", "btn", "New Year (Reset Cap)");
+    resetGifts.type = "button";
+    resetGifts.addEventListener("click", () => {
+      state.giftsThisYear = 0;
+      state.pingPongBlocked = false;
+      renderRenown();
+    });
+
+    const status = el("div", "kpi-grid");
+    [
+      ["Annual Gift Cap", `${state.giftsThisYear} / 3 sent this year`],
+      ["Anti-Farm Status", state.pingPongBlocked ? "BLOCKED · Net-outflow check caught return gift" : capRemaining === 0 ? "Annual cap reached" : "Eligible (diminishing returns active)"]
+    ].forEach(([k, v]) => {
+      const box = el("div", "kpi");
+      box.append(el("small", "", k), el("strong", "", v));
+      status.appendChild(box);
+    });
+
+    giftPanel.append(row, status, el("div", "ctrl-row"), el("p", "muted", "Simple rule: no favor ledger, debt meter, or relationship score. Only net outbound gifts within the yearly cap award Renown."));
+    giftPanel.children[3].append(sendBtn, resetGifts);
+
+    const monList = document.getElementById("monument-list");
+    monList.replaceChildren();
+    let annualFromMonuments = 0;
+    MONUMENTS.forEach((m) => {
+      if (m.built && m.staffed) annualFromMonuments += m.annual;
+      const rowEl = el("div", "mon-row" + (m.built ? " is-built" : ""));
+      const left = el("div");
+      left.append(
+        el("strong", "", m.name),
+        el("p", "muted", `Historical date: ${m.era} · Completion: +${m.burst} Renown · Staffed: +${m.annual}/yr`)
+      );
+      const actions = el("div", "ctrl-row");
+      const buildBtn = el("button", "btn" + (m.built ? " is-primary" : ""), m.built ? "Built" : `Build (+${m.burst})`);
+      buildBtn.type = "button";
+      buildBtn.addEventListener("click", () => {
+        m.built = !m.built;
+        if (!m.built) m.staffed = false;
+        else state.renown += m.burst;
+        renderAll();
+      });
+      const staffBtn = el("button", "btn", m.staffed ? "Churchman Staffed" : "Assign Churchman");
+      staffBtn.type = "button";
+      staffBtn.disabled = !m.built;
+      staffBtn.addEventListener("click", () => {
+        m.staffed = !m.staffed;
+        renderRenown();
+      });
+      actions.append(buildBtn, staffBtn);
+      rowEl.append(left, actions);
+      monList.appendChild(rowEl);
+    });
+    monList.appendChild(el("span", "badge is-gold", `Monument Annual Income: +${annualFromMonuments} Renown / yr`));
+  }
+
+  function defenderLossFraction(ratio) {
+    if (ratio <= 0.5) return 0.62;
+    if (ratio < 1.0) return 0.62 - (ratio - 0.5) * 0.44;
+    if (ratio <= 2.0) {
+      // Nonlinear Lanchester-like drop from 0.40 at 1:1 down to 0.08 at 2:1
+      const t = ratio - 1.0;
+      return 0.40 * Math.pow(1 - t, 1.8) + 0.08 * (1 - Math.pow(1 - t, 1.8));
+    }
+    return Math.max(0.03, 0.08 * Math.exp(-(ratio - 2.0) * 0.6));
+  }
+
+  function renderInvasions() {
+    const ctrls = document.getElementById("invasion-controls");
+    ctrls.replaceChildren();
+    ctrls.append(el("div", "kicker-terra", "Announced Invasion Parameters"), el("h3", "", "Warning Lead Time, Militia & Neighbor Aid"));
+
+    [
+      ["invaders", "Announced Invader Headcount", 6, 30, state.invaders],
+      ["militia", "Your Soldier / Militia Defenders", 2, 40, state.militia],
+      ["neighborAid", "Optional Neighbor Militia Aid", 0, 16, state.neighborAid],
+      ["leadSeasons", "Warning Lead Time (seasons)", 1, 4, state.leadSeasons]
+    ].forEach(([key, label, min, max, val]) => {
+      const row = el("div", "slider-row");
+      const lbl = el("label");
+      lbl.append(el("span", "", label), el("strong", "", String(val)));
+      const inp = el("input");
+      inp.type = "range";
+      inp.min = String(min);
+      inp.max = String(max);
+      inp.value = String(val);
+      inp.addEventListener("input", () => {
+        state[key] = Number(inp.value);
+        renderInvasions();
+      });
+      row.append(lbl, inp);
+      ctrls.appendChild(row);
+    });
+
+    const totalDef = state.militia + state.neighborAid;
+    const ratio = totalDef / state.invaders;
+    const defFrac = defenderLossFraction(ratio);
+    const defLosses = Math.round(totalDef * defFrac);
+    const invLosses = ratio >= 2 ? state.invaders : ratio >= 1 ? Math.round(state.invaders * (0.55 + (ratio - 1) * 0.45)) : Math.round(state.invaders * ratio * 0.45);
+    const outcome =
+      ratio >= 2
+        ? "2:1+ Decisive Victory — Invader eliminated, light defender losses"
+        : ratio >= 1
+          ? "1:1 to 2:1 Repelled — Invader driven off with nonlinearly falling defender losses"
+          : "Below 1:1 — Heavy casualties & raided stores (settlement survives)";
+
+    const kpis = el("div", "kpi-grid");
+    [
+      ["Force Ratio (Def : Inv)", `${totalDef} : ${state.invaders} (${ratio.toFixed(2)}×)`],
+      ["Outcome Regime", outcome],
+      ["Projected Defender Losses", `${defLosses} people (${Math.round(defFrac * 100)}%)`],
+      ["Projected Invader Losses", `${invLosses} / ${state.invaders} (${ratio >= 2 ? "Eliminated" : "Retreating"})`]
+    ].forEach(([k, v]) => {
+      const box = el("div", "kpi");
+      box.append(el("small", "", k), el("strong", "", v));
+      kpis.appendChild(box);
+    });
+    ctrls.appendChild(kpis);
+
+    const chart = document.getElementById("invasion-chart");
+    chart.replaceChildren();
+    chart.append(el("div", "kicker-terra", "Nonlinear Loss Curve (Anchor Points: 1:1 vs 2:1)"), el("h3", "", "Defender Loss % vs. Force Ratio"));
+
+    const svg = svgEl("svg", { viewBox: "0 0 480 250", style: "width:100%;height:auto;background:#f7f4eb;border-radius:12px;border:1px solid rgba(23,38,31,0.12)" });
+    svg.appendChild(svgEl("line", { x1: 48, y1: 210, x2: 455, y2: 210, stroke: "#17261f", "stroke-width": 1.5 }));
+    svg.appendChild(svgEl("line", { x1: 48, y1: 24, x2: 48, y2: 210, stroke: "#17261f", "stroke-width": 1.5 }));
+
+    const pts = [];
+    for (let r = 0.4; r <= 2.6; r += 0.1) {
+      const x = 48 + ((r - 0.4) / 2.2) * 395;
+      const y = 210 - defenderLossFraction(r) * 240;
+      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    svg.appendChild(svgEl("polyline", { points: pts.join(" "), fill: "none", stroke: "#9e2a2b", "stroke-width": 3 }));
+
+    // Anchors at 1:1 and 2:1
+    [[1.0, "1:1 Parity"], [2.0, "2:1 Eliminated"]].forEach(([r, lbl]) => {
+      const ax = 48 + ((r - 0.4) / 2.2) * 395;
+      const ay = 210 - defenderLossFraction(r) * 240;
+      svg.appendChild(svgEl("line", { x1: ax, y1: 28, x2: ax, y2: 210, stroke: "#7a4b2a", "stroke-dasharray": "4 3" }));
+      svg.appendChild(svgEl("circle", { cx: ax, cy: ay, r: 5, fill: "#17261f" }));
+      const t = svgEl("text", { x: ax, y: 226, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "#17261f" });
+      t.textContent = lbl;
+      svg.appendChild(t);
+    });
+
+    // Current player marker
+    const clampedRatio = Math.max(0.4, Math.min(2.6, ratio));
+    const cx = 48 + ((clampedRatio - 0.4) / 2.2) * 395;
+    const cy = 210 - defFrac * 240;
+    svg.appendChild(svgEl("circle", { cx, cy, r: 8, fill: "#e2b74b", stroke: "#17261f", "stroke-width": 2.5 }));
+    const curTxt = svgEl("text", { x: Math.min(390, Math.max(70, cx)), y: Math.max(20, cy - 13), "text-anchor": "middle", "font-size": 10.5, "font-weight": 800, fill: "#17261f" });
+    curTxt.textContent = `You: ${ratio.toFixed(2)}× (${Math.round(defFrac * 100)}% loss)`;
+    svg.appendChild(curTxt);
+
+    chart.appendChild(svg);
+    chart.appendChild(el("p", "muted", `Warning lead time of ${state.leadSeasons} season(s) gives players time to raise Soldier/Militia or call neighbor aid without surprise wipes.`));
+  }
+
+  function renderAll() {
+    renderShipyard();
+    renderRenown();
+    renderInvasions();
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

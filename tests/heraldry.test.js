@@ -19,7 +19,7 @@ import {
 } from "../src/heraldry.js";
 import { renderShieldSvg, resetShieldClipCounter } from "../src/heraldry-svg.js";
 
-test("all four founding scenarios have distinct valid baseline coats of arms without mutating rngState", () => {
+test("all founding scenarios have distinct valid baseline coats of arms without mutating rngState", () => {
   const seen = new Set();
   for (const scenario of STARTING_SCENARIOS) {
     const state = createGame(scenario, { includeNeighbors: false });
@@ -31,7 +31,7 @@ test("all four founding scenarios have distinct valid baseline coats of arms wit
     assert.equal(arms.mark, "none");
     seen.add(`${arms.shape}|${arms.division}|${arms.color}|${arms.metal}|${arms.charge}`);
   }
-  assert.equal(seen.size, 4);
+  assert.equal(seen.size, STARTING_SCENARIOS.length);
 });
 
 test("deriveChildHeraldry is deterministic, guarantees 1 parent anchor each, and caps quarterly at 1 level", () => {
@@ -201,7 +201,7 @@ test("renderShieldSvg emits valid SVG across all divisions/charges/modes with un
   const state = createGame(STARTING_SCENARIOS[0], { scenarios: STARTING_SCENARIOS });
   ensureHeraldryState(state);
   const others = getOtherFamiliesForDisplay(state, STARTING_SCENARIOS);
-  assert.equal(others.length, 3);
+  assert.equal(others.length, STARTING_SCENARIOS.length - 1);
   for (const fam of others) {
     assert.equal(isValidHeraldry(fam.residences[0].heraldry), true);
   }
