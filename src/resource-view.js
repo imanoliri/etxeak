@@ -18,6 +18,8 @@ const RESOURCE_META = {
   wood: { title: "Wood", kicker: "RESOURCE", assetType: "forest", occupation: "Forestry", unitLabel: "woodlands" },
   stone: { title: "Stone", kicker: "RESOURCE", assetType: "mine", occupation: "Miner", unitLabel: "mines" },
   livestock: { title: "Animals", kicker: "RESOURCE", assetType: "pasture", occupation: "Herder", unitLabel: "pastures" },
+  iron: { title: "Iron", kicker: "RESOURCE", assetType: "ironMine", occupation: "Miner", unitLabel: "iron mines" },
+  tools: { title: "Tools", kicker: "RESOURCE", assetType: "smithy", occupation: "Smith", unitLabel: "smithies" },
   gold: { title: "Gold", kicker: "RESOURCE", assetType: "port", occupation: null, unitLabel: "ports" },
   etxeak: { title: "Etxeak", kicker: "ETXEAK", assetType: null, occupation: null, unitLabel: "etxeak" }
 };
@@ -282,6 +284,21 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
       { label: "Breeding pair", value: pairOk ? "Yes" : "No" },
       { label: "Ages (A/J/N/O)", value: `${summary.adult}/${summary.juvenile}/${summary.newborn}/${summary.old}` },
       { label: "Pastures", value: String(assetsOfType.length) }
+    ];
+  } else if (resourceKey === "iron") {
+    metrics = [
+      { label: "In stores", value: String(state.stores?.iron ?? 0) },
+      { label: "Iron mines", value: String(assetsOfType.length) },
+      { label: "Miners", value: String(workers.length) },
+      { label: "Season yield", value: "+2/worked mine (+1 w/ tool)" }
+    ];
+  } else if (resourceKey === "tools") {
+    const wear = state.toolWear ?? { ticks: 0, threshold: 10 };
+    metrics = [
+      { label: "Pooled stock", value: String(state.stores?.tools ?? 0) },
+      { label: "Burdinolak", value: String(assetsOfType.length) },
+      { label: "Smiths", value: String(workers.length) },
+      { label: "Wear counter", value: `${wear.ticks}/${wear.threshold} actions` }
     ];
   }
 

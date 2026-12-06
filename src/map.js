@@ -18,6 +18,8 @@ const markerKinds = {
   forest: "forest",
   pasture: "pasture",
   mine: "mine",
+  ironMine: "ironMine",
+  smithy: "smithy",
   port: "port"
 };
 
@@ -26,6 +28,8 @@ const RESOURCE_EMOJI = {
   wood: "🌲",
   stone: "⛰️",
   livestock: "🐑",
+  iron: "⚒️",
+  tools: "🛠️",
   gold: "💰"
 };
 
@@ -38,6 +42,8 @@ function markerSvg(kind) {
     forest: '<path d="M12 3 7 10h3l-5 7h5v4h4v-4h5l-5-7h3z"/>',
     pasture: '<path d="M7 11.5c0-2.5 2-4.5 4.5-4.5H15c2.8 0 5 2.2 5 5v2.5h-2v4h-2v-4H9v4H7v-4H5.5A1.5 1.5 0 0 1 4 13v-1.5h3Z"/><path d="M7 11.5V8.8A2.8 2.8 0 0 0 4.2 6H3"/><circle cx="16.5" cy="10" r=".7"/>',
     mine: '<path d="m7 6 10 10M17 6 7 16"/><path d="M5 5h5M14 5h5"/>',
+    ironMine: '<path d="m6 6 12 12M18 6 6 18"/><circle cx="12" cy="12" r="3"/>',
+    smithy: '<path d="M4 14h16l-2 5H6z"/><path d="M7 14V9h7l2 5"/><path d="M16 7l3-3"/>',
     port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>',
     project: '<path d="M5 18h14M7 18l2-9h6l2 9M10 9V6h4v3"/>',
     scenario: '<path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/>',
@@ -527,7 +533,7 @@ export function showPlacementTerrain(mapContext, type, state, options = {}) {
     }).addTo(mapContext.placementLayer);
   }
 
-  if (type === "mine") {
+  if (type === "mine" || type === "ironMine") {
     for (const evaluation of evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM)) {
       const { deposit, eligible, reason } = evaluation;
       const circle = window.L.circle(deposit.center, {

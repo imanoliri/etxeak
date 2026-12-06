@@ -20,6 +20,8 @@ test("commerce uses the configured resource values", () => {
     wood: 2,
     stone: 3,
     livestock: 3,
+    iron: 4,
+    tools: 6,
     gold: 10
   });
 });

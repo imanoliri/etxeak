@@ -13,7 +13,7 @@ import {
   previewAutoOccupations
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
-import { getEraInfo, getOccupationMinEra, isOccupationUnlocked } from "./eras.js";
+import { getEraInfo, getOccupationMinEra, isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
@@ -116,6 +116,8 @@ const RESOURCE_EMOJI = {
   wood: "🌲",
   stone: "⛰️",
   livestock: "🐑",
+  iron: "⚒️",
+  tools: "🛠️",
   gold: "💰",
   people: "👥",
   etxeak: "🏠"
@@ -149,6 +151,8 @@ const BUILD_SHORT_TITLES = {
   pasture: "Pasture",
   forest: "Woodland",
   mine: "Mine",
+  ironMine: "Iron Mine",
+  smithy: "Burdinola",
   port: "Port"
 };
 
@@ -161,6 +165,8 @@ function buildIconSvg(type) {
     pasture: '<path d="M7 11.5c0-2.5 2-4.5 4.5-4.5H15c2.8 0 5 2.2 5 5v2.5h-2v4h-2v-4H9v4H7v-4H5.5A1.5 1.5 0 0 1 4 13v-1.5h3Z"/><path d="M7 11.5V8.8A2.8 2.8 0 0 0 4.2 6H3"/><circle cx="16.5" cy="10" r=".7"/>',
     forest: '<path d="M12 3 7 10h3l-5 7h5v4h4v-4h5l-5-7h3z"/>',
     mine: '<path d="m7 6 10 10M17 6 7 16"/><path d="M5 5h5M14 5h5"/>',
+    ironMine: '<path d="m6 6 12 12M18 6 6 18"/><circle cx="12" cy="12" r="3"/>',
+    smithy: '<path d="M4 14h16l-2 5H6z"/><path d="M7 14V9h7l2 5"/><path d="M16 7l3-3"/>',
     port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>'
   };
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[type] ?? icons.etxe}</svg>`;
@@ -344,6 +350,12 @@ export function renderHud(state, seasonSummary = null, options = {}) {
     { key: "wood", icon: "🌲", label: "Wood", value: state.stores.wood },
     { key: "stone", icon: "⛰️", label: "Stone", value: state.stores.stone },
     { key: "livestock", icon: "🐑", label: "Animals", value: state.stores.livestock },
+    ...(isFeatureUnlocked(state, "iron")
+      ? [
+          { key: "iron", icon: "⚒️", label: "Iron", value: state.stores?.iron ?? 0 },
+          { key: "tools", icon: "🛠️", label: "Tools", value: state.stores?.tools ?? 0 }
+        ]
+      : []),
     { key: "gold", icon: "💰", label: "Gold", value: state.stores?.gold ?? 0 },
     { key: "people", icon: "👥", label: "People", value: occupancy.label },
     { key: "etxeak", icon: "🏠", label: "Etxeak", value: state.residences.length }
@@ -994,6 +1006,8 @@ export function openBuildPanel(state, onStartPlacement) {
         ${buildTile("pasture", state)}
         ${buildTile("forest", state)}
         ${buildTile("mine", state)}
+        ${buildTile("ironMine", state)}
+        ${buildTile("smithy", state)}
         ${buildTile("port", state)}
       </div>
     </section>
@@ -1013,15 +1027,19 @@ export function openBuildPanel(state, onStartPlacement) {
 function buildTile(type, state) {
   const definition = BUILD_TYPES[type];
   const shortTitle = BUILD_SHORT_TITLES[type] ?? definition.label;
-  const costEmojis = formatCostEmojis(definition.cost, {
-    minLivestock: definition.minLivestock
-  });
+  const eraLocked = Boolean(definition.minEra && getEraInfo(state).id < definition.minEra);
+  const costEmojis = eraLocked
+    ? `Era ${definition.minEra}`
+    : formatCostEmojis(definition.cost, {
+        minLivestock: definition.minLivestock
+      });
   const affordable =
+    !eraLocked &&
     canAfford(state, definition.cost) &&
     (!definition.minLivestock || (state.stores?.livestock ?? 0) >= definition.minLivestock);
 
   let reachNote = "";
-  if (type === "mine") {
+  if (type === "mine" || type === "ironMine") {
     const evaluations = evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM);
     const eligible = evaluations.filter((entry) => entry.eligible);
     if (eligible.length > 0) {
@@ -1052,7 +1070,11 @@ function buildTile(type, state) {
           ? "Woodland soils or forested slopes."
           : type === "mine"
             ? "Rocky exposed mineral deposit."
-            : type === "port"
+            : type === "ironMine"
+              ? "Era 1 iron-bearing mineral deposit."
+              : type === "smithy"
+                ? "Era 1 burdinola turning Iron + Wood into Tools."
+                : type === "port"
               ? "Predefined open-sea port site."
               : type === "road"
                 ? "Expands build reach; linking starting etxeak removes trade transport food."
