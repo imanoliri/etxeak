@@ -175,6 +175,55 @@ export const PORT_SITES = [
   { id: "mutriku", name: "Mutriku", center: [43.3075, -2.3827], radiusKm: 0.35 }
 ];
 
+// Strictly 12th-16th c. historical Gipuzkoan monuments (modern post-medieval statues excluded).
+export const MONUMENT_SITES = [
+  {
+    id: "castillo-de-la-mota",
+    name: "Castillo de la Mota (Monte Urgull)",
+    center: [43.3248, -1.9888],
+    radiusKm: 0.45,
+    century: "12th c.",
+    burstRenown: 15,
+    annualRenown: 3
+  },
+  {
+    id: "san-salvador-getaria",
+    name: "Iglesia de San Salvador (Getaria)",
+    center: [43.3042, -2.2038],
+    radiusKm: 0.45,
+    century: "14th c.",
+    burstRenown: 14,
+    annualRenown: 3
+  },
+  {
+    id: "santa-maria-tolosa",
+    name: "Iglesia de Santa María (Tolosa)",
+    center: [43.1365, -2.0736],
+    radiusKm: 0.45,
+    century: "16th c.",
+    burstRenown: 14,
+    annualRenown: 3
+  },
+  {
+    id: "guadalupe-hondarribia",
+    name: "Santuario de Guadalupe (Hondarribia)",
+    center: [43.3632, -1.8058],
+    radiusKm: 0.45,
+    century: "16th c.",
+    burstRenown: 14,
+    annualRenown: 3
+  },
+  {
+    id: "casa-torre-loiola",
+    name: "Casa-Torre de Loiola (Azpeitia)",
+    center: [43.1745, -2.2825],
+    radiusKm: 0.45,
+    century: "14th c.",
+    burstRenown: 15,
+    annualRenown: 3
+  }
+];
+
 export const FISHING_ZONES = [
   { id: "getaria-cove", name: "Getaria coastal fishery", center: [43.3050, -2.1990], radiusKm: 0.85 },
   { id: "orio-mouth", name: "Orio river mouth", center: [43.2850, -2.1300], radiusKm: 0.85 },
@@ -190,6 +239,14 @@ export function getPortSiteAt(coords) {
   if (!Array.isArray(coords) || coords.length < 2) return null;
   return (
     PORT_SITES.find((site) => haversineKm(coords, site.center) <= site.radiusKm) ??
+    null
+  );
+}
+
+export function getMonumentSiteAt(coords) {
+  if (!Array.isArray(coords) || coords.length < 2) return null;
+  return (
+    MONUMENT_SITES.find((site) => haversineKm(coords, site.center) <= site.radiusKm) ??
     null
   );
 }
@@ -242,6 +299,7 @@ export function getGeographyAt(coords, year = 1100) {
   const forestZone = FOREST_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
   const pastureZone = PASTURE_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
   const portSite = getPortSiteAt(coords);
+  const monumentSite = getMonumentSiteAt(coords);
   const fishingZone = FISHING_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
 
   const rawElev = sampleElevationM(coords);
@@ -311,6 +369,13 @@ export function getGeographyAt(coords, year = 1100) {
     portSite: portSite && {
       id: portSite.id,
       name: portSite.name
+    },
+    monumentSite: monumentSite && {
+      id: monumentSite.id,
+      name: monumentSite.name,
+      century: monumentSite.century,
+      burstRenown: monumentSite.burstRenown,
+      annualRenown: monumentSite.annualRenown
     },
     fishingZone: fishingZone && {
       id: fishingZone.id,
@@ -416,6 +481,10 @@ const RULES = {
     valid: (land) => Boolean(land.portSite),
     invalidReason: () => "A port can only be built at a predefined open-sea port site (such as San Sebastián or Getaria)."
   },
+  monument: {
+    valid: (land) => Boolean(land.monumentSite) && land.terrain !== "water",
+    invalidReason: () => "A monument can only be erected at a named 12th-16th c. historical monument site."
+  },
   herri: {
     valid: (land) =>
       land.terrain !== "water" &&
@@ -475,9 +544,11 @@ export function evaluateBuildSite(type, coords, year = 1100) {
           ? geography.mineralDeposit?.name
           : type === "port"
             ? geography.portSite?.name
-            : type === "fishery"
-              ? geography.fishingZone?.name ?? geography.portSite?.name
-              : null;
+            : type === "monument"
+              ? geography.monumentSite?.name
+              : type === "fishery"
+                ? geography.fishingZone?.name ?? geography.portSite?.name
+                : null;
   const suffix = namedSite ? ` (${namedSite})` : "";
   return { valid: true, reason: `Suitable ${geography.soil} terrain${suffix}.`, geography };
 }
@@ -590,6 +661,66 @@ export function evaluateAllPortSites(state, maxDistanceKm = 1.5) {
           : nearestAnchor
             ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${reachLabel}, ${centerDistanceKm.toFixed(1)} km away).`
             : `Out of range — no etxe within ${maxDistanceKm} km.`;
+
+    return {
+      site,
+      eligible,
+      alreadyBuilt,
+      inProgress,
+      nearestResidence: nearestAnchor,
+      centerDistanceKm,
+      edgeDistanceKm,
+      reason
+    };
+  });
+}
+
+export function evaluateAllMonumentSites(state, maxDistanceKm = 1.5) {
+  const anchors = collectReachAnchors(state);
+  const eraUnlocked = isFeatureUnlocked(state, "monuments");
+  const builtSiteIds = new Set(
+    (state?.assets ?? [])
+      .filter((asset) => asset.type === "monument" && asset.monumentSiteId)
+      .map((asset) => asset.monumentSiteId)
+  );
+  const activeSiteIds = new Set(
+    (state?.projects ?? [])
+      .filter((project) => project.type === "monument" && project.monumentSiteId)
+      .map((project) => project.monumentSiteId)
+  );
+
+  return MONUMENT_SITES.map((site) => {
+    let nearestAnchor = null;
+    let centerDistanceKm = Infinity;
+    for (const anchor of anchors) {
+      if (!anchor?.coords) continue;
+      const distance = haversineKm(site.center, anchor.coords);
+      if (distance < centerDistanceKm) {
+        centerDistanceKm = distance;
+        nearestAnchor = anchor;
+      }
+    }
+
+    const edgeDistanceKm = Number.isFinite(centerDistanceKm)
+      ? Math.max(0, centerDistanceKm - site.radiusKm)
+      : Infinity;
+    const alreadyBuilt = builtSiteIds.has(site.id);
+    const inProgress = activeSiteIds.has(site.id);
+    const inRange = Boolean(nearestAnchor) && edgeDistanceKm <= maxDistanceKm;
+    const eligible = eraUnlocked && !alreadyBuilt && !inProgress && inRange;
+    const reachLabel = nearestAnchor?.kind === "road" ? "road network" : (nearestAnchor?.name ?? "etxe");
+
+    const reason = alreadyBuilt
+      ? `${site.name} monument is already erected.`
+      : inProgress
+        ? `${site.name} is currently under construction.`
+        : !eraUnlocked
+          ? `${site.name} unlocks in Era 4 (1350+).`
+          : eligible
+            ? `Eligible historical monument site (${site.century}) — within ${maxDistanceKm} km of ${reachLabel}.`
+            : nearestAnchor
+              ? `Out of range — no etxe within ${maxDistanceKm} km (nearest: ${reachLabel}, ${centerDistanceKm.toFixed(1)} km away).`
+              : `Out of range — no etxe within ${maxDistanceKm} km.`;
 
     return {
       site,
