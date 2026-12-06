@@ -1,5 +1,5 @@
 import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } from "./simulation.js";
-import { getHerriSummary, getResidenceTier, HERRI_RADIUS_KM } from "./settlements.js";
+import { getHerriSummary, getHiriSummary, getResidenceTier, HERRI_RADIUS_KM, HIRI_RADIUS_KM } from "./settlements.js";
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
 import { computeMarkerScaleForZoom, getMapPeoplePlacements } from "./map-people.js";
@@ -22,7 +22,8 @@ const markerKinds = {
   ironMine: "ironMine",
   smithy: "smithy",
   port: "port",
-  herri: "herri"
+  herri: "herri",
+  hiri: "hiri"
 };
 
 const RESOURCE_EMOJI = {
@@ -48,6 +49,7 @@ function markerSvg(kind) {
     smithy: '<path d="M4 14h16l-2 5H6z"/><path d="M7 14V9h7l2 5"/><path d="M16 7l3-3"/>',
     port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>',
     herri: '<path d="M3 12 7.5 8 12 12v7H3z"/><path d="M11 11 16 7l5 4v8H11z"/><path d="M6.5 19v-3h2v3M15 19v-4h2v4"/>',
+    hiri: '<path d="M3 20V9l4-3 4 3v11H3z"/><path d="M11 20V5l5-2 5 2v15h-10z"/><path d="M15 20v-4h2v4M5.5 20v-3h2v3"/>',
     project: '<path d="M5 18h14M7 18l2-9h6l2 9M10 9V6h4v3"/>',
     scenario: '<path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/>',
     trade: '<path d="M4 7h13"/><path d="m14 4 3 3-3 3"/><path d="M20 17H7"/><path d="m10 14-3 3 3 3"/>',
@@ -908,6 +910,7 @@ export function renderGameState(mapContext, state, handlers = {}) {
     const capacity = getResidenceCapacity(residence);
     const tier = getResidenceTier(residence);
     const herriSummary = tier === "herri" ? getHerriSummary(state, residence) : null;
+    const hiriSummary = tier === "hiri" ? getHiriSummary(state, residence) : null;
 
     if (herriSummary) {
       window.L.circle(residence.coords, {
@@ -918,6 +921,19 @@ export function renderGameState(mapContext, state, handlers = {}) {
         fillColor: "#7a4b2a",
         fillOpacity: 0.03,
         dashArray: "8 6",
+        interactive: false
+      }).addTo(mapContext.gameLayer);
+    }
+
+    if (hiriSummary) {
+      window.L.circle(residence.coords, {
+        radius: (residence.influenceRadiusKm ?? HIRI_RADIUS_KM) * 1000,
+        color: "#9b6b1f",
+        weight: 2.2,
+        opacity: 0.5,
+        fillColor: "#9b6b1f",
+        fillOpacity: 0.035,
+        dashArray: "10 6",
         interactive: false
       }).addTo(mapContext.gameLayer);
     }
@@ -940,6 +956,7 @@ export function renderGameState(mapContext, state, handlers = {}) {
     const homeClass = [
       "etxe-marker",
       tier === "herri" ? "is-herri-marker" : "",
+      tier === "hiri" ? "is-hiri-marker" : "",
       residence.opened ? "" : "unopened",
       hasMapWarning ? "needs-heir" : "",
       warning.missingHeads ? "has-missing-heads" : ""
@@ -954,12 +971,14 @@ export function renderGameState(mapContext, state, handlers = {}) {
         needsHeir: hasMapWarning,
         unopened: !residence.opened
       }),
-      zIndexOffset: hasMapWarning ? 220 : tier === "herri" ? 160 : 120
+      zIndexOffset: hasMapWarning ? 220 : tier === "hiri" ? 180 : tier === "herri" ? 160 : 120
     });
     const warningPopup = warning.missingHeadsLabel ? ` · ⚠ ${escapeHtml(warning.missingHeadsLabel)}` : "";
-    const tierLine = herriSummary
-      ? `Herri · ${herriSummary.radiusKm} km unified labor (${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households)`
-      : `${ETXE_WORK_RADIUS_KM} km work radius`;
+    const tierLine = hiriSummary
+      ? `Hiri · ${hiriSummary.radiusKm} km dispatch · ${hiriSummary.householdsUsed}/${hiriSummary.householdCap} urban households`
+      : herriSummary
+        ? `Herri · ${herriSummary.radiusKm} km unified labor (${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households)`
+        : `${ETXE_WORK_RADIUS_KM} km work radius`;
     marker.bindPopup(
       `<strong>${escapeHtml(residence.name)}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${warningPopup}</span><br><span>${tierLine}</span>`
     );

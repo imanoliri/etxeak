@@ -134,6 +134,12 @@ function validateFamilyState(state, label = "save") {
     ) {
       return `${label} contains an invalid settlement radius on ${residence.name ?? residence.id}.`;
     }
+    if (
+      residence.policies !== undefined &&
+      (!Array.isArray(residence.policies) || residence.policies.some((p) => typeof p !== "string"))
+    ) {
+      return `${label} contains invalid Hiri policies on ${residence.name ?? residence.id}.`;
+    }
     residenceIds.add(residence.id);
   }
   if (!Array.isArray(state.people)) {

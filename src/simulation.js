@@ -1,12 +1,20 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
-import { checkEraTransition, getEraInfo, isOccupationUnlocked } from "./eras.js";
+import { checkEraTransition, getEraInfo, isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
 import { ensureToolState, resolveSmithyWork, useToolBonus } from "./tools.js";
 import {
   HERRI_CAPACITY,
   HERRI_HOUSEHOLD_CAP,
   HERRI_RADIUS_KM,
+  HIRI_CAPACITY,
+  HIRI_HOUSEHOLD_CAP,
+  HIRI_RADIUS_KM,
+  autoMigrateSurplusAdultsToHiri,
   canResidenceWorkCoords,
-  getUnifiedWorkResidences
+  getHiriSummary,
+  getResidenceTier,
+  getUnifiedWorkResidences,
+  hasHiriPolicy,
+  isPortChartered
 } from "./settlements.js";
 import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
@@ -125,6 +133,15 @@ export const BUILD_TYPES = {
     placement: "near-etxe",
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "herri"
+  },
+  hiri: {
+    label: "Charter hiri",
+    minEra: 3,
+    cost: { wood: 24, stone: 32 },
+    workRequired: 12,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "hiri"
   },
   fishery: {
     label: "Establish fishery",
@@ -918,6 +935,24 @@ export function advanceSeason(state, options = {}) {
   }
 
   resolveAtRiskUnemploymentRelocations(state, messages, { hadShortage });
+  autoMigrateSurplusAdultsToHiri(state, messages, {
+    workAge: WORK_AGE,
+    getFreeJobsAtResidence(currentState, resId, personId) {
+      const demand = getLocalOccupationDemand(currentState, resId, {
+        allowBuilder: true,
+        excludePersonId: personId
+      });
+      return demand.reduce((sum, entry) => sum + Math.max(0, entry.free ?? 0), 0);
+    },
+    onMoved(person, hiri, text) {
+      recordChronicleEvent(state, {
+        category: "move",
+        personIds: [person.id],
+        residenceId: hiri.id,
+        text
+      });
+    }
+  });
   syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
 
   if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
@@ -974,23 +1009,88 @@ export function resolveAnnualGoldIncome(
     return 0;
   }
 
+  if (!isFeatureUnlocked(payoutYear, "gold")) {
+    state.annualIncome.lastPaidYear = payoutYear;
+    state.annualIncome.lastYearBreakdown = {
+      year: payoutYear,
+      lockedUntilYear: 1260,
+      ports: 0,
+      portNames: [],
+      roadLinks: 0,
+      roadLinkedFamilies: [],
+      total: 0
+    };
+    return 0;
+  }
+
   const completedPorts = (state.assets ?? []).filter((asset) => asset.type === "port");
-  const portGold = completedPorts.length;
+  let charteredPortBonus = 0;
+  let portMerchantBonus = 0;
+  for (const port of completedPorts) {
+    if (isPortChartered(state, port, { isRoadConnected: isResidenceConnectedToCoords })) {
+      charteredPortBonus += 1;
+    }
+    const nearMerchant = getLivingPeople(state).some(
+      (person) =>
+        person.occupation === "Merchant" &&
+        canWork(person) &&
+        canResidenceWorkCoords(
+          state,
+          state.residences.find((r) => r.id === person.residenceId),
+          port.coords,
+          { etxeRadiusKm: ETXE_WORK_RADIUS_KM, isRoadConnected: isResidenceConnectedToCoords }
+        )
+    );
+    if (nearMerchant) portMerchantBonus += 1;
+  }
+  const portGold = completedPorts.length + charteredPortBonus + portMerchantBonus;
+
   const partnerScenarios =
     options.scenarios ??
     (Array.isArray(state.neighbors) && state.neighbors.length > 0 ? state.neighbors : STARTING_SCENARIOS);
   const linkedForeign = getConnectedForeignFoundingEtxeak(state, partnerScenarios);
   const roadLinkGold = linkedForeign.length;
-  const totalGold = portGold + roadLinkGold;
+
+  const herriak = (state.residences ?? []).filter(
+    (r) => r && r.opened !== false && getResidenceTier(r) === "herri"
+  );
+  const herriGold = herriak.length;
+
+  const hiriak = (state.residences ?? []).filter(
+    (r) => r && r.opened !== false && getResidenceTier(r) === "hiri"
+  );
+  let hiriGold = 0;
+  let clerkGold = 0;
+  let merchantFairGold = 0;
+  let policyUpkeep = 0;
+  for (const hiri of hiriak) {
+    const summary = getHiriSummary(state, hiri);
+    hiriGold += 3;
+    clerkGold += summary.clerks;
+    if (summary.policies.includes("market-fair")) {
+      merchantFairGold += summary.merchants * 2 + (roadLinkGold > 0 ? 1 : 0);
+    }
+    policyUpkeep += summary.upkeepGold;
+  }
+
+  const grossGold = portGold + roadLinkGold + herriGold + hiriGold + clerkGold + merchantFairGold;
+  const totalGold = Math.max(0, grossGold - policyUpkeep);
 
   state.stores.gold += totalGold;
   state.annualIncome.lastPaidYear = payoutYear;
   state.annualIncome.lastYearBreakdown = {
     year: payoutYear,
     ports: portGold,
+    charteredPorts: charteredPortBonus,
     portNames: completedPorts.map((asset) => asset.name),
+    herriak: herriGold,
+    hiriak: hiriGold,
+    clerks: clerkGold,
+    merchants: portMerchantBonus + merchantFairGold,
     roadLinks: roadLinkGold,
     roadLinkedFamilies: linkedForeign.map((entry) => entry.familyName),
+    policyUpkeep,
+    gross: grossGold,
     total: totalGold
   };
 
@@ -1008,6 +1108,18 @@ export function resolveAnnualGoldIncome(
   if (roadLinkGold > 0) {
     const names = linkedForeign.map((entry) => entry.familyName).join(", ");
     const text = `Annual road-link income (${payoutYear}): +${roadLinkGold} gold from ${roadLinkGold} linked foreign founding etxe${roadLinkGold === 1 ? "" : "ak"} (${names}).`;
+    messages.push(text);
+    recordChronicleEvent(state, {
+      category: "trade",
+      year: payoutYear,
+      seasonIndex: 3,
+      text
+    });
+  }
+
+  const municipalNet = herriGold + hiriGold + clerkGold + merchantFairGold - policyUpkeep;
+  if (herriak.length > 0 || hiriak.length > 0 || policyUpkeep > 0) {
+    const text = `Municipal dues (${payoutYear}): ${municipalNet >= 0 ? "+" : ""}${municipalNet} gold (${hiriak.length} hiri, ${clerkGold} clerk bonus, ${merchantFairGold} fair merchant bonus, -${policyUpkeep} policy upkeep).`;
     messages.push(text);
     recordChronicleEvent(state, {
       category: "trade",
@@ -1093,7 +1205,8 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
       const worker = takeWorkerNear(state, pools, asset.coords, "Smith");
       if (worker) {
         recordActivity(activities, asset, worker);
-        resolveSmithyWork(state, asset, worker, messages, { maxCraft: 1 });
+        const maxCraft = hasHiriPolicy(state, "ironworks-ordinance", asset.coords) ? 2 : 1;
+        resolveSmithyWork(state, asset, worker, messages, { maxCraft });
       }
     }
   }
@@ -1400,6 +1513,29 @@ function restoreIdleBuilders(state, messages) {
 
 function completeProject(state, project, messages, builderIds = []) {
   const startMsgCount = messages.length;
+  if (project.type === "hiri") {
+    const seq = state.counters.residence++;
+    const residence = {
+      id: `hiri-${seq}`,
+      tier: "hiri",
+      name: `Hiri ${seq - 1}`,
+      coords: [...project.coords],
+      foundedYear: state.date.year,
+      opened: true,
+      openedYear: state.date.year,
+      headPersonIds: [],
+      capacity: HIRI_CAPACITY,
+      householdCap: HIRI_HOUSEHOLD_CAP,
+      influenceRadiusKm: HIRI_RADIUS_KM,
+      policies: [],
+      heraldry: null
+    };
+    state.residences.push(residence);
+    messages.push(
+      `${residence.name} received its municipal charter (up to ${HIRI_HOUSEHOLD_CAP} urban households, ${HIRI_RADIUS_KM} km dispatch radius).`
+    );
+  }
+
   if (project.type === "herri") {
     const seq = state.counters.residence++;
     const residence = {

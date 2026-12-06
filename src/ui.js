@@ -14,7 +14,14 @@ import {
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
 import { getEraInfo, getOccupationMinEra, isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
-import { getHerriSummary, getResidenceTier, HERRI_RADIUS_KM } from "./settlements.js";
+import {
+  getHerriSummary,
+  getHiriPoliciesCatalog,
+  getHiriSummary,
+  getResidenceTier,
+  HERRI_RADIUS_KM,
+  HIRI_RADIUS_KM
+} from "./settlements.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
@@ -155,7 +162,8 @@ const BUILD_SHORT_TITLES = {
   ironMine: "Iron Mine",
   smithy: "Burdinola",
   port: "Port",
-  herri: "Herri"
+  herri: "Herri",
+  hiri: "Hiri"
 };
 
 function buildIconSvg(type) {
@@ -170,7 +178,8 @@ function buildIconSvg(type) {
     ironMine: '<path d="m6 6 12 12M18 6 6 18"/><circle cx="12" cy="12" r="3"/>',
     smithy: '<path d="M4 14h16l-2 5H6z"/><path d="M7 14V9h7l2 5"/><path d="M16 7l3-3"/>',
     port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>',
-    herri: '<path d="M3 12 7.5 8 12 12v7H3z"/><path d="M11 11 16 7l5 4v8H11z"/><path d="M6.5 19v-3h2v3M15 19v-4h2v4"/>'
+    herri: '<path d="M3 12 7.5 8 12 12v7H3z"/><path d="M11 11 16 7l5 4v8H11z"/><path d="M6.5 19v-3h2v3M15 19v-4h2v4"/>',
+    hiri: '<path d="M3 20V9l4-3 4 3v11H3z"/><path d="M11 20V5l5-2 5 2v15h-10z"/><path d="M15 20v-4h2v4M5.5 20v-3h2v3"/>'
   };
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[type] ?? icons.etxe}</svg>`;
 }
@@ -359,7 +368,9 @@ export function renderHud(state, seasonSummary = null, options = {}) {
           { key: "tools", icon: "🛠️", label: "Tools", value: state.stores?.tools ?? 0 }
         ]
       : []),
-    { key: "gold", icon: "💰", label: "Gold", value: state.stores?.gold ?? 0 },
+    ...(isFeatureUnlocked(state, "gold")
+      ? [{ key: "gold", icon: "💰", label: "Gold", value: state.stores?.gold ?? 0 }]
+      : []),
     { key: "people", icon: "👥", label: "People", value: occupancy.label },
     { key: "etxeak", icon: "🏠", label: "Etxeak", value: state.residences.length }
   ];
@@ -1013,6 +1024,7 @@ export function openBuildPanel(state, onStartPlacement) {
         ${buildTile("smithy", state)}
         ${buildTile("port", state)}
         ${buildTile("herri", state)}
+        ${buildTile("hiri", state)}
       </div>
     </section>
     <section class="panel-section">
@@ -1082,7 +1094,9 @@ function buildTile(type, state) {
               ? "Era 2 predefined open-sea port site."
               : type === "herri"
                 ? `Era 2 village hub unifying etxe labor across ${HERRI_RADIUS_KM} km (up to 4 households).`
-                : type === "road"
+                : type === "hiri"
+                  ? `Era 3 chartered town: up to 16 urban households, ${HIRI_RADIUS_KM} km dispatch, Clerks & Policies.`
+                  : type === "road"
                   ? "Expands build reach; linking starting etxeak removes trade transport food."
                   : "Stable, drained ground.";
   const tooltip = `${definition.label} · ⚒️${definition.workRequired} work · ${costEmojis} — ${requirementText}${reachNote}`;
@@ -1117,8 +1131,9 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
 
   const tier = getResidenceTier(residence);
   const herriSummary = tier === "herri" ? getHerriSummary(state, residence) : null;
+  const hiriSummary = tier === "hiri" ? getHiriSummary(state, residence) : null;
   const isInheritFlow = Boolean(residence.opened && options.inheritanceFlow && isEtxeInheritable(state, residence));
-  const tierLabel = tier === "herri" ? "HERRI" : "ETXE";
+  const tierLabel = tier === "hiri" ? "HIRI" : tier === "herri" ? "HERRI" : "ETXE";
   els.panelKicker.textContent = isInheritFlow ? `INHERIT ${tierLabel}` : residence.opened ? tierLabel : `OPEN ${tierLabel}`;
   els.panelTitle.textContent = residence.name;
 
@@ -1266,12 +1281,13 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     smithy: "Burdinola",
     port: "Port"
   };
+  const workRadiusKm = hiriSummary?.radiusKm ?? herriSummary?.radiusKm ?? ETXE_WORK_RADIUS_KM;
   const workableLand = (state.assets ?? [])
     .map((asset) => ({
       asset,
       distanceKm: haversineKm(residence.coords, asset.coords)
     }))
-    .filter((entry) => entry.distanceKm <= ETXE_WORK_RADIUS_KM)
+    .filter((entry) => entry.distanceKm <= workRadiusKm)
     .sort((a, b) => a.distanceKm - b.distanceKm || a.asset.name.localeCompare(b.asset.name));
 
   const autoDetails = previewAutoOccupationDetails(state);
@@ -1311,6 +1327,27 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       </section>`
     : "";
 
+  const hiriSectionHtml = hiriSummary
+    ? `<section class="panel-section">
+        <h3>Hiri charter & policies (${hiriSummary.radiusKm} km)</h3>
+        <p class="muted">Urban households: <strong>${hiriSummary.householdsUsed}/${hiriSummary.householdCap}</strong> · Clerks: <strong>${hiriSummary.clerks}</strong> · Merchants: <strong>${hiriSummary.merchants}</strong> · Policy upkeep: <strong>💰${hiriSummary.upkeepGold}/yr</strong></p>
+        <div class="hiri-policy-list">
+          ${getHiriPoliciesCatalog()
+            .map((policy) => {
+              const active = hiriSummary.policies.includes(policy.id);
+              return `<button type="button" class="wife-option-card${active ? " is-selected" : ""}" data-hiri-policy="${policy.id}">
+                <div class="wife-option-top">
+                  <strong>${active ? "✓ " : ""}${escapeSvgText(policy.label)}</strong>
+                  <span class="marriage-value-badge">💰${policy.upkeepGold}/yr</span>
+                </div>
+                <span class="wife-family-meta">${escapeSvgText(policy.summary)}</span>
+              </button>`;
+            })
+            .join("")}
+        </div>
+      </section>`
+    : "";
+
   setMarriagePanelMode(false);
   els.panelContent.innerHTML = `
     <section class="panel-section">
@@ -1319,11 +1356,12 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
         <div class="etxe-capacity-card">
           <strong>👥 ${sortedResidents.length}/${capacity}</strong>
           <span>${capacityStatusLine}</span>
-          <small>Gen ${summary?.generation ?? 1} · Work radius: ${herriSummary ? `${herriSummary.radiusKm} km unified` : `${ETXE_WORK_RADIUS_KM} km`}</small>
+          <small>Gen ${summary?.generation ?? 1} · Work radius: ${hiriSummary ? `${hiriSummary.radiusKm} km dispatch` : herriSummary ? `${herriSummary.radiusKm} km unified` : `${ETXE_WORK_RADIUS_KM} km`}</small>
           ${armsLine ? `<small class="etxe-heraldry-summary">${escapeSvgText(armsLine)}</small>` : ""}
         </div>
       </div>
     </section>
+    ${hiriSectionHtml}
     ${herriSectionHtml}
     ${inheritanceCalloutHtml}
     <section class="panel-section">
@@ -1331,7 +1369,7 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       <div class="etxe-roster-list">${residentsHtml}</div>
     </section>
     <section class="panel-section">
-      <h3>Workable land within ${ETXE_WORK_RADIUS_KM} km</h3>
+      <h3>Workable land within ${workRadiusKm} km</h3>
       <p class="muted">Fields, forests, pastures, mines, and ports residents here can reach and work.</p>
       ${landHtml}
     </section>
@@ -1364,6 +1402,12 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   els.panelContent.querySelectorAll("[data-residence]").forEach((select) => {
     select.addEventListener("change", (event) => {
       handlers.onMovePerson?.(event.target.dataset.residence, event.target.value);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-hiri-policy]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onToggleHiriPolicy?.(residence.id, button.dataset.hiriPolicy);
     });
   });
 
