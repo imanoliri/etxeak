@@ -89,6 +89,46 @@ export const FOUNDING_HERALDRY_BY_SCENARIO = {
     mark: "none",
     foundingSeed: 110044,
     familyName: "Zubia Ormaetxea"
+  },
+  "etxeberria-zarautz": {
+    shape: "pointed",
+    division: "per-pale",
+    color: "azure",
+    metal: "argent",
+    charge: "dragon",
+    mark: "none",
+    foundingSeed: 110055,
+    familyName: "Etxeberria Zarautz"
+  },
+  "aizpea-goierri": {
+    shape: "square-base",
+    division: "chevron",
+    color: "gules",
+    metal: "argent",
+    charge: "wolf",
+    mark: "none",
+    foundingSeed: 110066,
+    familyName: "Aizpea Goierri"
+  },
+  "bidasoa-jaizkibel": {
+    shape: "iberian",
+    division: "fess",
+    color: "vert",
+    metal: "or",
+    charge: "lion",
+    mark: "none",
+    foundingSeed: 110077,
+    familyName: "Bidasoa Jaizkibel"
+  },
+  "aralar-amezketa": {
+    shape: "heater",
+    division: "per-bend",
+    color: "sable",
+    metal: "or",
+    charge: "oak",
+    mark: "none",
+    foundingSeed: 110088,
+    familyName: "Aralar Amezketa"
   }
 };
 

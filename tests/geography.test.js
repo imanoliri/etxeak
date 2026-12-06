@@ -56,15 +56,21 @@ test("coordinates outside the campaign are rejected explicitly", () => {
   assert.match(result.reason, /outside the campaign/i);
 });
 
-test("starting families see active mineral deposits as out of range with plain explanations", () => {
+test("starting families see active mineral deposits as out of range unless sited at an iron-country opening", () => {
   for (const scenario of STARTING_SCENARIOS) {
     const state = createGame(scenario);
     const evaluations = evaluateAllMineralDeposits(state);
     assert.equal(evaluations.length, 8);
     for (const entry of evaluations) {
       assert.match(entry.deposit.name, /mining district$/i);
-      assert.equal(entry.eligible, false);
-      assert.match(entry.reason, /no etxe within 1\.5 km/i);
+      const expectedEligible =
+        scenario.id === "aizpea-goierri" && entry.deposit.id === "aizpea-mining-district";
+      assert.equal(entry.eligible, expectedEligible);
+      if (expectedEligible) {
+        assert.match(entry.reason, /eligible mine site/i);
+      } else {
+        assert.match(entry.reason, /no etxe within 1\.5 km/i);
+      }
     }
   }
 });

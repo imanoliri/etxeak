@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etxeak MVP 1 · Jobs Matrix, Pooled Tools &amp; Hybrid Auto (#75, #15, #11)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 22px 16px 48px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #ece8dc;
+    color: #17261f;
+    line-height: 1.45;
+  }
+  .sheet { max-width: 1160px; margin: 0 auto; display: grid; gap: 18px; }
+  .hero {
+    background: #17261f;
+    color: #f8f6ef;
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: grid;
+    gap: 10px;
+    box-shadow: 0 12px 30px rgba(17, 27, 22, 0.22);
+  }
+  .kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: #e2b74b; }
+  .kicker-terra { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: #7a4b2a; }
+  .hero h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.42rem, 3vw, 2.05rem); line-height: 1.12; }
+  .hero p { margin: 0; opacity: 0.9; font-size: 0.9rem; max-width: 84ch; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .hero-pill { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(248,246,239,0.12); border: 1px solid rgba(248,246,239,0.22); }
+
+  .section {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.15);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(17, 27, 22, 0.08);
+    display: grid;
+    gap: 14px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1px solid rgba(23, 38, 31, 0.12);
+    padding-bottom: 10px;
+  }
+  .section-head h2 { margin: 0; font-family: Georgia, serif; font-size: 1.22rem; }
+  .section-head span { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.65; }
+  .muted { color: rgba(23, 38, 31, 0.74); font-size: 0.84rem; margin: 0; }
+
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .filter-btn {
+    border: 1px solid rgba(23, 38, 31, 0.18);
+    background: #ffffff;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .filter-btn.is-active { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+
+  .jobs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+    gap: 10px;
+  }
+  .job-card {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 13px;
+    padding: 12px 13px;
+    display: grid;
+    gap: 6px;
+    align-content: start;
+  }
+  .job-card.is-new { border-color: rgba(182, 130, 20, 0.55); background: #fffdf8; }
+  .job-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .job-head strong { font-family: Georgia, serif; font-size: 1rem; }
+  .badge {
+    font-size: 0.66rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #e9e4d5;
+    color: #17261f;
+    white-space: nowrap;
+  }
+  .badge.is-new { background: #fdf5df; border: 1px solid rgba(182, 130, 20, 0.45); color: #6b4408; }
+  .badge.is-green { background: #d6eadb; color: #174627; }
+  .badge.is-warn { background: #f8dedd; color: #7e1f20; }
+  .badge.is-lock { background: #e3e8f2; color: #1c3d6b; }
+  .io-line { font-size: 0.76rem; font-weight: 700; color: #24593a; }
+  .skip-note {
+    background: #f3efe2;
+    border-left: 4px solid #7a4b2a;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.8rem;
+  }
+
+  .split-2 {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .panel {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 14px;
+    padding: 14px;
+    display: grid;
+    gap: 11px;
+  }
+  .slider-row { display: grid; gap: 4px; }
+  .slider-row label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .slider-row input[type="range"] { width: 100%; accent-color: #17261f; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi {
+    background: #f8f6ef;
+    border: 1px solid rgba(23, 38, 31, 0.1);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .kpi small { display: block; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.65; }
+  .kpi strong { font-size: 0.94rem; }
+
+  .wear-bars { display: grid; gap: 7px; }
+  .wear-row { display: grid; grid-template-columns: 115px 1fr 64px; gap: 8px; align-items: center; font-size: 0.76rem; }
+  .track { height: 10px; border-radius: 999px; background: #e8e4d7; overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; background: #24593a; transition: width 0.15s ease; }
+  .fill.is-low { background: #b68214; }
+  .fill.is-none { background: #9e2a2b; }
+
+  .ctrl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .ctrl-box {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.14);
+    border-radius: 11px;
+    padding: 9px 10px;
+    display: grid;
+    gap: 6px;
+  }
+  .ctrl-box small { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.65; }
+  .seg-row { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg-btn {
+    border: 1px solid rgba(23, 38, 31, 0.18);
+    background: #fbfaf6;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .seg-btn.is-active { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+
+  .people-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+    gap: 10px;
+  }
+  .person-card {
+    background: #ffffff;
+    border: 1px solid rgba(23, 38, 31, 0.15);
+    border-radius: 12px;
+    padding: 11px 12px;
+    display: grid;
+    gap: 7px;
+  }
+  .person-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .person-top strong { font-family: Georgia, serif; font-size: 0.96rem; }
+  .reason-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: #eef6ef;
+    border: 1px solid rgba(36, 89, 58, 0.24);
+    color: #174627;
+  }
+  .reason-pill.is-locked { background: #eef3fa; border-color: rgba(28, 61, 107, 0.28); color: #1c3d6b; }
+  .reason-pill.is-urgent { background: #fdf5df; border-color: rgba(182, 130, 20, 0.45); color: #6b4408; }
+  .lock-row { display: flex; gap: 6px; align-items: center; }
+  .lock-row select {
+    flex: 1;
+    border: 1px solid rgba(23, 38, 31, 0.22);
+    border-radius: 7px;
+    padding: 4px 6px;
+    font-size: 0.74rem;
+    background: #fbfaf6;
+  }
+
+  @media (max-width: 900px) {
+    .split-2 { grid-template-columns: 1fr; }
+    .ctrl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    body { padding: 12px 10px 36px; }
+    .ctrl-grid, .kpi-grid { grid-template-columns: 1fr; }
+    .wear-row { grid-template-columns: 95px 1fr 56px; }
+  }
+</style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="hero">
+      <div class="kicker">Etxeak MVP 1 · Design Mockup 2 of 3</div>
+      <h1>Richer Jobs Across Eras, Pooled Tools with Slow Wear &amp; Food-Safe Hybrid Auto</h1>
+      <p>Interactive review prototype for <code>#75</code> (6 new occupations adapted selectively from <code>fantasy-worlds</code>), <code>#15</code> (Era 1 Iron, Burdinola smithing &amp; pooled tool wear), and <code>#11</code> (Food-Safe Hybrid Auto with 1-line reason badges and sacred manual locks).</p>
+      <div class="pill-row">
+        <span class="hero-pill">6 New Roles · Hunter Skipped (#75)</span>
+        <span class="hero-pill">+1 Gather Yield incl. Livestock (#15)</span>
+        <span class="hero-pill">Pooled Tools · 8–12 Season Wear</span>
+        <span class="hero-pill">Food-Safe Hybrid Auto (#11)</span>
+      </div>
+    </header>
+
+    <section class="section" aria-label="Jobs and Resources across Eras">
+      <div class="section-head">
+        <h2>1. Jobs &amp; Resources Roster Across Eras (<code>#75</code>)</h2>
+        <span>5 MVP 0 roles + 6 new MVP 1 roles</span>
+      </div>
+      <div id="job-filters" class="filter-bar"></div>
+      <div id="jobs-grid" class="jobs-grid"></div>
+      <div class="skip-note">
+        <strong>Why <code>Hunter</code> (from Fantasy Worlds) is intentionally skipped:</strong> Pastures, Collectible Finds, and the new coastal/river <code>Fisher</code> already cover non-grain food without creating a duplicate woodland slot that collides with <code>Forestry</code>.
+      </div>
+    </section>
+
+    <section class="section" aria-label="Era 1 Burdinola and Pooled Tool Wear">
+      <div class="section-head">
+        <h2>2. Era 1 Burdinola &amp; Pooled Tool Wear Simulator (<code>#15</code>)</h2>
+        <span>Test Iron + Wood → Tools and +1 gather bonus</span>
+      </div>
+      <div class="split-2">
+        <div class="panel">
+          <div class="kicker-terra">Workshop Inputs &amp; Workforce</div>
+          <div id="tool-sliders"></div>
+          <p class="muted">Rule: Any eligible gathering worker (Farmer, Herder, Forestry, Miner, Fisher) auto-equips 1 tool from the pooled stock for <strong>+1 unit gathered per applicable work action (including livestock work)</strong>. Tools wear down after ~10 worked seasons, keeping Smiths steadily relevant without per-person inventory micromanagement.</p>
+        </div>
+        <div id="tool-output" class="panel"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-label="Food-Safe Hybrid Auto Sandbox">
+      <div class="section-head">
+        <h2>3. Smarter Food-Safe Hybrid Auto Sandbox (<code>#11</code>)</h2>
+        <span>Food Safety → Active Builders → Balanced Site Demand</span>
+      </div>
+      <div id="auto-controls" class="ctrl-grid"></div>
+      <div id="auto-summary"></div>
+      <div id="people-grid" class="people-grid"></div>
+    </section>
+  </main>
+
+<script>
+(function () {
+  const JOBS = [
+    { name: "Farmer", era: 0, origin: "MVP 0", io: "Sows/harvests fields → Food (+seed)", decision: "Seasonal grain backbone; vulnerable to missed Spring sowing." },
+    { name: "Herder", era: 0, origin: "MVP 0", io: "Works pastures → Lambs + Food buffer", decision: "Livestock breeding & emergency food security." },
+    { name: "Forestry", era: 0, origin: "MVP 0", io: "Works woodlands → Wood", decision: "Competes between etxe building, roads, ports & Era 1 smithing fuel." },
+    { name: "Miner", era: 0, origin: "MVP 0", io: "Works quarries / Iron deposits → Stone or Iron", decision: "Era 1 splits Stone masonry from strategic Iron ore districts." },
+    { name: "Builder", era: 0, origin: "MVP 0", io: "Progresses active construction → Etxe / Herri / Hiri / Port / Monument", decision: "Automatically returns to remembered occupation when builds finish." },
+    { name: "Fisher", era: 0, origin: "New · FW Fisherman", io: "Coast/river sites → Steady Food (no seed grain; winter dip)", decision: "Gives coastal Getaria & Hondarribia starts an alternative food loop." },
+    { name: "Smith", era: 1, origin: "New · FW Craftsman", io: "Burdinola: Iron + Wood → Pooled Tools", decision: "Classic Basque burdinola choice: timber for construction vs. charcoal for tools." },
+    { name: "Merchant", era: 2, origin: "New · FW Tradesman", io: "Port / Hiri market → +Gold commerce & voyage provisioning", decision: "Turns urban/port staffing into real trade capacity." },
+    { name: "Clerk", era: 3, origin: "New · FW Clerk", io: "Hiri admin (Food + Gold upkeep) → Activates Hiri Policies", decision: "Required to keep Port Charter, Market Fair & Ironworks Ordinance active." },
+    { name: "Churchman / Scholar", era: 3, origin: "New · FW Churchman", io: "Monument / Parish (Food + Gold upkeep) → Annual Renown + Chronicles", decision: "Trades productive labor & gold for steady Era 4 Renown." },
+    { name: "Soldier / Militia", era: 3, origin: "New · FW Soldier", io: "Mobilizes during #17 warning → Defender headcount", decision: "Pulls workers off fields/smithies during announced outside invasions." }
+  ];
+
+  const state = {
+    eraFilter: "all",
+    iron: 6,
+    wood: 8,
+    smiths: 1,
+    workers: 5,
+    pooledTools: 4,
+    season: "Spring",
+    foodState: "healthy",
+    projectActive: true,
+    network: "herri",
+    people: [
+      { id: "p1", name: "Eneko", age: 36, residence: "Etxe 1", lock: "Auto" },
+      { id: "p2", name: "Toda", age: 32, residence: "Etxe 1", lock: "Auto" },
+      { id: "p3", name: "Gartzea", age: 18, residence: "Etxe 1", lock: "Smith" },
+      { id: "p4", name: "Oneka", age: 16, residence: "Etxe 2 (3 km)", lock: "Auto" },
+      { id: "p5", name: "Lope", age: 14, residence: "Etxe 2 (3 km)", lock: "Auto" },
+      { id: "p6", name: "Urraka", age: 24, residence: "Etxe 2 (3 km)", lock: "Auto" }
+    ]
+  };
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderJobs() {
+    const filters = document.getElementById("job-filters");
+    filters.replaceChildren();
+    [
+      ["all", "All Roles (11)"],
+      ["0", "Era 0+ (6)"],
+      ["1", "Era 1 · Iron (1)"],
+      ["2", "Era 2 · Herri/Port (1)"],
+      ["3", "Era 3–4 · Hiri & Renown (3)"],
+      ["new", "New MVP 1 Only (6)"]
+    ].forEach(([id, label]) => {
+      const btn = el("button", "filter-btn" + (state.eraFilter === id ? " is-active" : ""), label);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        state.eraFilter = id;
+        renderJobs();
+      });
+      filters.appendChild(btn);
+    });
+
+    const grid = document.getElementById("jobs-grid");
+    grid.replaceChildren();
+    JOBS.filter((j) => {
+      if (state.eraFilter === "all") return true;
+      if (state.eraFilter === "new") return j.origin.startsWith("New");
+      return String(j.era) === state.eraFilter;
+    }).forEach((j) => {
+      const isNew = j.origin.startsWith("New");
+      const card = el("article", "job-card" + (isNew ? " is-new" : ""));
+      const head = el("div", "job-head");
+      head.append(
+        el("strong", "", j.name),
+        el("span", "badge " + (isNew ? "is-new" : ""), "Era " + j.era + "+ · " + j.origin)
+      );
+      card.append(head, el("div", "io-line", j.io), el("p", "muted", j.decision));
+      grid.appendChild(card);
+    });
+  }
+
+  function renderToolsSim() {
+    const sliders = document.getElementById("tool-sliders");
+    sliders.replaceChildren();
+    [
+      ["iron", "Iron Ore Available", 0, 14, state.iron],
+      ["wood", "Wood Available (shared with builders)", 0, 14, state.wood],
+      ["smiths", "Smiths Staffed in Burdinola", 0, 3, state.smiths],
+      ["workers", "Active Gatherers (Farmers, Herders, Miners, Foresters, Fishers)", 1, 8, state.workers],
+      ["pooledTools", "Current Pooled Tool Stock", 0, 10, state.pooledTools]
+    ].forEach(([key, label, min, max, val]) => {
+      const row = el("div", "slider-row");
+      const lbl = el("label");
+      lbl.append(el("span", "", label), el("strong", "", String(val)));
+      const input = el("input");
+      input.type = "range";
+      input.min = String(min);
+      input.max = String(max);
+      input.value = String(val);
+      input.addEventListener("input", () => {
+        state[key] = Number(input.value);
+        renderToolsSim();
+      });
+      row.append(lbl, input);
+      sliders.appendChild(row);
+    });
+
+    const craftedThisSeason = Math.min(state.smiths * 2, state.iron, state.wood);
+    const nextPool = state.pooledTools + craftedThisSeason;
+    const equipped = Math.min(state.workers, nextPool);
+    const unequipped = state.workers - equipped;
+    const baseGather = state.workers * 2;
+    const toolBonus = equipped * 1; // +1 per applicable action
+    const wearPerSeason = +(equipped * 0.1).toFixed(1); // ~10 seasons wear
+
+    const out = document.getElementById("tool-output");
+    out.replaceChildren();
+    out.append(el("div", "kicker-terra", "Projected Seasonal Output & Wear"));
+    const kpiGrid = el("div", "kpi-grid");
+    [
+      ["Tools Crafted This Season", `${craftedThisSeason} (uses ${craftedThisSeason} Iron + ${craftedThisSeason} Wood)`],
+      ["Equipped vs. Unequipped", `${equipped} equipped (+1 each) · ${unequipped} bare-handed`],
+      ["Total Gather Output", `${baseGather + toolBonus} units (vs ${baseGather} unequipped)`],
+      ["Pool Wear Pressure", `${wearPerSeason} tool-eq/season (~10-season tool life)`]
+    ].forEach(([k, v]) => {
+      const box = el("div", "kpi");
+      box.append(el("small", "", k), el("strong", "", v));
+      kpiGrid.appendChild(box);
+    });
+    out.appendChild(kpiGrid);
+
+    const bars = el("div", "wear-bars");
+    const sampleRoles = ["Farmer (Field)", "Herder (Livestock)", "Miner (Iron)", "Forester (Wood)", "Fisher (Coast)"];
+    sampleRoles.slice(0, Math.min(5, state.workers)).forEach((r, idx) => {
+      const hasTool = idx < equipped;
+      const lifePct = hasTool ? Math.max(20, 100 - idx * 18) : 0;
+      const row = el("div", "wear-row");
+      const track = el("div", "track");
+      const fill = el("div", "fill" + (hasTool ? (lifePct <= 35 ? " is-low" : "") : " is-none"));
+      fill.style.width = (hasTool ? lifePct : 100) + "%";
+      track.appendChild(fill);
+      row.append(el("span", "", r), track, el("strong", "", hasTool ? "+1 Tool" : "+0 Bare"));
+      bars.appendChild(row);
+    });
+    out.appendChild(bars);
+  }
+
+  function solveHybridAuto() {
+    const sites = [
+      { role: "Farmer", site: "Lower field", urgent: state.season === "Spring" || state.season === "Autumn", food: true, cap: 2 },
+      { role: "Fisher", site: "Getaria cove", urgent: state.foodState === "low", food: true, cap: state.network === "herri" ? 1 : 0 },
+      { role: "Builder", site: "Herri timber hall", urgent: false, build: true, cap: state.projectActive ? 2 : 0 },
+      { role: "Herder", site: "Hillside pasture", urgent: false, food: true, cap: 1 },
+      { role: "Miner", site: "Arditurri iron", urgent: false, food: false, cap: state.network === "herri" ? 1 : 0 },
+      { role: "Forestry", site: "Beech woodland", urgent: false, food: false, cap: 1 }
+    ];
+
+    const used = {};
+    const assignments = [];
+
+    // First pass: locked people
+    state.people.forEach((p) => {
+      if (p.lock !== "Auto") {
+        used[p.lock] = (used[p.lock] || 0) + 1;
+        assignments.push({
+          person: p,
+          assigned: p.lock,
+          reason: p.lock === "Unassigned" ? "Locked · Idle by player" : `Locked · ${p.lock} (manual lock respected)`,
+          style: "locked"
+        });
+      }
+    });
+
+    // Second pass: Auto workers using Food-Safe Hybrid Auto
+    state.people.filter((p) => p.lock === "Auto").forEach((p) => {
+      const reachable = (site) => state.network === "herri" || p.residence === "Etxe 1" || site.role !== "Miner";
+      const candidates = sites.filter((s) => s.cap > (used[s.role] || 0) && reachable(s));
+
+      let picked = null;
+      let reason = "Waiting · all local sites staffed";
+      let style = "normal";
+
+      // Tier 1: Food-safety floor or Spring sowing / Autumn harvest
+      const foodUrgent = candidates.find((s) => s.food && (state.foodState === "low" || s.urgent));
+      if (foodUrgent) {
+        picked = foodUrgent;
+        reason = state.foodState === "low"
+          ? `Auto → ${picked.role} · Low food safety guard`
+          : `Auto → ${picked.role} · ${state.season} field priority`;
+        style = "urgent";
+      } else {
+        // Tier 2: Active construction projects
+        const buildSlot = candidates.find((s) => s.build);
+        if (buildSlot) {
+          picked = buildSlot;
+          reason = `Auto → Builder · Active ${picked.site}`;
+        } else if (candidates.length > 0) {
+          // Tier 3: Lowest crowding ratio (occupied / cap)
+          candidates.sort((a, b) => ((used[a.role] || 0) / a.cap) - ((used[b.role] || 0) / b.cap));
+          picked = candidates[0];
+          reason = `Auto → ${picked.role} · ${picked.site} (${state.network === "herri" ? "3 km Herri pool" : "1.5 km Etxe"})`;
+        }
+      }
+
+      if (picked) {
+        used[picked.role] = (used[picked.role] || 0) + 1;
+      }
+      assignments.push({
+        person: p,
+        assigned: picked ? picked.role : "Waiting",
+        reason,
+        style
+      });
+    });
+
+    return assignments;
+  }
+
+  function renderAutoSandbox() {
+    const ctrls = document.getElementById("auto-controls");
+    ctrls.replaceChildren();
+
+    const groups = [
+      ["season", "Season", [["Spring", "Spring"], ["Summer", "Summer"], ["Autumn", "Autumn"], ["Winter", "Winter"]]],
+      ["foodState", "Food Buffer", [["healthy", "Healthy (>1 yr)"], ["low", "Low Food!"]]],
+      ["projectActive", "Active Project", [[true, "Building Herri"], [false, "None"]]],
+      ["network", "Reach Network", [["etxe", "Single Etxe (1.5 km)"], ["herri", "Unified Herri (3 km)"]]]
+    ];
+
+    groups.forEach(([key, title, opts]) => {
+      const box = el("div", "ctrl-box");
+      box.appendChild(el("small", "", title));
+      const row = el("div", "seg-row");
+      opts.forEach(([val, label]) => {
+        const btn = el("button", "seg-btn" + (state[key] === val ? " is-active" : ""), label);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          state[key] = val;
+          renderAutoSandbox();
+        });
+        row.appendChild(btn);
+      });
+      box.appendChild(row);
+      ctrls.appendChild(box);
+    });
+
+    const assignments = solveHybridAuto();
+    const summary = document.getElementById("auto-summary");
+    summary.replaceChildren();
+    const lockedCount = assignments.filter((a) => a.style === "locked").length;
+    const urgentCount = assignments.filter((a) => a.style === "urgent").length;
+    summary.appendChild(
+      el("p", "muted",
+        `Evaluating ${assignments.length} workers (${lockedCount} manually locked, ${urgentCount} food-priority assignments). Notice how no extra management screen is added — each person card simply explains its Auto choice in 1 line.`)
+    );
+
+    const grid = document.getElementById("people-grid");
+    grid.replaceChildren();
+    const lockOptions = ["Auto", "Farmer", "Herder", "Forestry", "Miner", "Smith", "Builder", "Unassigned"];
+    assignments.forEach(({ person, assigned, reason, style }) => {
+      const card = el("div", "person-card");
+      const top = el("div", "person-top");
+      top.append(
+        el("strong", "", `${person.name} (${person.age}) · ${person.residence}`),
+        el("span", "badge " + (style === "locked" ? "is-lock" : style === "urgent" ? "is-warn" : "is-green"), assigned)
+      );
+      const pill = el("div", "reason-pill" + (style === "locked" ? " is-locked" : style === "urgent" ? " is-urgent" : ""), reason);
+
+      const lockRow = el("div", "lock-row");
+      lockRow.appendChild(el("small", "", "Assignment:"));
+      const sel = el("select");
+      lockOptions.forEach((opt) => {
+        const o = el("option", "", opt === "Auto" ? "Auto (Hybrid)" : "Lock: " + opt);
+        o.value = opt;
+        if (person.lock === opt) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener("change", () => {
+        person.lock = sel.value;
+        renderAutoSandbox();
+      });
+      lockRow.appendChild(sel);
+
+      card.append(top, pill, lockRow);
+      grid.appendChild(card);
+    });
+  }
+
+  renderJobs();
+  renderToolsSim();
+  renderAutoSandbox();
+})();
+</script>
+</body>
+</html>
