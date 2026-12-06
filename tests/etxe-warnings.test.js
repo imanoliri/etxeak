@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
 import { createGame } from "../src/simulation.js";
-import { getEtxeWarningState } from "../src/households.js";
+import { formatNoHeirSummary, getEtxeWarningState, getUpcomingMaleHeirs } from "../src/households.js";
 
 test("getEtxeWarningState distinguishes healthy, one-head, no-successor, combined, and unopened cases", () => {
   // 1. Healthy: active couple and eligible unmarried working-age male (p3 age 15)
@@ -28,16 +28,63 @@ test("getEtxeWarningState distinguishes healthy, one-head, no-successor, combine
   assert.equal(oneHead.badges.length, 1);
   assert.equal(oneHead.badges[0].kind, "missing-heads");
 
-  // 3. No-successor: active couple intact, no eligible unmarried working-age male
+  // 3. No-successor: active couple intact, no eligible unmarried working-age male (2 boys coming: p5 age 9 -> 3y, p7 age 3 -> 9y)
   const noSuccessorState = createGame(STARTING_SCENARIOS[0]);
   noSuccessorState.people.find((p) => p.id === "p3").alive = false;
   const noSuccessor = getEtxeWarningState(noSuccessorState, "etxe-1");
   assert.equal(noSuccessor.hasWarning, true);
   assert.equal(noSuccessor.missingHeads, false);
   assert.equal(noSuccessor.missingSuccessor, true);
-  assert.equal(noSuccessor.missingSuccessorLabel, "No eligible successor");
+  assert.equal(noSuccessor.missingSuccessorLabel, "No heir · next in 3y, 9y (2 total)");
+  assert.equal(
+    noSuccessor.missingSuccessorDetail,
+    "No heir available. First two coming in 3 & 9 years (2 coming in total)."
+  );
+  assert.equal(noSuccessor.upcomingHeirsCount, 2);
+  assert.deepEqual(noSuccessor.upcomingFirstTwoYears, [3, 9]);
   assert.equal(noSuccessor.badges.length, 1);
   assert.equal(noSuccessor.badges[0].kind, "missing-successor");
+  assert.equal(noSuccessor.badges[0].tone, "maturing");
+
+  // 3b. 1 upcoming boy, 4 upcoming boys, and 0 upcoming boys
+  noSuccessorState.people.find((p) => p.id === "p7").alive = false;
+  const oneUpcoming = getEtxeWarningState(noSuccessorState, "etxe-1");
+  assert.equal(oneUpcoming.missingSuccessorLabel, "No heir · next in 3y (1 total)");
+  assert.equal(
+    oneUpcoming.missingSuccessorDetail,
+    "No heir available. Next one coming in 3 years (1 coming in total)."
+  );
+
+  noSuccessorState.people.find((p) => p.id === "p5").alive = false;
+  const zeroUpcoming = getEtxeWarningState(noSuccessorState, "etxe-1");
+  assert.equal(zeroUpcoming.missingSuccessorLabel, "No heir available (0 coming)");
+  assert.equal(zeroUpcoming.missingSuccessorDetail, "No heir available. None coming of age yet.");
+  assert.equal(zeroUpcoming.badges[0].tone, "critical");
+
+  const fourBoysState = createGame(STARTING_SCENARIOS[0]);
+  fourBoysState.people = fourBoysState.people.filter((p) => p.role === "head");
+  [11, 8, 5, 2].forEach((age, idx) => {
+    fourBoysState.people.push({
+      id: `boy-${idx}`,
+      givenName: `Mutil${idx}`,
+      surname: "Irizar",
+      surnames: ["Irizar"],
+      sex: "M",
+      age,
+      role: "child",
+      residenceId: "etxe-1",
+      occupation: "Child",
+      alive: true
+    });
+  });
+  const fourUpcoming = getUpcomingMaleHeirs(fourBoysState, "etxe-1");
+  assert.equal(fourUpcoming.total, 4);
+  assert.deepEqual(fourUpcoming.firstTwoYears, [1, 4]);
+  assert.equal(formatNoHeirSummary(fourUpcoming, { compact: true }), "No heir · next in 1y, 4y (4 total)");
+  assert.equal(
+    formatNoHeirSummary(fourUpcoming),
+    "No heir available. First two coming in 1 & 4 years (4 coming in total)."
+  );
 
   // 4. Combined: both heads missing AND no eligible successor -> shows BOTH badges
   const combinedState = createGame(STARTING_SCENARIOS[0]);

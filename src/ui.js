@@ -1103,17 +1103,22 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     ? `<div class="etxe-warning-badges">${warning.badges
         .map(
           (badge) =>
-            `<span class="etxe-warning-pill is-${badge.kind}"><span aria-hidden="true">${badge.icon}</span> ${badge.label}</span>`
+            `<span class="etxe-warning-pill is-${badge.kind}${badge.tone ? ` is-${badge.tone}` : ""}"><span aria-hidden="true">${badge.icon}</span> ${badge.label}</span>`
         )
         .join("")}</div>`
     : "";
+  const calloutCopy = summary?.inheritable
+    ? heirsAvailable > 0
+      ? `${summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`} Arrange inheritance so an heir and wife can carry on the etxe.`
+      : `${summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`} ${warning.missingSuccessorDetail ?? ""}`.trim()
+    : warning.missingSuccessorDetail ?? `${residence.name} currently has no eligible unmarried male successor.`;
   const inheritanceCalloutHtml =
     summary?.inheritable || warning.hasWarning
       ? `<section class="panel-section">
           <div class="inheritance-callout">
             <strong>${summary?.inheritable ? "Succession warning" : "Lineage warning"}</strong>
             ${warningBadgesHtml}
-            <span class="muted">${summary?.inheritable ? (summary.inheritanceReason ?? `${residence.name} no longer has an active father and mother.`) : `${residence.name} currently has no eligible unmarried male successor.`} ${summary?.inheritable && heirsAvailable > 0 ? "Arrange inheritance so an heir and wife can carry on the etxe." : warning.missingSuccessor ? "No eligible unmarried working-age man is available yet." : ""}</span>
+            <span class="muted">${calloutCopy}</span>
             ${summary?.inheritable && heirsAvailable > 0 ? `<button type="button" class="primary wide" data-start-inheritance="${residence.id}">Arrange inheritance</button>` : ""}
           </div>
         </section>`

@@ -61,7 +61,7 @@ function divIcon(kind, className = "", badgeText = "", warningBadges = []) {
       ? `<div class="marker-warnings">${warningBadges
           .map(
             (badge) =>
-              `<span class="marker-warning-badge is-${escapeHtml(badge.kind)}"><span aria-hidden="true">${escapeHtml(badge.icon ?? "⚠")}</span> ${escapeHtml(badge.label)}</span>`
+              `<span class="marker-warning-badge is-${escapeHtml(badge.kind)}${badge.tone ? ` is-${escapeHtml(badge.tone)}` : ""}"><span aria-hidden="true">${escapeHtml(badge.icon ?? "⚠")}</span> ${escapeHtml(badge.label)}</span>`
           )
           .join("")}</div>`
       : "";
@@ -90,7 +90,7 @@ function heraldicMarkerIcon(
       ? `<div class="marker-warnings">${warningBadges
           .map(
             (badge) =>
-              `<span class="marker-warning-badge is-${escapeHtml(badge.kind)}"><span aria-hidden="true">${escapeHtml(badge.icon ?? "⚠")}</span> ${escapeHtml(badge.label)}</span>`
+              `<span class="marker-warning-badge is-${escapeHtml(badge.kind)}${badge.tone ? ` is-${escapeHtml(badge.tone)}` : ""}"><span aria-hidden="true">${escapeHtml(badge.icon ?? "⚠")}</span> ${escapeHtml(badge.label)}</span>`
           )
           .join("")}</div>`
       : "";
@@ -928,7 +928,8 @@ export function renderGameState(mapContext, state, handlers = {}) {
       }),
       zIndexOffset: warning.hasWarning ? 220 : 120
     });
-    const warningPopup = warning.summary ? ` · ⚠ ${escapeHtml(warning.summary)}` : "";
+    const popupDetails = [warning.missingHeadsLabel, warning.missingSuccessorDetail].filter(Boolean).join(" · ");
+    const warningPopup = popupDetails ? ` · ⚠ ${escapeHtml(popupDetails)}` : "";
     marker.bindPopup(
       `<strong>${escapeHtml(residence.name)}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${warningPopup}</span><br><span>${ETXE_WORK_RADIUS_KM} km work radius</span>`
     );

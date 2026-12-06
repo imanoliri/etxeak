@@ -14,12 +14,14 @@ import {
 } from "./commerce.js";
 import {
   establishEtxeWithMarriage,
+  formatNoHeirSummary,
   getBridePaymentQuote,
   getEligibleEtxeFounders,
   getEligibleEtxeHeirs,
   getEtxeWarningState,
   getMarriageCandidate,
   getMarriageOptions,
+  getUpcomingMaleHeirs,
   inheritEtxeWithMarriage,
   isEligibleFoundingSpouse,
   isEtxeInheritable,
@@ -57,21 +59,7 @@ export function ensureProposalState(state) {
 
 export function evaluateSuccessionOutlooks(state) {
   if (!state) return [];
-  const living = getLivingPeople(state);
   const residences = state.residences ?? [];
-  const headIds = new Set(residences.flatMap((entry) => entry.headPersonIds ?? []));
-
-  const youngBoys = living
-    .filter(
-      (person) =>
-        person.sex === "M" &&
-        person.age < WORK_AGE &&
-        person.role !== "head" &&
-        !person.headOfResidenceId &&
-        !person.spouseId &&
-        !headIds.has(person.id)
-    )
-    .sort((a, b) => b.age - a.age || String(a.id).localeCompare(String(b.id)));
 
   return residences.map((residence) => {
     const warning = getEtxeWarningState(state, residence);
@@ -84,6 +72,8 @@ export function evaluateSuccessionOutlooks(state) {
         eligibleNowCount: 0,
         nextCandidate: null,
         yearsUntilReady: null,
+        upcomingCount: 0,
+        firstTwoYears: [],
         summary: "Built, not yet opened."
       };
     }
@@ -98,38 +88,28 @@ export function evaluateSuccessionOutlooks(state) {
         eligibleNowCount: heirs.length,
         nextCandidate: { id: heirs[0].id, name: `${heirs[0].givenName} ${heirs[0].surname}`, age: heirs[0].age },
         yearsUntilReady: 0,
+        upcomingCount: 0,
+        firstTwoYears: [],
         summary: warning.missingHeads
           ? `Provisional: ${heirs[0].givenName} ${heirs[0].surname} can inherit now.`
           : `Provisional: ${heirs.length} eligible successor${heirs.length === 1 ? "" : "s"} ready.`
       };
     }
 
-    const headAndPastIds = new Set([
-      ...(residence.headPersonIds ?? []),
-      ...(residence.pastHeadCouples ?? []).flatMap((couple) => couple.headPersonIds ?? [])
-    ]);
-    const prioritizedBoys = [...youngBoys].sort((a, b) => {
-      const tier = (boy) =>
-        boy.parentIds?.some((id) => headAndPastIds.has(id))
-          ? 0
-          : boy.residenceId === residence.id
-            ? 1
-            : 2;
-      return tier(a) - tier(b) || b.age - a.age || String(a.id).localeCompare(String(b.id));
-    });
-
-    if (prioritizedBoys.length > 0) {
-      const boy = prioritizedBoys[0];
-      const yearsUntilReady = Math.max(1, WORK_AGE - boy.age);
+    const upcoming = getUpcomingMaleHeirs(state, residence);
+    if (upcoming.total > 0) {
+      const boy = upcoming.upcoming[0];
       return {
         residenceId: residence.id,
         residenceName: residence.name,
         status: "maturing",
         warning,
         eligibleNowCount: 0,
-        nextCandidate: { id: boy.id, name: `${boy.givenName} ${boy.surname}`, age: boy.age },
-        yearsUntilReady,
-        summary: `Provisional: ${boy.givenName} (age ${boy.age}) not yet working age — ready in ${yearsUntilReady} yr${yearsUntilReady === 1 ? "" : "s"}.`
+        nextCandidate: { id: boy.id, name: boy.name, age: boy.age },
+        yearsUntilReady: upcoming.firstTwoYears[0],
+        upcomingCount: upcoming.total,
+        firstTwoYears: upcoming.firstTwoYears,
+        summary: formatNoHeirSummary(upcoming)
       };
     }
 
@@ -141,7 +121,9 @@ export function evaluateSuccessionOutlooks(state) {
       eligibleNowCount: 0,
       nextCandidate: null,
       yearsUntilReady: null,
-      summary: "Provisional: no known male successor candidate."
+      upcomingCount: 0,
+      firstTwoYears: [],
+      summary: formatNoHeirSummary(upcoming)
     };
   });
 }
@@ -231,7 +213,7 @@ export function refreshProposalTerms(state, proposal, partnerScenarios = []) {
     }
 
     if (!heir) {
-      unmet.push("No eligible unmarried working-age male heir is available yet.");
+      unmet.push(formatNoHeirSummary(getUpcomingMaleHeirs(state, residence)));
     }
     if (!inheritableNow && proposal.proactive) {
       unmet.push(`${residence.name} still has active parents; succession is a proactive plan until handover is needed.`);
