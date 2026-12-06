@@ -7,6 +7,22 @@ const ETXE_CENTER_OFFSET = [0, 0];
 const WORKSITE_CENTER_OFFSET = [-4, -4];
 export const ETXE_REVOLVER_RADIUS_PX = 31;
 export const ETXE_OUTER_RADIUS_PX = 50;
+export const MARKER_FULL_SCALE_ZOOM = 13;
+export const MIN_MARKER_SCALE = 0.44;
+export const MARKER_SCALE_STEP_PER_ZOOM = 0.14;
+
+/**
+ * Compute uniform visual scale factor for map markers by Leaflet zoom level.
+ * Preserves full screen-pixel marker sizes at zoom >= 13 and shrinks smoothly on zoom-out.
+ */
+export function computeMarkerScaleForZoom(zoom) {
+  const numericZoom = Number(zoom);
+  if (!Number.isFinite(numericZoom) || numericZoom >= MARKER_FULL_SCALE_ZOOM) {
+    return 1;
+  }
+  const scaled = 1 - (MARKER_FULL_SCALE_ZOOM - numericZoom) * MARKER_SCALE_STEP_PER_ZOOM;
+  return Math.round(Math.max(MIN_MARKER_SCALE, Math.min(1, scaled)) * 1000) / 1000;
+}
 
 // Clock-ordered 45-degree chambers around the etxe, filling the bottom 6:00 slot (by the capacity pill) last.
 const ETXE_REVOLVER_ANGLES = [
