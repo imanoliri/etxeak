@@ -96,6 +96,7 @@
     <nav id="action-dock" class="action-dock is-hidden" aria-label="Game actions">
       <button id="family-button" type="button">Family</button>
       <button id="build-button" type="button">Build</button>
+      <button id="voyages-button" class="is-hidden" type="button">Voyages</button>
       <button id="commerce-button" class="commerce-action" type="button" aria-label="Commerce" title="Commerce" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13m0 0-3-3m3 3-3 3M20 17H7m0 0 3-3m-3 3 3 3"/></svg>
       </button>
@@ -144,6 +145,15 @@
         <h2 id="summary-title">Spring 1100</h2>
         <div id="summary-content" class="summary-content"></div>
         <button id="close-summary" class="primary wide" type="button">Continue</button>
+      </div>
+    </section>
+
+    <section id="victory-overlay" class="summary-overlay is-hidden" aria-live="polite">
+      <div class="summary-card">
+        <p class="eyebrow">ERA 4 · DYNASTY VICTORY</p>
+        <h2 id="victory-title">Americas Reached</h2>
+        <div id="victory-content" class="summary-content"></div>
+        <button id="keep-playing-button" class="primary wide" type="button">Keep Playing (Unlock Terra Nova &amp; Circumnavigation)</button>
       </div>
     </section>
 

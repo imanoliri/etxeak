@@ -3,6 +3,7 @@ import { ensureToolState } from "./tools.js";
 import { ensureChronicleState } from "./chronicles.js";
 import { ensureProposalState } from "./proposals.js";
 import { ensureHeraldryState, isValidHeraldry } from "./heraldry.js";
+import { ensureMaritimeState } from "./maritime.js";
 
 export const SAVE_FORMAT = "etxeak-save";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -307,6 +308,7 @@ export function parseAndValidateSave(rawInput) {
   cloned.counters.road ??= cloned.roads.length + 1;
   ensureLivestockState(cloned);
   ensureToolState(cloned);
+  ensureMaritimeState(cloned);
   ensureChronicleState(cloned);
   ensureProposalState(cloned);
   ensureHeraldryState(cloned);

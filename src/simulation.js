@@ -1,6 +1,7 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
 import { checkEraTransition, getEraInfo, isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
 import { ensureToolState, resolveSmithyWork, useToolBonus } from "./tools.js";
+import { ensureMaritimeState, resolveExpeditionsSeason } from "./maritime.js";
 import {
   HERRI_CAPACITY,
   HERRI_HOUSEHOLD_CAP,
@@ -216,6 +217,7 @@ export function createGame(scenario, options = {}) {
 
   ensureLivestockState(state);
   ensureToolState(state);
+  ensureMaritimeState(state);
 
   state.people
     .filter((person) => person.role === "head")
@@ -953,6 +955,14 @@ export function advanceSeason(state, options = {}) {
       });
     }
   });
+  const expeditionResult = resolveExpeditionsSeason(state, messages, (text) => {
+    recordChronicleEvent(state, {
+      category: "trade",
+      year: state.date.year,
+      seasonIndex: state.date.seasonIndex,
+      text
+    });
+  });
   syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
 
   if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
@@ -969,7 +979,8 @@ export function advanceSeason(state, options = {}) {
     year: completedYear,
     messages,
     resourceDeltas,
-    activities
+    activities,
+    victoryTriggered: expeditionResult.victoryTriggered
   };
 
   state.history.push(
@@ -982,6 +993,7 @@ export function advanceSeason(state, options = {}) {
 function captureHudResources(state) {
   ensureLivestockState(state);
   ensureToolState(state);
+  ensureMaritimeState(state);
   return {
     food: state.stores.food,
     wood: state.stores.wood,
@@ -990,6 +1002,7 @@ function captureHudResources(state) {
     iron: Math.max(0, Math.trunc(state.stores?.iron ?? 0)),
     tools: Math.max(0, Math.trunc(state.stores?.tools ?? 0)),
     gold: Math.max(0, Math.trunc(state.stores?.gold ?? 0)),
+    renown: Math.max(0, Math.trunc(state.stores?.renown ?? 0)),
     people: getPopulation(state),
     etxeak: state.residences.length
   };
