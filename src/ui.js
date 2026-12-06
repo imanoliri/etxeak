@@ -31,6 +31,7 @@ import {
   hasUnlockedAmericas
 } from "./maritime.js";
 import { getGiftPreview } from "./renown.js";
+import { computeDefenderLossFraction, getDefenseReadiness } from "./invasions.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
@@ -124,6 +125,7 @@ const els = {
   victoryContent: document.querySelector("#victory-content"),
   keepPlayingButton: document.querySelector("#keep-playing-button"),
   proposalBanner: document.querySelector("#proposal-banner"),
+  invasionBanner: document.querySelector("#invasion-banner"),
   placementBanner: document.querySelector("#placement-banner"),
   placementText: document.querySelector("#placement-text"),
   reselectRoadStart: document.querySelector("#reselect-road-start"),
@@ -418,6 +420,7 @@ export function renderHud(state, seasonSummary = null, options = {}) {
   renderHeirWarningBanner(state);
   renderSeasonFeedback(seasonSummary);
   renderProposalBanner(state, options.proposalHandlers);
+  renderInvasionBanner(state, options.invasionHandlers);
   els.slaughterButton.classList.toggle("is-hidden", getCurrentSeason(state) !== "Autumn");
   els.voyagesButton?.classList.toggle("is-hidden", !isFeatureUnlocked(state, "ships"));
 }
@@ -2763,6 +2766,75 @@ export function showVictoryModal(state) {
 
 export function hideVictoryModal() {
   els.victoryOverlay?.classList.add("is-hidden");
+}
+
+export function renderInvasionBanner(state, handlers = {}) {
+  if (!els.invasionBanner) return;
+  const active = state?.invasions?.active;
+  if (!active) {
+    els.invasionBanner.classList.add("is-hidden");
+    els.invasionBanner.innerHTML = "";
+    return;
+  }
+  const readiness = getDefenseReadiness(state);
+  els.invasionBanner.innerHTML = `
+    <span><strong>⚔️ ${escapeSvgText(active.label)}:</strong> ${active.attackerCount} attackers vs ${readiness.totalDefenders} defenders (${active.targetName}) · <strong>${active.seasonsRemaining} season${active.seasonsRemaining === 1 ? "" : "s"} left</strong></span>
+    <button id="open-defense-button" class="primary" type="button">Prepare Defense</button>
+  `;
+  els.invasionBanner.querySelector("#open-defense-button")?.addEventListener("click", () => {
+    handlers.onOpenDefense?.();
+  });
+  els.invasionBanner.classList.remove("is-hidden");
+}
+
+export function openDefensePanel(state, partners = [], handlers = {}) {
+  setMarriagePanelMode(false);
+  const readiness = getDefenseReadiness(state);
+  const active = readiness.active;
+  els.panelKicker.textContent = "ERA 3-4 · DEFENSE";
+  els.panelTitle.textContent = active ? active.label : "Defense & Militia";
+
+  const lossPct = Math.round(readiness.projectedDefenderLossFraction * 100);
+  const example1to1 = Math.round(computeDefenderLossFraction(4, 4) * 100);
+  const example2to1 = Math.round(computeDefenderLossFraction(8, 4) * 100);
+
+  const aidHtml = active
+    ? (partners ?? [])
+        .filter((partner) => partner && partner.id !== state.scenarioId)
+        .map((partner) => {
+          const tradeYears = state.commerce?.tradeYearsByPartner?.[partner.id] ?? 0;
+          const pledged = active.neighborAidFamilies.includes(partner.id);
+          return `<button type="button" class="wife-option-card${pledged || tradeYears < 1 ? " is-unaffordable" : ""}" data-aid-partner="${partner.id}" ${pledged || tradeYears < 1 ? "disabled" : ""}>
+            <div class="wife-option-top"><strong>${escapeSvgText(partner.familyName)}</strong><span class="marriage-value-badge">${pledged ? "Pledged" : "+2 aid"}</span></div>
+            <span class="wife-family-meta">${tradeYears >= 1 ? `${tradeYears} trade yr(s)` : "Need 1 trade year first"}</span>
+          </button>`;
+        })
+        .join("")
+    : "";
+
+  els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <p class="muted">${active ? `Hostile force: <strong>${active.attackerCount} raiders</strong> marching on ${escapeSvgText(active.targetName)} (${active.seasonsRemaining} season(s) countdown).` : "No active invasion spotted."}</p>
+      <p class="muted">Defenders: <strong>${readiness.soldierCount} Soldiers</strong> + <strong>${readiness.neighborAidCount} Allies</strong> = <strong>${readiness.totalDefenders}</strong> · Projected loss: <strong>${lossPct}%</strong></p>
+      <p class="muted">Nonlinear Lanchester law: 1:1 costs ~${example1to1}% mutual casualties; 2:1 wipes invaders at ~${example2to1}% defender loss.</p>
+    </section>
+    <section class="panel-section">
+      <h3>Muster Militia</h3>
+      <p class="muted">${readiness.eligibleMilitiaCandidates.length} eligible non-head working-age adults can temporarily muster as Soldiers and return afterward.</p>
+      <button id="mobilize-militia-button" class="primary wide" type="button" ${readiness.eligibleMilitiaCandidates.length > 0 ? "" : "disabled"}>Muster Militia (+${readiness.eligibleMilitiaCandidates.length} Soldiers)</button>
+    </section>
+    ${active ? `<section class="panel-section"><h3>Request Neighbor Defense Aid</h3><div class="hiri-policy-list">${aidHtml}</div></section>` : ""}
+  `;
+
+  els.panelContent.querySelector("#mobilize-militia-button")?.addEventListener("click", () => {
+    handlers.onMobilizeMilitia?.();
+  });
+  els.panelContent.querySelectorAll("[data-aid-partner]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onRequestNeighborAid?.(button.dataset.aidPartner);
+    });
+  });
+  els.sidePanel.classList.remove("is-hidden");
 }
 
 export function openVoyagesPanel(state, handlers = {}) {

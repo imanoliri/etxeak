@@ -1,6 +1,6 @@
 # Future
 
-This document contains ideas deliberately **outside MVP-0: One House**. Items here are not commitments and should not be implemented merely because they are listed.
+This document collects ideas outside the shipped **MVP-0 (One House)** and **MVP-1 (Four Historical Eras `1100–1600`)** baselines. Items here are not commitments and should not be implemented merely because they are listed. Note: ironworking/tools (`#15`), fisheries (`#75`), rural Herriak & Ports (`#14`), Hiri charter towns & Gold (`#53`), oceanic expeditions & shipbuilding (`#13`), capped diplomatic gifts & historical monuments (`#71`), and frontier invasions (`#17`) have shipped in MVP-1; deeper multi-family negotiation, feudal lordship, price-driven markets, and extra Basque regions remain future candidates.
 
 ## Next milestone: fuller Urumea family world
 

@@ -4,6 +4,7 @@ import { getPartnerFamily } from "./neighbors.js";
 import { toggleHiriPolicy } from "./settlements.js";
 import { buildShip, continueAfterVictory, launchExpedition } from "./maritime.js";
 import { sendGiftToFamily } from "./renown.js";
+import { mobilizeMilitia, requestNeighborDefenseAid } from "./invasions.js";
 import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
 import { clearAutosave, inspectAutosave, loadAutosave, saveAutosave } from "./autosave.js";
 import { tradeWithFamily } from "./commerce.js";
@@ -67,6 +68,7 @@ import {
   openChronicleModal,
   openCommercePanel,
   openBuildPanel,
+  openDefensePanel,
   openFamilyPanel,
   openFindPanel,
   openHeirStatusPanel,
@@ -122,6 +124,7 @@ let openFindPanelId = null;
 let proposalsPanelOpen = false;
 let heirPanelOpen = false;
 let voyagesPanelOpen = false;
+let defensePanelOpen = false;
 let pendingDemolitionTarget = null;
 let chronicleOpen = false;
 let chronicleFilters = { personId: "all", categoryGroup: "all" };
@@ -155,7 +158,8 @@ function renderHudState() {
   if (!state) return;
   renderHud(state, lastSeasonSummary, {
     activeResourceKey: familyPanelOpen ? "people" : openResourcePanelKey,
-    proposalHandlers
+    proposalHandlers,
+    invasionHandlers
   });
 }
 
@@ -164,6 +168,7 @@ function openFamilyView() {
   proposalsPanelOpen = false;
   heirPanelOpen = false;
   voyagesPanelOpen = false;
+  defensePanelOpen = false;
   openFindPanelId = null;
   openResidencePanelId = null;
   openPersonPanelId = null;
@@ -298,6 +303,7 @@ bindStaticActions({
     proposalsPanelOpen = false;
     heirPanelOpen = false;
     voyagesPanelOpen = false;
+    defensePanelOpen = false;
     pendingDemolitionTarget = null;
     clearRemovalHighlight(mapContext);
     if (pendingEtxeOpening) {
@@ -341,6 +347,7 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
   proposalsPanelOpen = false;
   heirPanelOpen = false;
   voyagesPanelOpen = false;
+  defensePanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -445,6 +452,7 @@ function startScenario(scenarioId) {
   proposalsPanelOpen = false;
   heirPanelOpen = false;
   voyagesPanelOpen = false;
+  defensePanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -534,6 +542,8 @@ function refresh() {
     openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
   } else if (voyagesPanelOpen) {
     openVoyagesPanel(state, voyageHandlers);
+  } else if (defensePanelOpen) {
+    openDefensePanel(state, getPartnerFamilies(), invasionHandlers);
   } else if (heirPanelOpen) {
     openHeirStatusPanel(state, { onOpenPerson: resourceHandlers.onOpenPerson });
   } else if (openPersonPanelId) {
@@ -1261,6 +1271,7 @@ function toggleCommerce() {
   proposalsPanelOpen = false;
   heirPanelOpen = false;
   voyagesPanelOpen = false;
+  defensePanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   if (commerceMode) {
@@ -1395,6 +1406,7 @@ function handleExitToMenu() {
   proposalsPanelOpen = false;
   heirPanelOpen = false;
   voyagesPanelOpen = false;
+  defensePanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -1435,6 +1447,7 @@ function handleNewGameFromPanel() {
   proposalsPanelOpen = false;
   heirPanelOpen = false;
   voyagesPanelOpen = false;
+  defensePanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   chronicleOpen = false;
@@ -1459,6 +1472,7 @@ function handleOpenSave() {
   proposalsPanelOpen = false;
   heirPanelOpen = false;
   voyagesPanelOpen = false;
+  defensePanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   clearExternalFamilyMode();
@@ -1539,6 +1553,43 @@ function handleNextSeason() {
 
   if (wasRunning) resetAutoplayCountdown();
 }
+
+const invasionHandlers = {
+  onOpenDefense() {
+    if (!state) return;
+    familyPanelOpen = false;
+    proposalsPanelOpen = false;
+    voyagesPanelOpen = false;
+    heirPanelOpen = false;
+    openResidencePanelId = null;
+    openPersonPanelId = null;
+    openResourcePanelKey = null;
+    defensePanelOpen = true;
+    openDefensePanel(state, getPartnerFamilies(), invasionHandlers);
+    renderHudState();
+  },
+  onMobilizeMilitia() {
+    if (!state) return;
+    const result = mobilizeMilitia(state);
+    showToast(result.message);
+    if (result.ok) {
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onRequestNeighborAid(partnerId) {
+    if (!state) return;
+    const partner = getPartnerFamily(state, partnerId, STARTING_SCENARIOS);
+    const result = requestNeighborDefenseAid(state, partner);
+    showToast(result.message);
+    if (result.ok) {
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  }
+};
 
 const voyageHandlers = {
   onBuildShip(classId) {

@@ -7,6 +7,7 @@ import {
   ensureRenownState,
   resolveAnnualMonumentRenown
 } from "./renown.js";
+import { ensureInvasionState, resolveInvasionSeason } from "./invasions.js";
 import {
   HERRI_CAPACITY,
   HERRI_HOUSEHOLD_CAP,
@@ -233,6 +234,7 @@ export function createGame(scenario, options = {}) {
   ensureToolState(state);
   ensureMaritimeState(state);
   ensureRenownState(state);
+  ensureInvasionState(state);
 
   state.people
     .filter((person) => person.role === "head")
@@ -1028,6 +1030,17 @@ export function advanceSeason(state, options = {}) {
       text
     });
   });
+  const invasionResult = resolveInvasionSeason(state, messages, {
+    allowRandomInvasion: options.allowRandomInvasion !== false,
+    onEvent(text) {
+      recordChronicleEvent(state, {
+        category: "household",
+        year: state.date.year,
+        seasonIndex: state.date.seasonIndex,
+        text
+      });
+    }
+  });
   syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
 
   if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
@@ -1045,7 +1058,8 @@ export function advanceSeason(state, options = {}) {
     messages,
     resourceDeltas,
     activities,
-    victoryTriggered: expeditionResult.victoryTriggered
+    victoryTriggered: expeditionResult.victoryTriggered,
+    invasionBattle: invasionResult.battle
   };
 
   state.history.push(
@@ -1060,6 +1074,7 @@ function captureHudResources(state) {
   ensureToolState(state);
   ensureMaritimeState(state);
   ensureRenownState(state);
+  ensureInvasionState(state);
   return {
     food: state.stores.food,
     wood: state.stores.wood,
