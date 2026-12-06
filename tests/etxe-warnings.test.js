@@ -86,5 +86,31 @@ test("etxe map markers are enlarged separately from assets and render warning ba
   assert.match(mapJs, /iconAnchor:\s*muted\s*\?\s*\[17,\s*17\]\s*:\s*\[19,\s*19\]/);
   assert.match(mapJs, /mapContext\.findsLayer\.clearLayers\(\)/);
   assert.match(mapJs, /mapContext\.onSelectFind/);
-  assert.match(mapJs, /gold:\s*"🪙"/);
+  assert.match(mapJs, /gold:\s*"💰"/);
+});
+
+test("browser QA fixes prevent reload TDZ crash, HUD overlap, tofu emojis, road hover/panel bugs, and out-of-view partners", () => {
+  const repoRoot = process.cwd();
+  const mainJs = fs.readFileSync(path.join(repoRoot, "src", "main.js"), "utf8");
+  const mapJs = fs.readFileSync(path.join(repoRoot, "src", "map.js"), "utf8");
+  const uiJs = fs.readFileSync(path.join(repoRoot, "src", "ui.js"), "utf8");
+  const stylesCss = fs.readFileSync(path.join(repoRoot, "styles.css"), "utf8");
+
+  const initCallIdx = mainJs.lastIndexOf("initApp();");
+  const lastHandlerIdx = mainJs.lastIndexOf("Handlers =");
+  assert.ok(initCallIdx > lastHandlerIdx && lastHandlerIdx !== -1, "initApp() must run after all *Handlers declarations");
+
+  const roadBranch = uiJs.match(/if \(type === "road"\) \{[\s\S]*?return;\s*\}/)?.[0] ?? "";
+  assert.match(roadBranch, /closePanel\(\)/, "Road placement must close side panel like other build modes");
+
+  assert.match(mapJs, /showCommercePartners[\s\S]*?fitCoordsInView\(/);
+  assert.match(mapJs, /showMarriagePartners[\s\S]*?fitCoordsInView\(/);
+  assert.match(stylesCss, /\.game-shell:has\(\.side-panel:not\(\.is-hidden\)\) \.top-hud-stack/);
+  assert.match(uiJs, /getResourceLabel\(resource\).*state\.stores\[resource\]/);
+
+  for (const name of fs.readdirSync(path.join(repoRoot, "src"))) {
+    if (!name.endsWith(".js")) continue;
+    const text = fs.readFileSync(path.join(repoRoot, "src", name), "utf8");
+    assert.equal(/[🪵🪨🪙]/.test(text), false, `${name} must not contain Windows tofu emojis`);
+  }
 });

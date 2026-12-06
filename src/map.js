@@ -22,10 +22,10 @@ const markerKinds = {
 
 const RESOURCE_EMOJI = {
   food: "🌾",
-  wood: "🪵",
-  stone: "🪨",
+  wood: "🌲",
+  stone: "⛰️",
   livestock: "🐑",
-  gold: "🪙"
+  gold: "💰"
 };
 
 
@@ -412,7 +412,8 @@ export function updateRoadHoverPreview(mapContext, startCoords, hoverCoords, sta
     weight: 5,
     opacity: 0.9,
     dashArray: "7 6",
-    interactive: false
+    interactive: false,
+    className: "road-hover-preview"
   }).addTo(mapContext.placementLayer);
 }
 
@@ -477,31 +478,34 @@ export function showPlacementTerrain(mapContext, type, state, options = {}) {
 
         const site = evaluateBuildSite(type, coords, state.date.year);
         const land = site.geography ?? getGeographyAt(coords, state.date.year);
+        const isRoadStep2 = type === "road" && Boolean(options.roadStart);
         const rectangle = window.L.rectangle(
           [[latitude, longitude], [latitude + latitudeStep, longitude + longitudeStep]],
           {
             stroke: false,
             fillColor: site.valid ? "#4b9b5d" : "#b5433f",
             fillOpacity: site.valid ? 0.34 : 0.24,
-            interactive: true,
+            interactive: !isRoadStep2,
             bubblingMouseEvents: true
           }
         );
-        const siteName =
-          land.forestZone?.name ?? land.pastureZone?.name ?? land.mineralDeposit?.name ?? land.portSite?.name ?? "";
-        const siteLabel = siteName ? ` · ${siteName}` : "";
-        const needsLocalEtxeNote =
-          site.valid &&
-          ["field", "pasture", "forest", "mine"].includes(type) &&
-          !(state?.residences ?? []).some(
-            (residence) =>
-              window.L.latLng(coords).distanceTo(window.L.latLng(residence.coords)) <= ETXE_WORK_RADIUS_KM * 1000
-          )
-            ? `<br><em>Note: outside ${ETXE_WORK_RADIUS_KM} km of any etxe — build an etxe nearby so workers can work here.</em>`
-            : "";
-        rectangle.bindTooltip(
-          `${site.valid ? "Suitable" : "Unsuitable"} · ${land.terrain} (${land.soil})${siteLabel} · ${land.elevationM ?? "?"} m · slope ${land.slopePercent ?? "?"}%<br>${site.reason}${needsLocalEtxeNote}`
-        );
+        if (!isRoadStep2) {
+          const siteName =
+            land.forestZone?.name ?? land.pastureZone?.name ?? land.mineralDeposit?.name ?? land.portSite?.name ?? "";
+          const siteLabel = siteName ? ` · ${siteName}` : "";
+          const needsLocalEtxeNote =
+            site.valid &&
+            ["field", "pasture", "forest", "mine"].includes(type) &&
+            !(state?.residences ?? []).some(
+              (residence) =>
+                window.L.latLng(coords).distanceTo(window.L.latLng(residence.coords)) <= ETXE_WORK_RADIUS_KM * 1000
+            )
+              ? `<br><em>Note: outside ${ETXE_WORK_RADIUS_KM} km of any etxe — build an etxe nearby so workers can work here.</em>`
+              : "";
+          rectangle.bindTooltip(
+            `${site.valid ? "Suitable" : "Unsuitable"} · ${land.terrain} (${land.soil})${siteLabel} · ${land.elevationM ?? "?"} m · slope ${land.slopePercent ?? "?"}%<br>${site.reason}${needsLocalEtxeNote}`
+          );
+        }
         rectangle.addTo(mapContext.placementLayer);
       }
     }
@@ -590,11 +594,31 @@ export function clearScenarioPreviews(mapContext) {
   mapContext.previewLayer.clearLayers();
 }
 
+function fitCoordsInView(mapContext, coordsList, { rightPadding = 28, maxZoom = 11.5 } = {}) {
+  const valid = (coordsList ?? []).filter(
+    (entry) => Array.isArray(entry) && entry.length >= 2 && Number.isFinite(entry[0]) && Number.isFinite(entry[1])
+  );
+  if (valid.length === 0 || !mapContext?.map?.fitBounds) return;
+  const bounds = window.L.latLngBounds(valid);
+  mapContext.map.fitBounds(bounds, {
+    paddingTopLeft: [28, 128],
+    paddingBottomRight: [rightPadding, 86],
+    maxZoom,
+    animate: true,
+    duration: 0.45
+  });
+}
+
 export function showCommercePartners(mapContext, scenarios, activeScenarioId, state, onChoose) {
   mapContext.commerceLayer.clearLayers();
 
   const partners = scenarios.filter((scenario) => scenario.id !== activeScenarioId);
+  const frameCoords = [];
+  if (Array.isArray(state?.residences?.[0]?.coords)) {
+    frameCoords.push(state.residences[0].coords);
+  }
   for (const scenario of partners) {
+    if (Array.isArray(scenario.center)) frameCoords.push(scenario.center);
     const produced = getScenarioProducedResources(scenario);
     const distanceKm = getTradeDistanceKm(state, scenario);
     const marker = window.L.marker(scenario.center, {
@@ -610,6 +634,7 @@ export function showCommercePartners(mapContext, scenarios, activeScenarioId, st
     marker.on("click", () => onChoose?.(scenario.id));
     marker.addTo(mapContext.commerceLayer);
   }
+  fitCoordsInView(mapContext, frameCoords, { rightPadding: 32, maxZoom: 11.5 });
 }
 
 export function closeMapPopups(mapContext) {
@@ -621,12 +646,17 @@ export function showMarriagePartners(
   marriageOptions,
   state,
   onChoose,
-  { selectedScenarioId = null } = {}
+  { selectedScenarioId = null, fitView = false } = {}
 ) {
   mapContext.commerceLayer.clearLayers();
 
+  const frameCoords = [];
+  if (Array.isArray(state?.residences?.[0]?.coords)) {
+    frameCoords.push(state.residences[0].coords);
+  }
   for (const option of marriageOptions ?? []) {
     const { partner, candidate, requiredValue } = option;
+    if (Array.isArray(partner?.center)) frameCoords.push(partner.center);
     const isSelected = partner.id === selectedScenarioId;
 
     const marker = window.L.marker(partner.center, {
@@ -651,6 +681,12 @@ export function showMarriagePartners(
     });
     pillMarker.on("click", () => onChoose?.(partner.id));
     pillMarker.addTo(mapContext.commerceLayer);
+  }
+  if (fitView) {
+    fitCoordsInView(mapContext, frameCoords, {
+      rightPadding: typeof window !== "undefined" && window.innerWidth > 700 ? 420 : 28,
+      maxZoom: 11.5
+    });
   }
 }
 

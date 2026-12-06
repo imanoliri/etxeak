@@ -2124,6 +2124,7 @@ select {
   gap: 5px;
   width: min(640px, calc(100vw - 20px));
   pointer-events: none;
+  transition: left 0.16s ease, width 0.16s ease;
 }
 
 .top-hud-stack > * {
@@ -2233,6 +2234,24 @@ select {
   transform: none;
   width: auto;
   max-width: 100%;
+}
+
+.placement-banner button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (min-width: 701px) and (max-width: 1499px) {
+  .game-shell:has(.side-panel:not(.is-hidden)) .top-hud-stack {
+    left: calc((100vw - 402px) / 2);
+    width: min(640px, calc(100vw - 426px));
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1220px) {
+  .game-shell:has(.side-panel:not(.is-hidden)) .top-hud-stack {
+    top: max(58px, calc(env(safe-area-inset-top) + 54px));
+  }
 }
 
 .leaflet-top.leaflet-right {

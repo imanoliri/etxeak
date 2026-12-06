@@ -18,7 +18,7 @@ export const FIND_TYPES = Object.freeze({
     label: "Fallen timber",
     resource: "wood",
     amount: 8,
-    icon: "🪵",
+    icon: "🌲",
     description: "Wind-felled oak and beech trunks waiting to be dragged home."
   },
   "stone-pocket": {
@@ -26,7 +26,7 @@ export const FIND_TYPES = Object.freeze({
     label: "Stone pocket",
     resource: "stone",
     amount: 6,
-    icon: "🪨",
+    icon: "⛰️",
     description: "Loose dressed-grade hillside stones rather than a permanent quarry."
   },
   "wild-herd": {
