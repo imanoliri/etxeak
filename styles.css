@@ -3152,6 +3152,10 @@ iframe[title="Powered by Netlify"] {
   background: #9b6b1f;
 }
 
+.build-tile-icon[data-build-kind="monument"] {
+  background: #7c4d8b;
+}
+
 .hiri-policy-list {
   display: grid;
   gap: 8px;

@@ -3,6 +3,7 @@ import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
 import { toggleHiriPolicy } from "./settlements.js";
 import { buildShip, continueAfterVictory, launchExpedition } from "./maritime.js";
+import { sendGiftToFamily } from "./renown.js";
 import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
 import { clearAutosave, inspectAutosave, loadAutosave, saveAutosave } from "./autosave.js";
 import { tradeWithFamily } from "./commerce.js";
@@ -1304,7 +1305,8 @@ function openTradePartner(scenarioId) {
     partner,
     {
       onTrade: handleTrade,
-      onSelectionChange: handleCommerceSelectionChange
+      onSelectionChange: handleCommerceSelectionChange,
+      onSendGift: handleSendGift
     },
     commerceSelection
   );
@@ -1312,6 +1314,29 @@ function openTradePartner(scenarioId) {
 
 function handleCommerceSelectionChange(giveResource, receiveResource, amount = 1) {
   commerceSelection = { giveResource, receiveResource, amount };
+}
+
+function handleSendGift(scenarioId) {
+  if (!state) return;
+  const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
+  if (!partner || partner.id === state.scenarioId) return;
+  const result = sendGiftToFamily(state, partner);
+  showToast(result.message);
+  if (result.ok) {
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
+    openCommercePanel(
+      state,
+      partner,
+      {
+        onTrade: handleTrade,
+        onSelectionChange: handleCommerceSelectionChange,
+        onSendGift: handleSendGift
+      },
+      commerceSelection
+    );
+  }
 }
 
 function handleTrade(scenarioId, giveResource, receiveResource, amount = 1) {
@@ -1332,7 +1357,8 @@ function handleTrade(scenarioId, giveResource, receiveResource, amount = 1) {
     partner,
     {
       onTrade: handleTrade,
-      onSelectionChange: handleCommerceSelectionChange
+      onSelectionChange: handleCommerceSelectionChange,
+      onSendGift: handleSendGift
     },
     commerceSelection
   );

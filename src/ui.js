@@ -30,6 +30,7 @@ import {
   getCharteredPorts,
   hasUnlockedAmericas
 } from "./maritime.js";
+import { getGiftPreview } from "./renown.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
@@ -175,6 +176,7 @@ const BUILD_SHORT_TITLES = {
   ironMine: "Iron Mine",
   smithy: "Burdinola",
   port: "Port",
+  monument: "Monument",
   herri: "Herri",
   hiri: "Hiri"
 };
@@ -191,6 +193,7 @@ function buildIconSvg(type) {
     ironMine: '<path d="m6 6 12 12M18 6 6 18"/><circle cx="12" cy="12" r="3"/>',
     smithy: '<path d="M4 14h16l-2 5H6z"/><path d="M7 14V9h7l2 5"/><path d="M16 7l3-3"/>',
     port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>',
+    monument: '<path d="M12 3l3 4H9z"/><path d="M9 7v12h6V7"/><path d="M5 19h14"/><path d="M11 19v-4h2v4"/>',
     herri: '<path d="M3 12 7.5 8 12 12v7H3z"/><path d="M11 11 16 7l5 4v8H11z"/><path d="M6.5 19v-3h2v3M15 19v-4h2v4"/>',
     hiri: '<path d="M3 20V9l4-3 4 3v11H3z"/><path d="M11 20V5l5-2 5 2v15h-10z"/><path d="M15 20v-4h2v4M5.5 20v-3h2v3"/>'
   };
@@ -893,6 +896,17 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
       `<option value="${resource}" ${resource === defaultReceive ? "selected" : ""}>${resourceEmoji(resource)} ${getResourceLabel(resource)} · val ${getResourceValue(resource)}</option>`
   ).join("");
 
+  const giftPreview = isFeatureUnlocked(state, "gifts")
+    ? getGiftPreview(state, partnerScenario.id)
+    : null;
+  const giftSectionHtml = giftPreview
+    ? `<section class="panel-section">
+        <h3>Diplomatic Gift (Era 4)</h3>
+        <p class="muted">${escapeSvgText(giftPreview.reason)}</p>
+        <button id="send-gift-confirm" class="ghost-btn wide" type="button" ${giftPreview.ok ? "" : "disabled"}>Send Gift (💰${giftPreview.costGold} → ⭐+${giftPreview.nextRenown} Renown · ${giftPreview.remainingCap}/3 left)</button>
+      </section>`
+    : "";
+
   els.panelContent.innerHTML = `
     <section class="panel-section">
       <div class="trade-summary">
@@ -920,6 +934,7 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
       <div id="trade-quote" class="trade-quote"></div>
       <button id="trade-confirm" class="primary wide" type="button">Trade</button>
     </section>
+    ${giftSectionHtml}
   `;
 
   const giveSelect = els.panelContent.querySelector("#trade-give");
@@ -1006,6 +1021,9 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
       currentAmount
     )
   );
+  els.panelContent.querySelector("#send-gift-confirm")?.addEventListener("click", () => {
+    handlers.onSendGift?.(partnerScenario.id);
+  });
   paintAmountCells();
   handlers.onSelectionChange?.(giveSelect.value, receiveSelect.value, currentAmount);
   updateQuote();
@@ -1047,6 +1065,7 @@ export function openBuildPanel(state, onStartPlacement) {
         ${buildTile("port", state)}
         ${buildTile("herri", state)}
         ${buildTile("hiri", state)}
+        ${buildTile("monument", state)}
       </div>
     </section>
     <section class="panel-section">
@@ -1118,6 +1137,8 @@ function buildTile(type, state) {
                 ? `Era 2 village hub unifying etxe labor across ${HERRI_RADIUS_KM} km (up to 4 households).`
                 : type === "hiri"
                   ? `Era 3 chartered town: up to 16 urban households, ${HIRI_RADIUS_KM} km dispatch, Clerks & Policies.`
+                  : type === "monument"
+                  ? "Era 4 historical 12th-16th c. monument site (Churchman staffing gives annual Renown)."
                   : type === "road"
                   ? "Expands build reach; linking starting etxeak removes trade transport food."
                   : "Stable, drained ground.";

@@ -3,6 +3,11 @@ import { checkEraTransition, getEraInfo, isFeatureUnlocked, isOccupationUnlocked
 import { ensureToolState, resolveSmithyWork, useToolBonus } from "./tools.js";
 import { ensureMaritimeState, resolveExpeditionsSeason } from "./maritime.js";
 import {
+  awardMonumentCompletionRenown,
+  ensureRenownState,
+  resolveAnnualMonumentRenown
+} from "./renown.js";
+import {
   HERRI_CAPACITY,
   HERRI_HOUSEHOLD_CAP,
   HERRI_RADIUS_KM,
@@ -18,7 +23,7 @@ import {
   isPortChartered
 } from "./settlements.js";
 import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
-import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
+import { evaluateBuildSite, getMonumentSiteAt, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
 import { getEtxeWarningState } from "./households.js";
 import { ensureProposalState, syncHouseholdProposals } from "./proposals.js";
@@ -144,6 +149,15 @@ export const BUILD_TYPES = {
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "hiri"
   },
+  monument: {
+    label: "Build monument",
+    minEra: 4,
+    cost: { stone: 28, wood: 14, gold: 15 },
+    workRequired: 12,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "monument"
+  },
   fishery: {
     label: "Establish fishery",
     cost: { wood: 3 },
@@ -218,6 +232,7 @@ export function createGame(scenario, options = {}) {
   ensureLivestockState(state);
   ensureToolState(state);
   ensureMaritimeState(state);
+  ensureRenownState(state);
 
   state.people
     .filter((person) => person.role === "head")
@@ -797,6 +812,25 @@ export function startProject(state, type, coords, options = {}) {
     }
   }
 
+  let monumentSite = null;
+  if (type === "monument") {
+    monumentSite = getMonumentSiteAt(targetCoords);
+    if (!monumentSite) {
+      return {
+        ok: false,
+        message: "A monument can only be built at a predefined historical monument site."
+      };
+    }
+    const existing = state.assets.some((asset) => asset.type === "monument" && asset.monumentSiteId === monumentSite.id) ||
+      state.projects.some((project) => project.type === "monument" && project.monumentSiteId === monumentSite.id);
+    if (existing) {
+      return {
+        ok: false,
+        message: `${monumentSite.name} is already erected or under construction.`
+      };
+    }
+  }
+
   let residenceId = null;
   let fromCoords = null;
   let dependsOnProjectId = null;
@@ -865,16 +899,27 @@ export function startProject(state, type, coords, options = {}) {
   const project = {
     id: `project-${state.counters.project++}`,
     type,
-    name: portSite
-      ? `Port (${portSite.name})`
-      : shortDeposit
-        ? `${type === "ironMine" ? "Iron Mine" : "Mine"} (${shortDeposit})`
-        : definition.label,
+    name: monumentSite
+      ? monumentSite.name
+      : portSite
+        ? `Port (${portSite.name})`
+        : shortDeposit
+          ? `${type === "ironMine" ? "Iron Mine" : "Mine"} (${shortDeposit})`
+          : definition.label,
     coords: targetCoords,
     ...(fromCoords ? { fromCoords } : {}),
     ...(dependsOnProjectId ? { dependsOnProjectId } : {}),
     residenceId,
     ...(portSite ? { portSiteId: portSite.id, portSiteName: portSite.name } : {}),
+    ...(monumentSite
+      ? {
+          monumentSiteId: monumentSite.id,
+          monumentSiteName: monumentSite.name,
+          century: monumentSite.century,
+          burstRenown: monumentSite.burstRenown,
+          annualRenown: monumentSite.annualRenown
+        }
+      : {}),
     ...(depositName ? { depositName } : {}),
     ...(zoneName ? { zoneName } : {}),
     progress: 0,
@@ -920,6 +965,26 @@ export function advanceSeason(state, options = {}) {
     resolveAnnualGoldIncome(state, messages, completedYear, {
       scenarios: options.scenarios ?? STARTING_SCENARIOS
     });
+    const monumentRenown = resolveAnnualMonumentRenown(state, messages, completedYear, {
+      canReachMonument(person, monument) {
+        const res = state.residences.find((entry) => entry.id === person.residenceId);
+        return Boolean(
+          res &&
+          canResidenceWorkCoords(state, res, monument.coords, {
+            etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+            isRoadConnected: isResidenceConnectedToCoords
+          })
+        );
+      }
+    });
+    if (monumentRenown > 0) {
+      recordChronicleEvent(state, {
+        category: "household",
+        year: completedYear,
+        seasonIndex: 3,
+        text: `Monuments staffed by Churchmen generated +${monumentRenown} annual Renown.`
+      });
+    }
     state.date.year += 1;
     state.date.seasonIndex = 0;
     const eraTransition = checkEraTransition(state, completedYear, messages);
@@ -994,6 +1059,7 @@ function captureHudResources(state) {
   ensureLivestockState(state);
   ensureToolState(state);
   ensureMaritimeState(state);
+  ensureRenownState(state);
   return {
     food: state.stores.food,
     wood: state.stores.wood,
@@ -1698,6 +1764,23 @@ function completeProject(state, project, messages, builderIds = []) {
     };
     state.assets.push(asset);
     messages.push(`${asset.name} was completed. Trade with other port families now has zero transport food cost.`);
+  }
+
+  if (project.type === "monument") {
+    const asset = {
+      id: `a${state.counters.asset++}`,
+      type: "monument",
+      name: project.monumentSiteName ?? project.name,
+      coords: [...project.coords],
+      residenceId: project.residenceId,
+      monumentSiteId: project.monumentSiteId ?? null,
+      century: project.century ?? null,
+      burstRenown: project.burstRenown ?? 14,
+      annualRenown: project.annualRenown ?? 3,
+      state: {}
+    };
+    state.assets.push(asset);
+    awardMonumentCompletionRenown(state, asset, messages);
   }
 
   if (project.type === "fishery") {

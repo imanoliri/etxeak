@@ -22,6 +22,7 @@ const markerKinds = {
   ironMine: "ironMine",
   smithy: "smithy",
   port: "port",
+  monument: "monument",
   herri: "herri",
   hiri: "hiri"
 };
@@ -48,6 +49,7 @@ function markerSvg(kind) {
     ironMine: '<path d="m6 6 12 12M18 6 6 18"/><circle cx="12" cy="12" r="3"/>',
     smithy: '<path d="M4 14h16l-2 5H6z"/><path d="M7 14V9h7l2 5"/><path d="M16 7l3-3"/>',
     port: '<circle cx="12" cy="5.5" r="2"/><path d="M12 7.5v12"/><path d="M8 11h8"/><path d="M5 14a7 7 0 0 0 14 0"/>',
+    monument: '<path d="M12 3l3 4H9z"/><path d="M9 7v12h6V7"/><path d="M5 19h14"/><path d="M11 19v-4h2v4"/>',
     herri: '<path d="M3 12 7.5 8 12 12v7H3z"/><path d="M11 11 16 7l5 4v8H11z"/><path d="M6.5 19v-3h2v3M15 19v-4h2v4"/>',
     hiri: '<path d="M3 20V9l4-3 4 3v11H3z"/><path d="M11 20V5l5-2 5 2v15h-10z"/><path d="M15 20v-4h2v4M5.5 20v-3h2v3"/>',
     project: '<path d="M5 18h14M7 18l2-9h6l2 9M10 9V6h4v3"/>',
