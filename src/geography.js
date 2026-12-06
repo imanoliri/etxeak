@@ -174,6 +174,17 @@ export const PORT_SITES = [
   { id: "mutriku", name: "Mutriku", center: [43.3075, -2.3827], radiusKm: 0.35 }
 ];
 
+export const FISHING_ZONES = [
+  { id: "getaria-cove", name: "Getaria coastal fishery", center: [43.3050, -2.1990], radiusKm: 0.85 },
+  { id: "orio-mouth", name: "Orio river mouth", center: [43.2850, -2.1300], radiusKm: 0.85 },
+  { id: "donostia-bay", name: "La Concha bay fishery", center: [43.3210, -1.9900], radiusKm: 0.85 },
+  { id: "pasaia-inlet", name: "Pasaia inlet fishery", center: [43.3266, -1.9261], radiusKm: 0.85 },
+  { id: "bidasoa-estuary", name: "Bidasoa estuary fishery", center: [43.3700, -1.7920], radiusKm: 0.95 },
+  { id: "mutriku-cove", name: "Mutriku coastal fishery", center: [43.3075, -2.3827], radiusKm: 0.85 },
+  { id: "urumea-hernani", name: "Urumea river fishery", center: [43.2640, -1.9700], radiusKm: 0.55 },
+  { id: "oria-tolosa", name: "Oria river fishery", center: [43.1350, -2.0750], radiusKm: 0.55 }
+];
+
 export function getPortSiteAt(coords) {
   if (!Array.isArray(coords) || coords.length < 2) return null;
   return (
@@ -214,6 +225,7 @@ export function getGeographyAt(coords, year = 1100) {
       drainage: "unknown",
       mineralDeposit: null,
       portSite: null,
+      fishingZone: null,
       forestZone: null,
       pastureZone: null
     };
@@ -229,6 +241,7 @@ export function getGeographyAt(coords, year = 1100) {
   const forestZone = FOREST_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
   const pastureZone = PASTURE_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
   const portSite = getPortSiteAt(coords);
+  const fishingZone = FISHING_ZONES.find((zone) => haversineKm(coords, zone.center) <= zone.radiusKm) ?? null;
 
   const rawElev = sampleElevationM(coords);
   const rawSlope = sampleSlopePercent(coords);
@@ -297,6 +310,10 @@ export function getGeographyAt(coords, year = 1100) {
     portSite: portSite && {
       id: portSite.id,
       name: portSite.name
+    },
+    fishingZone: fishingZone && {
+      id: fishingZone.id,
+      name: fishingZone.name
     },
     forestZone: forestZone && { id: forestZone.id, name: forestZone.name },
     pastureZone: pastureZone && { id: pastureZone.id, name: pastureZone.name }
@@ -371,6 +388,18 @@ const RULES = {
   port: {
     valid: (land) => Boolean(land.portSite),
     invalidReason: () => "A port can only be built at a predefined open-sea port site (such as San Sebastián or Getaria)."
+  },
+  fishery: {
+    valid: (land) =>
+      Boolean(land.fishingZone || land.portSite) &&
+      land.terrain !== "exposed-rock" &&
+      land.slopePercent <= 25,
+    invalidReason: (land) =>
+      land.terrain === "exposed-rock"
+        ? "Cannot establish a fishery on exposed rocky crags."
+        : land.slopePercent > 25
+          ? "The bank is too steep for a fishing landing."
+          : "A fishery needs a coastal cove, estuary, or major river fishing zone."
   }
 };
 
@@ -389,7 +418,9 @@ export function evaluateBuildSite(type, coords, year = 1100) {
           ? geography.mineralDeposit?.name
           : type === "port"
             ? geography.portSite?.name
-            : null;
+            : type === "fishery"
+              ? geography.fishingZone?.name ?? geography.portSite?.name
+              : null;
   const suffix = namedSite ? ` (${namedSite})` : "";
   return { valid: true, reason: `Suitable ${geography.soil} terrain${suffix}.`, geography };
 }

@@ -12,6 +12,7 @@ import {
   previewAutoOccupations
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
+import { getEraInfo, getOccupationMinEra, isOccupationUnlocked } from "./eras.js";
 import { FIND_TYPES, evaluateFindReach } from "./finds.js";
 import { evaluateSuccessionOutlooks } from "./proposals.js";
 import {
@@ -143,6 +144,7 @@ const BUILD_SHORT_TITLES = {
   etxe: "Etxe",
   road: "Road",
   field: "Field",
+  fishery: "Fishery",
   pasture: "Pasture",
   forest: "Woodland",
   mine: "Mine",
@@ -154,6 +156,7 @@ function buildIconSvg(type) {
     etxe: '<path d="M4 11.5 12 5l8 6.5v8H14v-5h-4v5H4z"/>',
     road: '<path d="M5 20 9 4M19 20 15 4M12 6v2.5M12 11.5V14M12 17v2.5"/>',
     field: '<path d="M12 21V5"/><path d="M12 8c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 11c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/><path d="M12 14c-3 0-5-1.8-5-4 3 0 5 1.8 5 4Z"/><path d="M12 17c3 0 5-1.8 5-4-3 0-5 1.8-5 4Z"/>',
+    fishery: '<path d="M3 16c2 1.2 4 1.2 6 0s4-1.2 6 0 4 1.2 6 0"/><path d="M5 10c3-3 7-3 10 0 2-1.5 3.5-1.8 4-1.5-.2 1.5-.8 3-2 4.5-3 2-7 2-10 0l-2-3Z"/>',
     pasture: '<path d="M7 11.5c0-2.5 2-4.5 4.5-4.5H15c2.8 0 5 2.2 5 5v2.5h-2v4h-2v-4H9v4H7v-4H5.5A1.5 1.5 0 0 1 4 13v-1.5h3Z"/><path d="M7 11.5V8.8A2.8 2.8 0 0 0 4.2 6H3"/><circle cx="16.5" cy="10" r=".7"/>',
     forest: '<path d="M12 3 7 10h3l-5 7h5v4h4v-4h5l-5-7h3z"/>',
     mine: '<path d="m7 6 10 10M17 6 7 16"/><path d="M5 5h5M14 5h5"/>',
@@ -323,7 +326,9 @@ export function renderSeasonTimer({ paused, seconds, remainingSeconds, seasonInd
 
 export function renderHud(state, seasonSummary = null, options = {}) {
   els.title.textContent = state.familyName;
-  els.dateChip.textContent = `${getCurrentSeason(state)} · ${state.date.year}`;
+  const era = getEraInfo(state);
+  els.dateChip.textContent = `${getCurrentSeason(state)} · ${state.date.year} · ${era.shortLabel}`;
+  els.dateChip.title = `${era.shortLabel}: ${era.name} — ${era.summary}`;
 
   const occupancy = getPeopleOccupancy(state);
   const activeKey = options.activeResourceKey ?? null;
@@ -740,10 +745,12 @@ function genealogyHtml(state) {
 
 function personRow(state, person) {
   const child = person.age < WORK_AGE;
-  const occupationOptions = OCCUPATIONS.map(
-    (occupation) =>
-      `<option value="${occupation}" ${occupation === person.occupation ? "selected" : ""}>${occupation}</option>`
-  ).join("");
+  const occupationOptions = OCCUPATIONS.map((occupation) => {
+    const unlocked = isOccupationUnlocked(state, occupation);
+    const minEra = getOccupationMinEra(occupation);
+    const label = unlocked ? occupation : `${occupation} (Era ${minEra})`;
+    return `<option value="${occupation}" ${occupation === person.occupation ? "selected" : ""} ${unlocked ? "" : "disabled"}>${label}</option>`;
+  }).join("");
   const residenceOptions = state.residences
     .map((residence) => {
       const residents = getResidencePopulation(state, residence.id);
@@ -968,6 +975,7 @@ export function openBuildPanel(state, onStartPlacement) {
         ${buildTile("etxe", state)}
         ${buildTile("road", state)}
         ${buildTile("field", state)}
+        ${buildTile("fishery", state)}
         ${buildTile("pasture", state)}
         ${buildTile("forest", state)}
         ${buildTile("mine", state)}
@@ -1021,7 +1029,9 @@ function buildTile(type, state) {
   const requirementText =
     type === "field"
       ? "Alluvial valley land."
-      : type === "pasture"
+      : type === "fishery"
+        ? "Coastal cove, estuary, or major river zone."
+        : type === "pasture"
         ? "Meadow or upland grazing."
         : type === "forest"
           ? "Woodland soils or forested slopes."

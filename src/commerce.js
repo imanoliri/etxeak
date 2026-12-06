@@ -24,6 +24,7 @@ const RESOURCE_LABELS = {
 
 const PRODUCED_BY_ASSET = {
   field: ["food"],
+  fishery: ["food"],
   forest: ["wood"],
   pasture: ["food", "livestock"],
   mine: ["stone"],

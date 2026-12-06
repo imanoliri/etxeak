@@ -3100,6 +3100,10 @@ iframe[title="Powered by Netlify"] {
   background: #c69a35;
 }
 
+.build-tile-icon[data-build-kind="fishery"] {
+  background: #1f6f8b;
+}
+
 .build-tile-icon[data-build-kind="pasture"] {
   background: #78935c;
 }

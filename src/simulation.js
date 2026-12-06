@@ -1,4 +1,5 @@
 import { OCCUPATIONS, STARTING_SCENARIOS } from "./scenarios.js";
+import { checkEraTransition, isOccupationUnlocked } from "./eras.js";
 import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
 import { evaluateBuildSite, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
@@ -89,6 +90,14 @@ export const BUILD_TYPES = {
     maxDistanceKm: ETXE_WORK_RADIUS_KM,
     resultType: "port"
   },
+  fishery: {
+    label: "Establish fishery",
+    cost: { wood: 3 },
+    workRequired: 2,
+    placement: "near-etxe",
+    maxDistanceKm: ETXE_WORK_RADIUS_KM,
+    resultType: "fishery"
+  },
   road: {
     label: "Build road",
     cost: { wood: 14 },
@@ -113,7 +122,13 @@ export function createGame(scenario, options = {}) {
     placeName: scenario.placeName,
     date: { year: 1100, seasonIndex: 0 },
     rngState: scenario.seed >>> 0,
-    stores: { ...clone(scenario.stores), gold: Math.max(0, Math.trunc(scenario.stores?.gold ?? 0)) },
+    stores: {
+      ...clone(scenario.stores),
+      gold: Math.max(0, Math.trunc(scenario.stores?.gold ?? 0)),
+      iron: Math.max(0, Math.trunc(scenario.stores?.iron ?? 0)),
+      tools: Math.max(0, Math.trunc(scenario.stores?.tools ?? 0)),
+      renown: Math.max(0, Math.trunc(scenario.stores?.renown ?? 0))
+    },
     seedReserve: 0,
     annualIncome: { lastPaidYear: null, lastYearBreakdown: null },
     commerce: { tradeYearsByPartner: {} },
@@ -236,6 +251,7 @@ export function canWork(person) {
 
 const ASSET_DEMAND_OCCUPATIONS = [
   ["Farmer", "field"],
+  ["Fisher", "fishery"],
   ["Herder", "pasture"],
   ["Forestry", "forest"],
   ["Miner", "mine"]
@@ -426,6 +442,9 @@ export function previewAutoOccupations(state) {
 
 export function setOccupation(state, personId, occupation) {
   if (!OCCUPATIONS.includes(occupation)) return false;
+  if (occupation !== "Auto" && occupation !== "Unassigned" && !isOccupationUnlocked(state, occupation)) {
+    return false;
+  }
   const person = state.people.find((entry) => entry.id === personId && entry.alive);
   if (!person || !canWork(person)) return false;
   const previous = person.occupation;
@@ -661,7 +680,9 @@ export function startProject(state, type, coords, options = {}) {
       ? site.geography?.forestZone?.name ?? null
       : type === "pasture"
         ? site.geography?.pastureZone?.name ?? null
-        : null;
+        : type === "fishery"
+          ? site.geography?.fishingZone?.name ?? site.geography?.portSite?.name ?? null
+          : null;
   const shortDeposit = depositName ? depositName.replace(/\s+mining district$/i, "") : null;
 
   const project = {
@@ -724,6 +745,15 @@ export function advanceSeason(state, options = {}) {
     });
     state.date.year += 1;
     state.date.seasonIndex = 0;
+    const eraTransition = checkEraTransition(state, completedYear, messages);
+    if (eraTransition) {
+      recordChronicleEvent(state, {
+        category: "household",
+        year: state.date.year,
+        seasonIndex: 0,
+        text: eraTransition.message
+      });
+    }
     resolveAnnualDemography(state, messages);
   } else {
     state.date.seasonIndex += 1;
@@ -872,6 +902,14 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         recordActivity(activities, asset, worker);
         state.stores.stone += 2;
         messages.push(`${asset.name}: +2 stone.`);
+      }
+    } else if (asset.type === "fishery") {
+      const worker = takeWorkerNear(state, pools, asset.coords, "Fisher");
+      if (worker) {
+        recordActivity(activities, asset, worker);
+        const amount = season === "Winter" ? 1 : 3;
+        state.stores.food += amount;
+        messages.push(`${asset.name}: +${amount} food from fishing.`);
       }
     }
   }
@@ -1261,6 +1299,22 @@ function completeProject(state, project, messages, builderIds = []) {
     };
     state.assets.push(asset);
     messages.push(`${asset.name} was completed. Trade with other port families now has zero transport food cost.`);
+  }
+
+  if (project.type === "fishery") {
+    const seq = state.counters.asset++;
+    const baseName = project.zoneName ? toTitleLabel(project.zoneName) : `Fishery ${seq - 1}`;
+    const name = uniqueAssetName(state, baseName, seq);
+    const asset = {
+      id: `a${seq}`,
+      type: "fishery",
+      name,
+      coords: [...project.coords],
+      residenceId: project.residenceId,
+      state: {}
+    };
+    state.assets.push(asset);
+    messages.push(`${asset.name} was established and is ready for fishers.`);
   }
 
   if (project.type === "road") {

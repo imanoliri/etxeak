@@ -8,6 +8,12 @@ export const OCCUPATION_COLORS = {
   Forestry: "#245c38",
   Miner: "#626d78",
   Builder: "#a45334",
+  Fisher: "#1f6f8b",
+  Smith: "#7c4728",
+  Merchant: "#9c6b1c",
+  Clerk: "#465878",
+  Churchman: "#6f4b86",
+  Soldier: "#8c2f2f",
   Unassigned: "#9d9589"
 };
 

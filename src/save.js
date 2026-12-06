@@ -16,6 +16,9 @@ export function exportSavePayload(state, meta = {}) {
   const snapshot = clone(state);
   snapshot.stores ??= {};
   snapshot.stores.gold = Math.max(0, Math.trunc(snapshot.stores.gold ?? 0));
+  snapshot.stores.iron = Math.max(0, Math.trunc(snapshot.stores.iron ?? 0));
+  snapshot.stores.tools = Math.max(0, Math.trunc(snapshot.stores.tools ?? 0));
+  snapshot.stores.renown = Math.max(0, Math.trunc(snapshot.stores.renown ?? 0));
   snapshot.seedReserve = Math.max(0, Math.trunc(snapshot.seedReserve ?? 0));
   snapshot.roads = Array.isArray(snapshot.roads) ? snapshot.roads : [];
   snapshot.finds = Array.isArray(snapshot.finds) ? snapshot.finds : [];
@@ -97,6 +100,14 @@ function validateFamilyState(state, label = "save") {
   }
   if (state.stores.gold !== undefined && (!Number.isFinite(state.stores.gold) || state.stores.gold < 0)) {
     return `${label} has invalid gold store count.`;
+  }
+  for (const optionalKey of ["iron", "tools", "renown"]) {
+    if (
+      state.stores[optionalKey] !== undefined &&
+      (!Number.isFinite(state.stores[optionalKey]) || state.stores[optionalKey] < 0)
+    ) {
+      return `${label} has invalid ${optionalKey} store count.`;
+    }
   }
   if (state.seedReserve !== undefined && (!Number.isFinite(state.seedReserve) || state.seedReserve < 0)) {
     return `${label} has invalid seed reserve count.`;
@@ -257,6 +268,9 @@ export function parseAndValidateSave(rawInput) {
   const cloned = clone(payload.state);
   cloned.stores ??= {};
   cloned.stores.gold = Math.max(0, Math.trunc(cloned.stores.gold ?? 0));
+  cloned.stores.iron = Math.max(0, Math.trunc(cloned.stores.iron ?? 0));
+  cloned.stores.tools = Math.max(0, Math.trunc(cloned.stores.tools ?? 0));
+  cloned.stores.renown = Math.max(0, Math.trunc(cloned.stores.renown ?? 0));
   cloned.seedReserve = Math.max(0, Math.trunc(cloned.seedReserve ?? 0));
   cloned.annualIncome ??= { lastPaidYear: null, lastYearBreakdown: null };
   cloned.roads = Array.isArray(cloned.roads) ? cloned.roads : [];
@@ -274,6 +288,9 @@ export function parseAndValidateSave(rawInput) {
     cloned.neighbors.forEach((neighbor) => {
       neighbor.stores ??= {};
       neighbor.stores.gold = Math.max(0, Math.trunc(neighbor.stores.gold ?? 0));
+      neighbor.stores.iron = Math.max(0, Math.trunc(neighbor.stores.iron ?? 0));
+      neighbor.stores.tools = Math.max(0, Math.trunc(neighbor.stores.tools ?? 0));
+      neighbor.stores.renown = Math.max(0, Math.trunc(neighbor.stores.renown ?? 0));
       neighbor.seedReserve = Math.max(0, Math.trunc(neighbor.seedReserve ?? 0));
       neighbor.annualIncome ??= { lastPaidYear: null, lastYearBreakdown: null };
       neighbor.roads = Array.isArray(neighbor.roads) ? neighbor.roads : [];
