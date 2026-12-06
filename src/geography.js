@@ -431,6 +431,21 @@ const RULES = {
             ? "The ground is too wet for a herri village."
             : "The slope is too steep for a herri village."
   },
+  hiri: {
+    valid: (land) =>
+      land.terrain !== "water" &&
+      land.terrain !== "exposed-rock" &&
+      land.drainage !== "wet" &&
+      land.slopePercent <= 20,
+    invalidReason: (land) =>
+      land.terrain === "water"
+        ? "Open sea — cannot charter a hiri on water."
+        : land.terrain === "exposed-rock"
+          ? "A hiri town cannot sit on exposed mineral rock."
+          : land.drainage === "wet"
+            ? "The ground is too wet for a hiri charter town."
+            : "The slope is too steep for a hiri town."
+  },
   fishery: {
     valid: (land) =>
       Boolean(land.fishingZone || land.portSite) &&

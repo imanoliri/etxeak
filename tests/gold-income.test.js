@@ -19,34 +19,34 @@ test("completed ports award 1 gold per year at winter rollover, stacking across 
   const state = createGame(STARTING_SCENARIOS[0]);
   assert.equal(state.stores.gold, 0);
 
-  // Year 1100 with no ports -> 0 gold
+  // Year 1259 with no ports (and pre-1260 gate) -> 0 gold
+  state.date.year = 1259;
   for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
-  assert.equal(state.date.year, 1101);
+  assert.equal(state.date.year, 1260);
   assert.equal(state.stores.gold, 0);
 
-  // Unfinished port project in Era 2 (1200+) -> still 0 gold at rollover
-  state.date.year = 1200;
+  // Unfinished port project in Era 3 (1260+) -> still 0 gold at rollover
   state.stores.wood = 40;
   state.stores.stone = 40;
   state.residences[0].coords = [...PORT_SITES[0].center];
   const proj = startProject(state, "port", PORT_SITES[0].center);
   assert.equal(proj.ok, true);
   for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
-  assert.equal(state.date.year, 1201);
+  assert.equal(state.date.year, 1261);
   assert.equal(state.stores.gold, 0);
 
-  // Complete port 1 -> pays +1 gold at 1201 winter rollover
+  // Complete port 1 -> pays +1 gold at 1261 winter rollover
   setOccupation(state, "p3", "Builder");
   proj.project.workRequired = 1;
-  advanceSeason(state, { advanceNeighbors: false }); // Spring 1201 completes port 1
+  advanceSeason(state, { advanceNeighbors: false }); // Spring 1261 completes port 1
   assert.equal(state.assets.filter((a) => a.type === "port").length, 1);
 
-  for (let i = 0; i < 3; i += 1) advanceSeason(state, { advanceNeighbors: false }); // Summer, Autumn, Winter 1201
-  assert.equal(state.date.year, 1202);
+  for (let i = 0; i < 3; i += 1) advanceSeason(state, { advanceNeighbors: false }); // Summer, Autumn, Winter 1261
+  assert.equal(state.date.year, 1262);
   assert.equal(state.stores.gold, 1);
   assert.equal(state.annualIncome.lastYearBreakdown.ports, 1);
 
-  // Add second completed port -> pays +2 gold at 1202 winter rollover (total 3)
+  // Add second completed port -> pays +2 gold at 1262 winter rollover (total 3)
   state.assets.push({
     id: "a-port-2",
     type: "port",
@@ -57,7 +57,7 @@ test("completed ports award 1 gold per year at winter rollover, stacking across 
     state: {}
   });
   for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
-  assert.equal(state.date.year, 1203);
+  assert.equal(state.date.year, 1263);
   assert.equal(state.stores.gold, 3);
   assert.equal(state.annualIncome.lastYearBreakdown.ports, 2);
 
@@ -68,7 +68,7 @@ test("completed ports award 1 gold per year at winter rollover, stacking across 
   assert.equal(breakdown.metrics[0].value, "3");
 });
 
-test("annual gold payout does not double-pay across save/load around rollover and upgrades legacy saves", () => {
+test("annual gold payout gates before 1260, does not double-pay across save/load around rollover, and upgrades legacy saves", () => {
   const state = createGame(STARTING_SCENARIOS[0]);
   state.assets.push({
     id: "a-port-1",
@@ -80,22 +80,27 @@ test("annual gold payout does not double-pay across save/load around rollover an
     state: {}
   });
 
-  // Advance Spring, Summer, Autumn -> Winter 1100
+  // Pre-1260 rollover yields 0 gold even with a completed port
+  for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false });
+  assert.equal(state.stores.gold, 0);
+
+  // Advance Spring, Summer, Autumn -> Winter 1260
+  state.date.year = 1260;
   for (let i = 0; i < 3; i += 1) advanceSeason(state, { advanceNeighbors: false });
   assert.equal(state.date.seasonIndex, 3);
-  // Advance Winter -> pays 1100 rollover -> Spring 1101
+  // Advance Winter -> pays 1260 rollover -> Spring 1261
   advanceSeason(state, { advanceNeighbors: false });
-  assert.equal(state.date.year, 1101);
+  assert.equal(state.date.year, 1261);
   assert.equal(state.stores.gold, 1);
 
   const savedJson = serializeSave(state);
   const reloaded = parseAndValidateSave(savedJson);
   assert.equal(reloaded.ok, true);
   assert.equal(reloaded.state.stores.gold, 1);
-  assert.equal(reloaded.state.annualIncome.lastPaidYear, 1100);
+  assert.equal(reloaded.state.annualIncome.lastPaidYear, 1260);
 
-  // Re-invoking payout for 1100 must NOT pay twice
-  assert.equal(resolveAnnualGoldIncome(reloaded.state, [], 1100), 0);
+  // Re-invoking payout for 1260 must NOT pay twice
+  assert.equal(resolveAnnualGoldIncome(reloaded.state, [], 1260), 0);
   assert.equal(reloaded.state.stores.gold, 1);
 
   // Legacy save missing stores.gold and annualIncome loads cleanly with gold: 0
@@ -153,14 +158,15 @@ test("road links to foreign founding etxeak award 1 gold per year, stack with po
   assert.equal(linked1.length, 1);
   assert.equal(linked1[0].id, partner1.id);
 
-  // Advance 1 full year (1100 rollover): +1 port + 1 foreign founding link = +2 gold
+  // Advance 1 full year in Era 3 (1260 rollover): +1 port + 1 foreign founding link = +2 gold
+  state.date.year = 1260;
   for (let i = 0; i < 4; i += 1) advanceSeason(state, { advanceNeighbors: false, scenarios: customScenarios });
   assert.equal(state.stores.gold, 2);
   assert.equal(state.annualIncome.lastYearBreakdown.ports, 1);
   assert.equal(state.annualIncome.lastYearBreakdown.roadLinks, 1);
   assert.deepEqual(state.annualIncome.lastYearBreakdown.roadLinkedFamilies, [partner1.familyName]);
 
-  // Connect second foreign founding etxe from a second player etxe -> 2 links + 1 port = +3 gold at 1101 rollover
+  // Connect second foreign founding etxe from a second player etxe -> 2 links + 1 port = +3 gold at 1261 rollover
   state.residences.push({
     id: "etxe-2",
     name: "Irizar Branch",
@@ -184,6 +190,6 @@ test("road links to foreign founding etxeak award 1 gold per year, stack with po
   // Double-pay guard still holds across save/load
   const saved = parseAndValidateSave(serializeSave(state));
   assert.equal(saved.ok, true);
-  assert.equal(resolveAnnualGoldIncome(saved.state, [], 1102, { scenarios: customScenarios }), 0);
+  assert.equal(resolveAnnualGoldIncome(saved.state, [], 1262, { scenarios: customScenarios }), 0);
   assert.equal(saved.state.stores.gold, 7);
 });

@@ -1,6 +1,7 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
+import { toggleHiriPolicy } from "./settlements.js";
 import { buildSaveFilename, parseAndValidateSave, serializeSave } from "./save.js";
 import { clearAutosave, inspectAutosave, loadAutosave, saveAutosave } from "./autosave.js";
 import { tradeWithFamily } from "./commerce.js";
@@ -865,6 +866,16 @@ const residenceHandlers = {
       if (openResidencePanelId) {
         openResidencePanel(state, openResidencePanelId, residenceHandlers);
       }
+    }
+  },
+  onToggleHiriPolicy(residenceId, policyId) {
+    if (!state) return;
+    const result = toggleHiriPolicy(state, residenceId, policyId);
+    showToast(result.message);
+    if (result.ok) {
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
     }
   }
 };
