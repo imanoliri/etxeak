@@ -353,8 +353,6 @@ function initApp() {
   renderTimer();
 }
 
-initApp();
-
 function startScenario(scenarioId) {
   const scenario = STARTING_SCENARIOS.find((entry) => entry.id === scenarioId);
   if (!scenario) return;
@@ -962,7 +960,8 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
   const marriageOptions = getMarriageOptions(state, partnerFamilies);
   clearOtherFamilies(mapContext);
   showMarriagePartners(mapContext, marriageOptions, state, handleSelectMarriagePartner, {
-    selectedScenarioId: pendingEtxeOpening.partnerId
+    selectedScenarioId: pendingEtxeOpening.partnerId,
+    fitView: !preserveSelection
   });
 
   if (pendingEtxeOpening.partnerId) {
@@ -1166,22 +1165,26 @@ function handleMapClick(coords, options = {}) {
 
 function toggleCommerce() {
   if (!state) return;
+  familyPanelOpen = false;
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
   openAssetPanelId = null;
   openRoadPanelId = null;
   openProjectPanelId = null;
+  openFindPanelId = null;
+  proposalsPanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
   if (commerceMode) {
     clearExternalFamilyMode();
+    renderHudState();
     return;
   }
   if (pendingEtxeOpening) {
     clearExternalFamilyMode();
-    closePanel();
   }
+  closePanel();
 
   cancelPlacement();
   commerceMode = true;
@@ -1194,6 +1197,7 @@ function toggleCommerce() {
     state,
     openTradePartner
   );
+  renderHudState();
   showToast("Commerce: select another family location on the map.");
 }
 
@@ -1535,3 +1539,5 @@ function renderTimer() {
     year: state?.date?.year ?? 1100
   });
 }
+
+initApp();

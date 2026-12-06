@@ -109,10 +109,10 @@ let toastTimer = null;
 
 const RESOURCE_EMOJI = {
   food: "🌾",
-  wood: "🪵",
-  stone: "🪨",
+  wood: "🌲",
+  stone: "⛰️",
   livestock: "🐑",
-  gold: "🪙",
+  gold: "💰",
   people: "👥",
   etxeak: "🏠"
 };
@@ -232,8 +232,8 @@ export function renderScenarioSelection(scenarios, onChoose) {
       <span class="scenario-stats">
         <span title="People">👥 ${scenario.people.length}</span>
         <span title="Food">🌾 ${scenario.stores.food}</span>
-        <span title="Wood">🪵 ${scenario.stores.wood}</span>
-        <span title="Stone">🪨 ${scenario.stores.stone}</span>
+        <span title="Wood">🌲 ${scenario.stores.wood}</span>
+        <span title="Stone">⛰️ ${scenario.stores.stone}</span>
         <span title="Animals">🐑 ${scenario.stores.livestock}</span>
       </span>
     `;
@@ -329,10 +329,10 @@ export function renderHud(state, seasonSummary = null, options = {}) {
       value: state.stores.food,
       title: (state.seedReserve ?? 0) > 0 ? `Plus ${state.seedReserve} reserved seed for spring sowing` : ""
     },
-    { key: "wood", icon: "🪵", label: "Wood", value: state.stores.wood },
-    { key: "stone", icon: "🪨", label: "Stone", value: state.stores.stone },
+    { key: "wood", icon: "🌲", label: "Wood", value: state.stores.wood },
+    { key: "stone", icon: "⛰️", label: "Stone", value: state.stores.stone },
     { key: "livestock", icon: "🐑", label: "Animals", value: state.stores.livestock },
-    { key: "gold", icon: "🪙", label: "Gold", value: state.stores?.gold ?? 0 },
+    { key: "gold", icon: "💰", label: "Gold", value: state.stores?.gold ?? 0 },
     { key: "people", icon: "👥", label: "People", value: occupancy.label },
     { key: "etxeak", icon: "🏠", label: "Etxeak", value: state.residences.length }
   ];
@@ -739,7 +739,7 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
 
   const giveOptions = TRADEABLE_RESOURCES.map(
     (resource) =>
-      `<option value="${resource}" ${resource === defaultGive ? "selected" : ""}>${resourceEmoji(resource)} ${state.stores[resource] ?? 0} · val ${getResourceValue(resource)}</option>`
+      `<option value="${resource}" ${resource === defaultGive ? "selected" : ""}>${resourceEmoji(resource)} ${getResourceLabel(resource)} (${state.stores[resource] ?? 0}) · val ${getResourceValue(resource)}</option>`
   ).join("");
   const receiveOptions = produced.map(
     (resource) =>
@@ -752,13 +752,13 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
         <strong>${partnerScenario.placeName}</strong>
         <span>${distanceKm.toFixed(1)} km from your nearest etxe</span>
         <span>Produces: ${produced.map((resource) => resourceEmoji(resource)).join(" ")}</span>
-        ${partnerScenario.stores?.gold != null ? `<span>Gold reserve: 🪙${partnerScenario.stores.gold}</span>` : ""}
+        ${partnerScenario.stores?.gold != null ? `<span>Gold reserve: 💰${partnerScenario.stores.gold}</span>` : ""}
         <span>Trade relationship: ${tradeYears} year${tradeYears === 1 ? "" : "s"}</span>
       </div>
     </section>
     <section class="panel-section">
       <h3>Trade</h3>
-      <p class="muted">Values: 🌾1 · 🪵2 · 🪨3 · 🐑3 · 🪙10. Equal-value barter; payment rounds up to whole units. Transport: 🌾${transportFoodCost} (1 per started 50 km, free via ports, linked road, or buying 🌾).</p>
+      <p class="muted">Values: 🌾1 · 🌲2 · ⛰️3 · 🐑3 · 💰10. Equal-value barter; payment rounds up to whole units. Transport: 🌾${transportFoodCost} (1 per started 50 km, free via ports, linked road, or buying 🌾).</p>
       <div class="trade-controls">
         <label>Give<select id="trade-give">${giveOptions}</select></label>
         <label>Receive<select id="trade-receive">${receiveOptions}</select></label>
@@ -1954,7 +1954,15 @@ export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
   if (!asset) return false;
 
   const residence = state.residences.find((entry) => entry.id === asset.residenceId);
-  els.panelKicker.textContent = asset.type;
+  const assetTypeLabels = {
+    field: "Field",
+    forest: "Woodland",
+    pasture: "Pasture",
+    mine: "Mine",
+    port: "Port"
+  };
+  const assetTypeLabel = assetTypeLabels[asset.type] ?? asset.type;
+  els.panelKicker.textContent = assetTypeLabel.toUpperCase();
   els.panelTitle.textContent = asset.name;
 
   let detail = "";
@@ -1967,7 +1975,7 @@ export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
   els.panelContent.innerHTML = `
     <section class="panel-section">
       <div class="asset-row">
-        <strong>${asset.type}</strong>
+        <strong>${assetTypeLabel}</strong>
         <span class="muted">Attached to ${residence?.name ?? "unknown etxe"}</span>
         ${detail ? `<span class="muted">${detail}</span>` : ""}
       </div>
@@ -2441,6 +2449,7 @@ export function showPlacement(type, state = null, options = {}) {
       els.reselectRoadStart?.classList.add("is-hidden");
     }
     els.placementBanner.classList.remove("is-hidden");
+    closePanel();
     return;
   }
 
