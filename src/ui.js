@@ -9,6 +9,7 @@ import {
   getResidenceCapacity,
   getResidencePopulation,
   haversineKm,
+  previewAutoOccupationDetails,
   previewAutoOccupations
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
@@ -560,8 +561,9 @@ export function openFamilyPanel(state, handlers, options = {}) {
       inheritable,
       inheritanceShortReason
     } = selectedSummary;
+    const autoDetails = previewAutoOccupationDetails(state);
     const rosterRows = residents.length
-      ? residents.map((person) => personRow(state, person)).join("")
+      ? residents.map((person) => personRow(state, person, autoDetails)).join("")
       : `<p class="muted">${opened ? "No current living residents in this etxe." : "Built, not yet opened. Open this etxe with a founding couple so people can live here."}</p>`;
     const openAction = !opened
       ? `<button type="button" class="primary wide" data-open-etxe="${residence.id}">Open ${residence.name}</button>`
@@ -743,8 +745,20 @@ function genealogyHtml(state) {
   `;
 }
 
-function personRow(state, person) {
+function personRow(state, person, autoDetails = null) {
   const child = person.age < WORK_AGE;
+  const details = autoDetails ?? previewAutoOccupationDetails(state);
+  const autoTarget = person.occupation === "Auto"
+    ? (details.effectiveOccupations.get(person.id) ?? person.autoOccupation ?? null)
+    : null;
+  const autoReason = person.occupation === "Auto"
+    ? (details.autoReasons.get(person.id) ?? person.autoReason ?? "Balanced local demand")
+    : null;
+  const statusBadgeHtml = child
+    ? ""
+    : person.occupation === "Auto"
+      ? `<span class="auto-reason-badge">${escapeSvgText(`Auto → ${autoTarget ?? "Waiting"} · ${autoReason}`)}</span>`
+      : `<span class="auto-reason-badge is-locked">${escapeSvgText(person.occupation === "Unassigned" ? "Locked · Idle" : `Locked · ${person.occupation}`)}</span>`;
   const occupationOptions = OCCUPATIONS.map((occupation) => {
     const unlocked = isOccupationUnlocked(state, occupation);
     const minEra = getOccupationMinEra(occupation);
@@ -769,6 +783,7 @@ function personRow(state, person) {
         <span>${person.age}</span>
       </div>
       <span class="person-meta">${person.headOfResidenceId ? "Head of " + (state.residences.find((residence) => residence.id === person.headOfResidenceId)?.name ?? "etxe") : child ? "Child" : "Family member"}</span>
+      ${statusBadgeHtml}
       <div class="person-controls">
         <label>
           Occupation
@@ -1225,8 +1240,9 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     .filter((entry) => entry.distanceKm <= ETXE_WORK_RADIUS_KM)
     .sort((a, b) => a.distanceKm - b.distanceKm || a.asset.name.localeCompare(b.asset.name));
 
+  const autoDetails = previewAutoOccupationDetails(state);
   const residentsHtml = sortedResidents.length
-    ? sortedResidents.map((person) => personRow(state, person)).join("")
+    ? sortedResidents.map((person) => personRow(state, person, autoDetails)).join("")
     : '<p class="muted">No residents yet.</p>';
   const landHtml = workableLand.length
     ? workableLand

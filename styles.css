@@ -359,6 +359,22 @@ h2 {
   opacity: 0.65;
 }
 
+.auto-reason-badge {
+  display: inline-block;
+  align-self: start;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(36, 89, 58, 0.11);
+  color: #1c4c2f;
+}
+
+.auto-reason-badge.is-locked {
+  background: rgba(23, 38, 31, 0.08);
+  color: #2f3b35;
+}
+
 .person-controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
