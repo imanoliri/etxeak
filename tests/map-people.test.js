@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 
 import { STARTING_SCENARIOS } from "../src/scenarios.js";
 import { advanceSeason, createGame, setOccupation } from "../src/simulation.js";
-import { BABY_MAX_AGE, ETXE_REVOLVER_RADIUS_PX, ETXE_REVOLVER_SLOTS, getMapPeoplePlacements } from "../src/map-people.js";
+import {
+  BABY_MAX_AGE,
+  ETXE_REVOLVER_RADIUS_PX,
+  ETXE_REVOLVER_SLOTS,
+  MARKER_FULL_SCALE_ZOOM,
+  MIN_MARKER_SCALE,
+  computeMarkerScaleForZoom,
+  getMapPeoplePlacements
+} from "../src/map-people.js";
 
 function findScenario(id) {
   const scenario = STARTING_SCENARIOS.find((entry) => entry.id === id);
@@ -120,4 +128,17 @@ test("eight unoccupied people congregate in a unique 8-chamber revolver circle t
       `expected ~${ETXE_REVOLVER_RADIUS_PX}px revolver radius clearing the 38px etxe marker, got ${dist}`
     );
   }
+});
+
+test("computeMarkerScaleForZoom keeps full size at zoom >= 13 and shrinks smoothly on zoom-out", () => {
+  assert.equal(computeMarkerScaleForZoom(MARKER_FULL_SCALE_ZOOM), 1);
+  assert.equal(computeMarkerScaleForZoom(15), 1);
+  assert.equal(computeMarkerScaleForZoom(18), 1);
+  assert.equal(computeMarkerScaleForZoom(NaN), 1);
+
+  assert.equal(computeMarkerScaleForZoom(12), 0.86);
+  assert.equal(computeMarkerScaleForZoom(11), 0.72);
+  assert.equal(computeMarkerScaleForZoom(10), 0.58);
+  assert.equal(computeMarkerScaleForZoom(9), MIN_MARKER_SCALE);
+  assert.equal(computeMarkerScaleForZoom(7), MIN_MARKER_SCALE);
 });

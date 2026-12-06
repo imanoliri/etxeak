@@ -7,6 +7,7 @@ import { getLivingLivestock } from "../src/livestock.js";
 import { exportSavePayload, parseAndValidateSave } from "../src/save.js";
 import {
   FIND_TYPES,
+  FINDS_PER_TYPE,
   collectResourceFind,
   evaluateFindReach,
   evaluateResourceFinds,
@@ -20,12 +21,14 @@ test("generateInitialFinds is deterministic, covers all four find types, and nev
 
   assert.equal(baselineA.rngState, STARTING_SCENARIOS[0].seed >>> 0);
   assert.deepEqual(baselineA.finds, baselineB.finds);
+  assert.equal(FINDS_PER_TYPE, 7);
 
   const finds = baselineA.finds;
-  assert.equal(finds.length, 12);
+  assert.equal(finds.length, FINDS_PER_TYPE * Object.keys(FIND_TYPES).length);
+  assert.equal(finds.length, 28);
   for (const type of Object.keys(FIND_TYPES)) {
     const ofType = finds.filter((entry) => entry.type === type);
-    assert.equal(ofType.length, 3, `Expected 3 finds of type ${type}`);
+    assert.equal(ofType.length, FINDS_PER_TYPE, `Expected ${FINDS_PER_TYPE} finds of type ${type}`);
     ofType.forEach((entry) => {
       assert.equal(entry.collected, false);
       assert.equal(entry.resource, FIND_TYPES[type].resource);

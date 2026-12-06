@@ -40,7 +40,7 @@ export const FIND_TYPES = Object.freeze({
 });
 
 const FIND_TYPE_ORDER = ["fish-shoal", "fallen-timber", "stone-pocket", "wild-herd"];
-const FINDS_PER_TYPE = 3;
+export const FINDS_PER_TYPE = 7;
 
 function nextFindRand(rngHolder) {
   rngHolder.seed = (Math.imul(1664525, rngHolder.seed) + 1013904223) >>> 0;
@@ -92,8 +92,8 @@ function buildFindGridCandidates(rngHolder) {
   const latSpan = CAMPAIGN_BOUNDS.north - 0.04 - latMin;
   const lonMin = CAMPAIGN_BOUNDS.west + 0.06;
   const lonSpan = CAMPAIGN_BOUNDS.east - 0.06 - lonMin;
-  const rows = 10;
-  const cols = 12;
+  const rows = 12;
+  const cols = 14;
 
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {

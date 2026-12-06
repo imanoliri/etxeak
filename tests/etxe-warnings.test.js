@@ -105,7 +105,10 @@ test("browser QA fixes prevent reload TDZ crash, HUD overlap, tofu emojis, road 
 
   assert.match(mapJs, /showCommercePartners[\s\S]*?fitCoordsInView\(/);
   assert.match(mapJs, /showMarriagePartners[\s\S]*?fitCoordsInView\(/);
+  assert.match(mapJs, /computeMarkerScaleForZoom/);
+  assert.match(mapJs, /--map-marker-scale/);
   assert.match(stylesCss, /\.game-shell:has\(\.side-panel:not\(\.is-hidden\)\) \.top-hud-stack/);
+  assert.match(stylesCss, /\.marker-stack[\s\S]*?scale\(var\(--map-marker-scale,\s*1\)\)/);
   assert.match(uiJs, /getResourceLabel\(resource\).*state\.stores\[resource\]/);
 
   for (const name of fs.readdirSync(path.join(repoRoot, "src"))) {

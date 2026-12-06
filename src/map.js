@@ -1,7 +1,7 @@
 import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } from "./simulation.js";
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
-import { getMapPeoplePlacements } from "./map-people.js";
+import { computeMarkerScaleForZoom, getMapPeoplePlacements } from "./map-people.js";
 import { getEtxeWarningState, isEtxeInheritable } from "./households.js";
 import { getBuildAnchors } from "./roads.js";
 import { FIND_TYPES, evaluateResourceFinds } from "./finds.js";
@@ -181,10 +181,13 @@ export function createMap(onMapClick) {
 
   const syncCameraAttrs = () => {
     const c = map.getCenter();
-    map.getContainer().dataset.zoom = String(Number(map.getZoom().toFixed(2)));
-    map.getContainer().dataset.center = `${c.lat.toFixed(5)},${c.lng.toFixed(5)}`;
+    const z = Number(map.getZoom().toFixed(2));
+    const container = map.getContainer();
+    container.dataset.zoom = String(z);
+    container.dataset.center = `${c.lat.toFixed(5)},${c.lng.toFixed(5)}`;
+    container.style.setProperty("--map-marker-scale", String(computeMarkerScaleForZoom(z)));
   };
-  map.on("moveend zoomend", syncCameraAttrs);
+  map.on("zoom moveend zoomend", syncCameraAttrs);
   syncCameraAttrs();
 
   map.on("click", (event) =>

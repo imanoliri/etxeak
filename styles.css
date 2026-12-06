@@ -1007,6 +1007,14 @@ select {
   position: relative;
   width: 30px;
   height: 30px;
+  transform: scale(var(--map-marker-scale, 1));
+  transform-origin: center center;
+  transition: transform 0.1s ease-out;
+}
+
+.marker-stack:has(.commerce),
+.marker-stack:has(.marriage) {
+  transform: scale(max(0.82, var(--map-marker-scale, 1)));
 }
 
 .marker-stack .game-marker {
@@ -1025,7 +1033,10 @@ select {
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)));
+  transform: translate(
+    calc(-50% + var(--dx, 0px) * var(--map-marker-scale, 1)),
+    calc(-50% + var(--dy, 0px) * var(--map-marker-scale, 1))
+  ) scale(var(--map-marker-scale, 1));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1048,7 +1059,10 @@ select {
 
 .worker-marker.map-person:hover,
 .worker-marker.map-person:focus-visible {
-  transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.16);
+  transform: translate(
+    calc(-50% + var(--dx, 0px) * var(--map-marker-scale, 1)),
+    calc(-50% + var(--dy, 0px) * var(--map-marker-scale, 1))
+  ) scale(calc(var(--map-marker-scale, 1) * 1.16));
   box-shadow: 0 3px 9px rgba(0, 0, 0, 0.32);
   border-color: #17261f;
   outline: none;
@@ -1644,9 +1658,13 @@ select {
   transform: translate(-50%, -50%);
 }
 
+.map-pill-anchor .find-pill {
+  transform: translate(-50%, -50%) scale(max(0.76, var(--map-marker-scale, 1)));
+}
+
 .map-pill-anchor .other-family-label {
   position: relative;
-  transform: translate(-50%, 16px);
+  transform: translate(-50%, calc(16px * var(--map-marker-scale, 1))) scale(max(0.75, var(--map-marker-scale, 1)));
 }
 
 /* --- Mineral deposit map markers --- */
