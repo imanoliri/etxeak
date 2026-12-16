@@ -1,84 +1,69 @@
-# Procedural Heraldry System (`#70`)
+# Procedural Basque Solar Heraldry (`#70` · Option A V2)
 
-Foundational specification for Etxeak's procedural etxe coats of arms.  
-Visual reference sheet: [docs/mockups/procedural-heraldry.html](mockups/procedural-heraldry.html)
-
----
-
-## 1. Purpose & Design Principles
-
-Every etxe in Etxeak carries a deterministic, layered coat of arms treated as **visual family history** rather than random decoration:
-
-- **Six layered traits** (`shape`, `division`, `color`, `metal`, `charge`, `mark`, plus optional `secondaryCharge` / `secondaryColor` when `division === "quarterly"`).
-- **Rule-of-Tincture contrast enforcement** keeps dark colors separated from light metals so shields remain readable both at panel size and at 24–30 px map-icon scale.
-- **Guaranteed parent continuity without pile-up:** Each newly opened etxe inherits one signature anchor from each parent (plus an occasional distinguishing cadency mark that descendants can keep, lose, or replace) and caps quarterly combinations strictly at 1 level deep.
-- **Deterministic & save-stable:** Derived once at founding from a dedicated `FNV-1a` + `mulberry32` PRNG (never reading or mutating `state.rngState`), persisted on `residence.heraldry`, and never rerolled on reload.
-- **Separation from map state:** Ownership rings (`player` dark-forest vs. muted `neighbor`), capacity pills, and `needs-heir` warning halos/pips live outside the shield so heraldic colors never collide with gameplay warnings.
+Specification for Etxeak's historically grounded Basque *casa solar* heraldry engine.  
+Interactive visual reference sheet: [docs/mockups/basque-solar-heraldry.html](mockups/basque-solar-heraldry.html)
 
 ---
 
-## 2. Six-Trait Layered Schema
+## 1. Historical Sources & Design Principles
+
+Grounded in the *Libro de Armería del Reino de Navarra* (1572, Archivo Real y General de Navarra; ed. Faustino Menéndez Pidal & Juan José Martinena Ruiz), Juan Carlos de Guerra (*Estudios de heráldica vasca*, 1910), Endika de Mogrobejo (*Blasones y linajes de Euskalerria*, 1991), and Hubert Lamant-Duhart (*Armorial du Pays Basque*, 1997):
+
+- **House-bound *solar* continuity:** Just as Basque *armarriak* belonged to the physical *etxea* / *palacio cabo de armería*, `residence.heraldry` stays attached to the house across generations (`inheritEtxeWithMarriage`), while opening a new cadet *etxe* (`establishEtxeWithMarriage`) blends both parents' arms deterministically.
+- **Metal-ground majority & Rule of Tincture:** Authentic Basque *casas solares* frequently place dark charges (`Vert` oaks, `Sable` wolves/boars/cauldrons, `Gules` pales/bends) on light metal fields (`Or`, `Argent`), alongside `Gules`, `Azure`, `Vert`, and `Sable` fields carrying metal charges.
+- **No fantasy dragons or sliced-in-half animals:** Replaces winged wyverns (`dragon`), Anglo-French `chevron`/`label-3`, and counterchanged splits with Basque *Tree + Beast* compositions, wild boars, cauldrons, towers, *panelas*, scallops (*veneras*), stars (*izarrak*), waves, true two-side *partido*, and Basque cadency bordures.
+- **Deterministic & save-stable (V1→V2 migration):** Derived once at founding from an isolated `FNV-1a` + `mulberry32` PRNG (`state.rngState` untouched). Existing V1 saves (`heater`, `chevron`, `dragon`, `label-3`, etc.) upgrade deterministically in-place via `upgradeLegacyHeraldry`.
+- **Map state separation:** Ownership rings (`player` `#17261f` / `#f8f6ef` vs. muted `neighbor`), occupancy pills, and `needs-heir` warning halos/pips live outside the shield.
+
+---
+
+## 2. Option A V2 Schema (`src/heraldry.js`)
 
 | Field | Allowed Values | Notes |
 |---|---|---|
-| `shape` | `iberian`, `heater`, `pointed`, `square-base` | Shield outline geometry |
-| `division` | `per-pale`, `per-bend`, `chevron`, `fess`, `quarterly` | Field split / ordinary |
-| `color` | `gules` (`#9E2A2B`), `vert` (`#24593A`), `azure` (`#234B7A`), `sable` (`#252A2E`) | Dark field tinctures |
-| `metal` | `or` (`#E2B74B`), `argent` (`#F4EFE2`) | Light metal tinctures |
-| `charge` | `oak`, `wolf`, `lion`, `dragon` | Primary symbol (*Haritza*, *Otsoa*, *Lehoia*, *Herensuge*) |
-| `secondaryCharge` / `secondaryColor` | Optional (`charge` / `color` when `division === "quarterly"`, else `null`) | Maternal Q2/Q3 pairing |
-| `mark` | `none`, `mullet`, `crescent`, `bordure`, `chief-band`, `bezants`, `label-3` | Distinguishing cadency detail |
+| `version` | `2` | V2 Basque solar schema |
+| `shape` | `iberian`, `pointed`, `french` | *Escudo Español*, *Ojival Navarro*, *Francés / Iparralde* |
+| `groundKind` | `metal`, `color` | Controls whether primary field background is a metal (`Or`/`Argent`) or color |
+| `division` | `plain`, `pales`, `bends`, `chequy`, `waves`, `partido`, `quarterly` | Simple ordinaries or 1-level compound fusions |
+| `color` | `gules` (`#9E2A2B`), `vert` (`#24593A`), `azure` (`#1F4A7C`), `sable` (`#222629`) | Dark color tincture |
+| `metal` | `or` (`#E5B942`), `argent` (`#F4EFE3`) | Light metal tincture |
+| `charge` | `oak`, `oak-wolf`, `oak-bear`, `wolf`, `boar`, `cauldron`, `tower`, `panelas5`, `scallops5`, `stars5`, `lion`, `ship`, `bridge` | 13 authentic Basque charges (`none` allowed when `division === "chequy"`) |
+| `bordure` | `none`, `bordure-saltires`, `bordure-panelas`, `bordure-veneras`, `bordure-chains`, `bordure-plain` | Basque perimeter bordures (*8 Aspas de Baeza*, *panelas*, *veneras*, Navarrese chains) |
+| `bordureColor` / `bordureItem` | Tincture IDs (or `null` when `bordure === "none"`) | Contrasting bordure ring & perimeter charges |
+| `primaryMotif` | `{ groundKind, color, metal, pattern, charge }` | Canonical motif anchor used to collapse compound parents cleanly |
+| `secondary` | `{ groundKind, color, metal, pattern, charge }` or `null` | Maternal/secondary motif when `division` is `quarterly` or `partido` |
 | `foundingSeed` | Unsigned 32-bit integer | Deterministic seed recorded at founding |
-| `provenance` | `{ mode, color, metal, division, shape, charge, mark }` + `dropped[]` | Human-readable trait lineage |
+| `provenance` | `{ mode, shape, groundKind, color, metal, division, charge, bordure }` + `dropped[]` | Human-readable trait lineage |
 
-**Contrast Rules (`src/heraldry-svg.js`):**
-- `per-pale` and `per-bend` counterchange the charge across the color/metal boundary (`Metal` on `Color` half, `Color` on `Metal` half).
-- `chevron` places the `Metal` charge cleanly above a lower `Metal` chevron on a solid `Color` field.
-- `fess` places the `Color` charge centered inside a broad `Metal` horizontal fess over a `Color` field.
-- `quarterly` places `Metal` charges in `Q1/Q4` (paternal `Color`) and `Q2/Q3` (maternal `Color`).
-- Compact Map-LOD (`compact: true`) thickens outer outlines (`5.2` vs `3.6`) and omits fine interior detail lines below 32 px.
+**Compact Map-LOD (`src/heraldry-svg.js`):**
+- Thickens outer borders (`5.2` vs `3.6`), omits fine interior hairlines/tusks/ribs, and renders bordures as solid contrasting perimeter rings below 32 px so shields stay crisp inside 24–28 px map markers.
 
 ---
 
-## 3. Founding House Baselines (1100)
+## 3. Founding House Baselines (1100 · All 8 Scenarios)
 
-| Scenario ID | Founding House | Shape | Division | Color / Metal | Charge | Mark |
+| Scenario ID | Founding House | Shape | Division / Ground | Primary / Secondary | Bordure | Historical Basis |
 |---|---|---|---|---|---|---|
-| `irizar-etxezarreta` | **Irizar Etxezarreta** | `iberian` | `per-pale` | `gules` / `or` | `oak` | `none` |
-| `oiarbide-aranburu` | **Oiarbide Aranburu** | `heater` | `per-bend` | `vert` / `argent` | `wolf` | `none` |
-| `aldaz-goienetxe` | **Aldaz Goienetxe** | `pointed` | `chevron` | `azure` / `or` | `lion` | `none` |
-| `zubia-ormaetxea` | **Zubia Ormaetxea** | `square-base` | `fess` | `sable` / `argent` | `dragon` | `none` |
-
-Any custom or future scenario ID without an explicit preset deterministically derives a valid baseline from `fnv1a32(scenario.id)`.
-
----
-
-## 4. Inheritance & Succession Rules
-
-When `establishEtxeWithMarriage` opens a completed etxe:
-
-1. **Parent Arms Resolution:**
-   - **Paternal arms:** From the founding man's residence before moving (`man.residenceId`, falling back to `etxe-1` or scenario baseline).
-   - **Maternal arms:** From the bride's origin partner family (`partnerScenario.residences?.[0]?.heraldry` or `createFoundingHeraldry(partnerScenario)`).
-2. **Seed Derivation:** `foundingSeed = fnv1a32("${state.scenarioId}|${residence.id}|${man.id}|${partnerScenario.id}|${state.date.year}")`, combined via `fnv1a32("${foundingSeed}|${pId}|${mId}")` into `mulberry32`.
-3. **Mode Selection:**
-   - If `paternal.color !== maternal.color` and neither parent is already `quarterly`: **25% Quarterly Fusion** (`Q1/Q4` paternal `color` + `charge`; `Q2/Q3` maternal `color` + `charge`), **37.5% Split-A**, **37.5% Split-B**.
-   - Otherwise: **50% Split-A**, **50% Split-B**.
-   - **Split-A:** Paternal anchors `color` + `charge`; Maternal anchors `division` + `metal` (simplifying a quarterly maternal division to `per-pale`/`fess`).
-   - **Split-B:** Paternal anchors `color` + `division` (simplifying a quarterly paternal division to `per-bend`/`chevron`); Maternal anchors `charge` + `metal`.
-4. **Shape Selection:** `65%` paternal shape, `35%` maternal shape.
-5. **Distinguishing Mark Lifecycle:**
-   - Neither parent carries a mark: `35%` roll a new mark from `MARK_POOL`, `65%` `none`.
-   - At least one parent carries a mark: `55%` retain parent's mark, `25%` drop to `none`, `20%` replace with a different mark.
-6. **Succession (`inheritEtxeWithMarriage`):** Preserves the existing `residence.heraldry` intact, just as the etxe preserves its ancestral name across generations.
-7. **Unopened Construction & Legacy Saves:** Newly built unopened etxeak start with `heraldry: null` until founded. `ensureHeraldryState(state)` backfills missing `heraldry` on opened residences (and validates stored heraldry in `src/save.js`) without touching valid existing arms or `state.rngState`.
+| `irizar-etxezarreta` | **Irizar Etxezarreta** | `iberian` | `quarterly` / `metal` | Q1/Q4 `argent` wolf `sable`; Q2/Q3 `or` 3 pales `gules` | `bordure-saltires` (`or`/`gules`) | *Irizar Gorrotxategi* (Gabiria, Guerra 1910) |
+| `oiarbide-aranburu` | **Oiarbide Aranburu** | `iberian` | `plain` / `metal` (`argent`) | `oak-bear` (`vert`/`sable`) | `bordure-saltires` (`gules`/`or`) | *Aranburu* & *Oiarbide* (Zumarraga, Mogrobejo 1991) |
+| `aldaz-goienetxe` | **Aldaz Goienetxe** | `pointed` | `partido` / `color` | L: `gules` `scallops5` `or`; R: `chequy` `argent`/`sable` | `none` | *Aldaz* (Larraun) + *Goienetxe* (*Baztan*) |
+| `zubia-ormaetxea` | **Zubia Ormaetxea** | `iberian` | `partido` / `color` | L: `azure` `stars5` `or`; R: `argent` `bridge` (oak & bridge) | `bordure-saltires` (`gules`/`or`) | *Ormaetxea* (Zarautz) + *Zubia* (Araotz/Oñati) |
+| `etxeberria-zarautz` | **Etxeberria Zarautz** | `iberian` | `partido` / `color` | L: `sable` `lion` `or`; R: `azure` `ship` `argent` | `none` | *Zarautz* solar + Getaria maritime coast |
+| `aizpea-goierri` | **Aizpea Goierri** | `iberian` | `plain` / `metal` (`or`) | `boar` (`sable`) | `bordure-panelas` (`gules`/`argent`) | Goierri upland solar grammar |
+| `bidasoa-jaizkibel` | **Bidasoa Jaizkibel** | `french` | `waves` / `color` (`gules`) | `tower` (`or`) over `Azure`/`Argent` waves | `none` | Hondarribia / Bidasoa estuary defense |
+| `aralar-amezketa` | **Aralar Amezketa** | `pointed` | `plain` / `metal` (`or`) | `oak-wolf` (`vert`/`sable`) | `none` | *Amezketa* pastoral solar arms |
 
 ---
 
-## 5. UI & Map Placement
+## 4. Inheritance, 1-Level Cap & V1→V2 Migration
 
-- **Map (`src/map.js`):** Opened player etxeak show a compact shield inside a dark-forest + ivory circular shell (`#17261f` / `#f8f6ef`) with the occupancy pill below; `needs-heir` adds an external amber halo (`#e6b85c`) and top-right `!` pip; neighbor etxeak show desaturated muted arms inside a slate frame; unopened etxeak show a dashed parchment shield silhouette.
-- **Scenario Selection, Family & Etxe Panels (`src/ui.js`):**
-  - Scenario cards display each house's baseline coat of arms.
-  - Family `.etxe-tab` pills include `16×19` mini-shields, and `.etxe-roster-card` / `.etxe-heraldry-card` display the `50×59` crest with a 1-line armorial provenance summary.
-- **Chronicles (`src/chronicles.js` & `src/ui.js`):** A dedicated **House Arms** ribbon shows all opened family shields across generations separately from the occupation SVG timeline, and marriage/founding events carry a `22×26` crest beside the entry.
+1. **Parent Resolution & `primaryMotif`:** Both V2 and legacy V1 parent arms are accepted (V1 auto-upgraded via `upgradeLegacyHeraldry`). Compound parents (`quarterly` or `partido`) pass their `primaryMotif` rather than nesting sub-quarters.
+2. **Mode Roll:**
+   - Two simple (non-compound) parents with distinct color or charge: `25%` `quarterly`, `25%` `partido`, `25%` `split-a`, `25%` `split-b`.
+   - When either parent is already `quarterly` or `partido`: collapses cleanly to `50%` `split-a`, `50%` `split-b`.
+3. **Shape Roll:** `65%` paternal shape, `35%` maternal shape.
+4. **Basque Bordure Cadency:**
+   - Neither parent has a bordure: `40%` roll a new bordure from `BORDURE_POOL`, `60%` `none`.
+   - At least one parent has a bordure: `55%` retain, `25%` drop to `none`, `20%` replace with a different bordure from `BORDURE_POOL`.
+5. **Save Validation & Legacy Migration (`src/save.js` & `src/heraldry.js`):**
+   - `parseAndValidateSave` accepts both V2 (`isValidHeraldry`) and valid V1 (`isLegacyV1Heraldry`) payloads, upgrading V1 arms deterministically in-place during `ensureHeraldryState` (`heater → pointed`, `square-base → iberian`, `dragon → boar`, `per-pale → partido`, `per-bend/chevron → bends`, `fess → plain`, `label-3/mullet → bordure-saltires`, `bordure → bordure-plain`, `bezants → bordure-panelas`, `crescent → bordure-veneras`, `chief-band → bordure-chains`), while still rejecting corrupted tinctures or unknown fields.
