@@ -165,7 +165,7 @@ The fuller **Urumea MVP** comes later and adds other households, kinship between
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — simulation architecture and domain model
 - [FEATURES.md](FEATURES.md) — first-MVP design baseline
-- [docs/HERALDRY.md](docs/HERALDRY.md) — foundational procedural heraldry specification & [visual mockup sheet](docs/mockups/procedural-heraldry.html)
+- [docs/HERALDRY.md](docs/HERALDRY.md) — Basque solar procedural heraldry specification & [visual mockup sheet](docs/mockups/basque-solar-heraldry.html)
 - [FUTURE.md](FUTURE.md) — deliberately deferred ideas
 - [ROADMAP.md](ROADMAP.md) — development sequence from MVP-0 toward the fuller simulation
 - [AGENTS.md](AGENTS.md) — instructions for coding agents

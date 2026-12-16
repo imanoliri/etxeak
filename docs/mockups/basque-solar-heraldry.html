@@ -1,0 +1,952 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Etxeak Â· Option A Mockup: Full Authentic Basque Solar Overhaul</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root { --background: #ece8dc; --card: #f8f6ef; --border: rgba(23,38,31,0.16); --card-border: rgba(23,38,31,0.12); --foreground: #17261f; --muted-foreground: rgba(23,38,31,0.72); --primary: #17261f; --primary-foreground: #f8f6ef; --secondary: #e2dccb; --secondary-foreground: #17261f; }
+    .stone-relief {
+      filter: grayscale(1) sepia(0.26) contrast(1.12) brightness(0.96);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 py-5 space-y-5 min-w-0">
+
+    <!-- Hero Header & Section Jump Pills -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Etxeak Heraldry Proposal Â· Option A
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            Full Authentic Basque Solar Overhaul (6-Section Family Study)
+          </h1>
+          <p class="text-sm text-[var(--muted-foreground)] max-w-3xl">
+            Rebuilds Etxeak's procedural engine around authentic Basque <em>casas solares</em>: metal-ground majority,
+            documented charges (<em>Tree + Beast</em>, boar, cauldron, tower, <em>panelas</em>, scallops, stars),
+            real divisions (<em>plain</em>, <em>pales</em>, <em>bends</em>, <em>chequy</em>, <em>waves</em>, two-side <em>partido</em>, 1-level <em>quarterly</em>),
+            and Basque bordures (8 saltires, <em>panelas</em>, <em>veneras</em>, chains).
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <span class="px-2.5 py-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Option A Â· Full Solar</span>
+          <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--card-border)]">3 Shapes Â· 7 Divisions</span>
+          <span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--card-border)]">13 Basque Charges</span>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pt-2 border-t border-[var(--card-border)] text-xs">
+        <a href="#sec-1" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">1. 8 Founding Houses (1100)</a>
+        <a href="#sec-2" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">2. Gen 2 Crosses &amp; Lab</a>
+        <a href="#sec-3" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">3. Gen 3 Trace &amp; Collapse</a>
+        <a href="#sec-4" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">4. Map-Icon Legibility</a>
+        <a href="#sec-5" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">5. Household &amp; Chronicles UI</a>
+        <a href="#sec-6" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">6. Schema &amp; Migration</a>
+      </nav>
+    </header>
+
+    <!-- SECTION 1: 8 FOUNDING HOUSE BASELINES -->
+    <section id="sec-1" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">1. Founding House Baselines (1100 Â· All 8 Scenarios)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Every starting house reflects real documented Basque arms for its surname/valley, tested at Panel (96 px), Roster (50 px), 28 px Map Marker, and Stone <em>Armarri</em> scale.
+          </p>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] font-medium">FNV-1a Deterministic Seeds</span>
+      </div>
+      <div id="founding-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- SECTION 2: GEN 2 CROSSES & INTERACTIVE MARRIAGE LAB -->
+    <section id="sec-2" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">2. Generation 2 Crosses &amp; Interactive Marriage Lab</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Each house exposes a canonical <code>primaryMotif</code>. Simple parents can fuse into 2-side <em>Partido</em> or 4-quarter <em>Quarterly</em>; compound parents (<em>Irizar</em>, <em>Aldaz</em>, <em>Zubia</em>, <em>Etxeberria</em>) collapse cleanly into <em>Split-A / Split-B</em> without nesting.
+          </p>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] font-medium">25% Quarterly Â· 25% Partido Â· 50% Split</span>
+      </div>
+
+      <div id="gen2-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+
+      <!-- Interactive Marriage Lab -->
+      <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+          <div>
+            <h3 class="text-sm font-bold">Interactive Marriage Simulator (Option A Engine)</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Pick any Paternal Ã— Maternal house and vary the marriage seed/year to test Option A's inheritance engine live.</p>
+          </div>
+          <button type="button" id="btn-next-seed" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">
+            Roll Next Marriage Seed
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <label class="space-y-1 block">
+            <span class="font-medium text-[var(--muted-foreground)]">Paternal House (Etxe-1)</span>
+            <select id="lab-paternal" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs"></select>
+          </label>
+          <label class="space-y-1 block">
+            <span class="font-medium text-[var(--muted-foreground)]">Maternal House (Bride Origin)</span>
+            <select id="lab-maternal" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs"></select>
+          </label>
+          <label class="space-y-1 block">
+            <span class="font-medium text-[var(--muted-foreground)]">Founding Seed / Year</span>
+            <div class="flex gap-2">
+              <input id="lab-seed" type="number" value="20004" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
+              <input id="lab-year" type="number" value="1114" class="w-24 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs font-mono" />
+            </div>
+          </label>
+        </div>
+
+        <div id="lab-output" class="pt-2"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: GEN 3 TRACE & QUARTERLY COLLAPSE -->
+    <section id="sec-3" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">3. Generation 3 Grandchild Trace &amp; Sibling Comparison</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Tracing <strong>Irizar Etxezarreta</strong> across three generations into two sibling cadet <em>etxeak</em>, plus proving that a Gen 2 quarterly house collapses cleanly in Gen 3.
+          </p>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] font-medium">Strict 1-Level Cap</span>
+      </div>
+      <div id="gen3-trace" class="space-y-4"></div>
+    </section>
+
+    <!-- SECTION 4: MAP-ICON LEGIBILITY -->
+    <section id="sec-4" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">4. Map-Icon Legibility &amp; Ownership / Warning Separation</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            24â€“28 px map shields inside Etxeak's circular shells across metal grounds, color grounds, <code>needs-heir</code> warning halos, muted neighbors, and unopened dashed silhouettes.
+          </p>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] font-medium">Compact LOD (No Thin Interior Hairlines)</span>
+      </div>
+      <div id="map-legibility-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- SECTION 5: HOUSEHOLD & CHRONICLES INTEGRATION -->
+    <section id="sec-5" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">5. Household Screen &amp; Chronicles Integration</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            How Option A shields render inside Etxeak's <code>.etxe-tab</code> pills (16Ã—19), <code>.etxe-roster-card</code> (50Ã—59), and Chronicles House Arms ribbon (22Ã—26).
+          </p>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] font-medium">Drop-in UI Placement</span>
+      </div>
+      <div id="ui-integration-preview" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- SECTION 6: SCHEMA, INHERITANCE & MIGRATION -->
+    <section id="sec-6" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">6. Option A Schema, Inheritance Rules &amp; Legacy Save Migration</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Everything needed to implement Option A cleanly in <code>src/heraldry.js</code>, <code>src/heraldry-svg.js</code>, and <code>src/save.js</code>.
+          </p>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] font-medium">Backward-Compatible Upgrades</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div class="bg-[var(--background)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-2">
+          <div class="font-bold text-sm">Option A <code>residence.heraldry</code> Shape</div>
+          <pre class="overflow-x-auto text-xs leading-relaxed p-2.5 rounded bg-[var(--card)] border border-[var(--card-border)]">{
+  "version": 2,
+  "shape": "iberian",          // iberian | pointed | french
+  "groundKind": "metal",       // metal (~60%) | color (~40%)
+  "division": "quarterly",     // plain | pales | bends | chequy | waves | partido | quarterly
+  "color": "gules",            // gules | vert | azure | sable
+  "metal": "or",               // or | argent
+  "charge": "wolf",            // oak | oak-wolf | oak-bear | wolf | boar | cauldron | tower | panelas5 | scallops5 | stars5 | lion | ship | bridge
+  "bordure": "bordure-saltires", // none | bordure-saltires | bordure-panelas | bordure-veneras | bordure-chains | bordure-plain
+  "secondary": { "groundKind": "metal", "color": "gules", "metal": "or", "pattern": "pales", "charge": "none" },
+  "primaryMotif": { "groundKind": "metal", "color": "sable", "metal": "argent", "pattern": "plain", "charge": "wolf" },
+  "foundingSeed": 110011,
+  "provenance": { "mode": "...", "dropped": [] }
+}</pre>
+        </div>
+
+        <div class="bg-[var(--background)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-3">
+          <div class="font-bold text-sm">Inheritance Weights &amp; Legacy Migration</div>
+          <ul class="space-y-1.5 text-[var(--muted-foreground)] list-disc pl-4">
+            <li><strong>Primary Motif Anchor:</strong> Compound houses (<em>Quarterly</em> / <em>Partido</em>) carry a canonical <code>primaryMotif</code> (Q1 / Left half) so marriage inheritance never creates 8-quarter clutter.</li>
+            <li><strong>Mode Roll (Simple Ã— Simple):</strong> <code>25%</code> Quarterly Fusion, <code>25%</code> Partido Fusion (2 side-by-side ancestral halves), <code>25%</code> Split-A, <code>25%</code> Split-B.</li>
+            <li><strong>Mode Roll (Compound Parent):</strong> Automatically collapses to <code>50%</code> Split-A / <code>50%</code> Split-B.</li>
+            <li><strong>Cadency Bordure Lifecycle:</strong> Neither has bordure â†’ <code>40%</code> gain Basque bordure (saltires / <em>panelas</em> / <em>veneras</em> / chains / plain); existing bordure â†’ <code>55%</code> retain, <code>25%</code> drop, <code>20%</code> replace.</li>
+            <li><strong>Legacy V1 Save Migration (<code>ensureHeraldryState</code>):</strong> Maps <code>dragon â†’ boar</code>, <code>chevron â†’ bends</code>, <code>heater â†’ pointed</code>, <code>square-base â†’ iberian</code>, <code>label-3 â†’ bordure-saltires</code>, <code>crescent/bezants â†’ bordure-veneras/panelas</code>, preserving seeds without breaking saved games.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const INK = "#17261f";
+    const TINCTURES = {
+      gules:  { id: "gules",  kind: "color", hex: "#9E2A2B", short: "Gules",  es: "gules" },
+      vert:   { id: "vert",   kind: "color", hex: "#24593A", short: "Vert",   es: "sinople" },
+      azure:  { id: "azure",  kind: "color", hex: "#1F4A7C", short: "Azure",  es: "azur" },
+      sable:  { id: "sable",  kind: "color", hex: "#222629", short: "Sable",  es: "sable" },
+      or:     { id: "or",     kind: "metal", hex: "#E5B942", short: "Or",     es: "oro" },
+      argent: { id: "argent", kind: "metal", hex: "#F4EFE3", short: "Argent", es: "plata" }
+    };
+
+    const SHAPES = {
+      iberian: "Escudo EspaÃ±ol",
+      pointed: "Ojival Navarro",
+      french:  "FrancÃ©s / Iparralde"
+    };
+
+    const DIVISIONS = {
+      plain: "Plain",
+      pales: "3 Pales",
+      bends: "3 Bends",
+      chequy: "Chequy (Baztan)",
+      waves: "Over Waves",
+      partido: "Partido (2 Halves)",
+      quarterly: "Quarterly"
+    };
+
+    const CHARGES = {
+      oak: "Haritza (Oak)",
+      "oak-wolf": "Oak & Wolf",
+      "oak-bear": "Oak & Bear",
+      wolf: "Otsoa (Wolf)",
+      boar: "Basurdea (Boar)",
+      cauldron: "Kaldera (Cauldron)",
+      tower: "Dorrea (Tower)",
+      panelas5: "5 Panelas",
+      scallops5: "5 Veneras",
+      stars5: "5 Izarrak",
+      lion: "Lehoia (Lion)",
+      ship: "Ship",
+      bridge: "Oak & Bridge"
+    };
+
+    const BORDURES = {
+      none: "None",
+      "bordure-saltires": "8 Aspas (Saltires)",
+      "bordure-panelas": "8 Panelas",
+      "bordure-veneras": "8 Veneras",
+      "bordure-chains": "Navarre Chains",
+      "bordure-plain": "Plain Bordure"
+    };
+    const BORDURE_POOL = ["bordure-saltires", "bordure-panelas", "bordure-veneras", "bordure-chains", "bordure-plain"];
+
+    const FOUNDING_HOUSES_A = [
+      {
+        id: "irizar-etxezarreta",
+        familyName: "Irizar Etxezarreta",
+        placeName: "Hernani Â· Urumea",
+        sourceRef: "Irizar Gorrotxategi (Gabiria) Â· Guerra 1910",
+        arms: {
+          shape: "iberian", groundKind: "metal", division: "quarterly", color: "sable", metal: "argent",
+          charge: "wolf", bordure: "bordure-saltires", bordureColor: "or", bordureItem: "gules",
+          secondary: { groundKind: "metal", color: "gules", metal: "or", pattern: "pales", charge: "none" },
+          primaryMotif: { groundKind: "metal", color: "sable", metal: "argent", pattern: "plain", charge: "wolf" },
+          foundingSeed: 110011,
+          lineageChain: ["Irizar Etxezarreta (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Irizar", color: "Irizar", metal: "Irizar", division: "Irizar Gorrotxategi", charge: "Irizar (Q1/Q4) & Pales (Q2/Q3)", bordure: "8 Saltires (Baeza)" }
+        }
+      },
+      {
+        id: "oiarbide-aranburu",
+        familyName: "Oiarbide Aranburu",
+        placeName: "Oiartzun valley",
+        sourceRef: "Aranburu & Oiarbide (Zumarraga) Â· Mogrobejo 1991",
+        arms: {
+          shape: "iberian", groundKind: "metal", division: "plain", color: "vert", metal: "argent",
+          charge: "oak-bear", bordure: "bordure-saltires", bordureColor: "gules", bordureItem: "or",
+          secondary: null,
+          primaryMotif: { groundKind: "metal", color: "vert", metal: "argent", pattern: "plain", charge: "oak-bear" },
+          foundingSeed: 110022,
+          lineageChain: ["Oiarbide Aranburu (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Oiarbide", color: "Aranburu", metal: "Aranburu", division: "Plain Field", charge: "Aranburu Oak & Bear", bordure: "8 Saltires (Gules/Or)" }
+        }
+      },
+      {
+        id: "aldaz-goienetxe",
+        familyName: "Aldaz Goienetxe",
+        placeName: "Goizueta Â· upper Urumea",
+        sourceRef: "Aldaz (Larraun) + Goienetxe (Baztan) Â· Navarre Armorial",
+        arms: {
+          shape: "pointed", groundKind: "color", division: "partido", color: "gules", metal: "or",
+          charge: "scallops5", bordure: "none", bordureColor: null, bordureItem: null,
+          secondary: { groundKind: "metal", color: "sable", metal: "argent", pattern: "chequy", charge: "none" },
+          primaryMotif: { groundKind: "color", color: "gules", metal: "or", pattern: "plain", charge: "scallops5" },
+          foundingSeed: 110033,
+          lineageChain: ["Aldaz Goienetxe (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Navarrese Ojival", color: "Aldaz", metal: "Aldaz", division: "Partido (Aldaz | Baztan)", charge: "5 Veneras | Chequy", bordure: "None" }
+        }
+      },
+      {
+        id: "zubia-ormaetxea",
+        familyName: "Zubia Ormaetxea",
+        placeName: "Tolosa Â· Oria",
+        sourceRef: "Ormaetxea (Zarautz) + Zubia (Araotz/OÃ±ati) Â· AuÃ±amendi",
+        arms: {
+          shape: "iberian", groundKind: "color", division: "partido", color: "azure", metal: "or",
+          charge: "stars5", bordure: "bordure-saltires", bordureColor: "gules", bordureItem: "or",
+          secondary: { groundKind: "metal", color: "vert", metal: "argent", pattern: "plain", charge: "bridge" },
+          primaryMotif: { groundKind: "color", color: "azure", metal: "or", pattern: "plain", charge: "stars5" },
+          foundingSeed: 110044,
+          lineageChain: ["Zubia Ormaetxea (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Iberian", color: "Ormaetxea", metal: "Ormaetxea", division: "Partido (Ormaetxea | Zubia)", charge: "5 Stars | Oak & Bridge", bordure: "8 Saltires (Zubia)" }
+        }
+      },
+      {
+        id: "etxeberria-zarautz",
+        familyName: "Etxeberria Zarautz",
+        placeName: "Getaria Â· Coast",
+        sourceRef: "Zarautz Solar + Getaria Coastal Maritime Â· Guerra 1910",
+        arms: {
+          shape: "iberian", groundKind: "color", division: "partido", color: "sable", metal: "or",
+          charge: "lion", bordure: "none", bordureColor: null, bordureItem: null,
+          secondary: { groundKind: "color", color: "azure", metal: "argent", pattern: "plain", charge: "ship" },
+          primaryMotif: { groundKind: "color", color: "sable", metal: "or", pattern: "plain", charge: "lion" },
+          foundingSeed: 110055,
+          lineageChain: ["Etxeberria Zarautz (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Iberian", color: "Zarautz", metal: "Zarautz", division: "Partido (Zarautz | Getaria)", charge: "Lion Or | Ship Argent", bordure: "None" }
+        }
+      },
+      {
+        id: "aizpea-goierri",
+        familyName: "Aizpea Goierri",
+        placeName: "Zerain Â· Goierri",
+        sourceRef: "Goierri Highland Solar Grammar (Boar + Panelas)",
+        arms: {
+          shape: "iberian", groundKind: "metal", division: "plain", color: "sable", metal: "or",
+          charge: "boar", bordure: "bordure-panelas", bordureColor: "gules", bordureItem: "argent",
+          secondary: null,
+          primaryMotif: { groundKind: "metal", color: "sable", metal: "or", pattern: "plain", charge: "boar" },
+          foundingSeed: 110066,
+          lineageChain: ["Aizpea Goierri (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Iberian", color: "Goierri", metal: "Aizpea", division: "Plain Metal Field", charge: "Basurdea (Wild Boar)", bordure: "8 Panelas (Gules/Argent)" }
+        }
+      },
+      {
+        id: "bidasoa-jaizkibel",
+        familyName: "Bidasoa Jaizkibel",
+        placeName: "Hondarribia Â· Estuary",
+        sourceRef: "Hondarribia / Bidasoa Estuary Fortified Arms",
+        arms: {
+          shape: "french", groundKind: "color", division: "waves", color: "gules", metal: "or",
+          charge: "tower", bordure: "none", bordureColor: null, bordureItem: null,
+          secondary: null,
+          primaryMotif: { groundKind: "color", color: "gules", metal: "or", pattern: "waves", charge: "tower" },
+          foundingSeed: 110077,
+          lineageChain: ["Bidasoa Jaizkibel (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Border French", color: "Bidasoa", metal: "Jaizkibel", division: "Over Waves", charge: "Fortified Tower Or", bordure: "None" }
+        }
+      },
+      {
+        id: "aralar-amezketa",
+        familyName: "Aralar Amezketa",
+        placeName: "Amezketa Â· Aralar",
+        sourceRef: "Amezketa Solar Arms (Or, Oak & Upland Beast)",
+        arms: {
+          shape: "pointed", groundKind: "metal", division: "plain", color: "vert", metal: "or",
+          charge: "oak-wolf", bordure: "none", bordureColor: null, bordureItem: null,
+          secondary: null,
+          primaryMotif: { groundKind: "metal", color: "vert", metal: "or", pattern: "plain", charge: "oak-wolf" },
+          foundingSeed: 110088,
+          lineageChain: ["Aralar Amezketa (1100)"],
+          dropped: [],
+          provenance: { mode: "Documented Solar Baseline", shape: "Ojival", color: "Amezketa", metal: "Amezketa", division: "Plain Metal Field", charge: "Oak Vert & Wolf Sable", bordure: "None" }
+        }
+      }
+    ];
+
+    function fnv1a32(str) {
+      let h = 0x811c9dc5;
+      const text = String(str ?? "");
+      for (let i = 0; i < text.length; i += 1) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function next() {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function deriveChildHeraldryA(paternalNode, maternalNode, foundingSeed, meta = {}) {
+      const p = paternalNode.arms;
+      const m = maternalNode.arms;
+      const pName = paternalNode.familyName;
+      const mName = maternalNode.familyName;
+      const seedInt = (Number(foundingSeed) || 0) >>> 0;
+      const rng = mulberry32(fnv1a32(`${seedInt}|${paternalNode.id}|${maternalNode.id}`));
+
+      const pMotif = p.primaryMotif || { groundKind: p.groundKind, color: p.color, metal: p.metal, pattern: p.division, charge: p.charge };
+      const mMotif = m.primaryMotif || { groundKind: m.groundKind, color: m.color, metal: m.metal, pattern: m.division, charge: m.charge };
+
+      const pCompound = p.division === "quarterly" || p.division === "partido";
+      const mCompound = m.division === "quarterly" || m.division === "partido";
+      const canFuse = !pCompound && !mCompound && (pMotif.color !== mMotif.color || pMotif.charge !== mMotif.charge);
+
+      const roll = rng();
+      let mode;
+      if (canFuse && roll < 0.25) mode = "quarterly";
+      else if (canFuse && roll < 0.50) mode = "partido";
+      else if (roll < 0.75) mode = "split-a";
+      else mode = "split-b";
+
+      const shapeFromP = rng() < 0.65;
+      const shape = shapeFromP ? p.shape : m.shape;
+      const dropped = [];
+
+      let groundKind, division, color, metal, charge, secondary = null, primaryMotif;
+      let divisionOrigin, chargeOrigin, colorOrigin, metalOrigin;
+
+      if (mode === "quarterly" || mode === "partido") {
+        division = mode;
+        groundKind = pMotif.groundKind;
+        color = pMotif.color;
+        metal = pMotif.metal;
+        charge = pMotif.charge;
+        secondary = { ...mMotif };
+        primaryMotif = { ...pMotif };
+        divisionOrigin = `${pName} Ã— ${mName} (${mode === "quarterly" ? "Quarterly" : "Partido"})`;
+        chargeOrigin = `${pName} & ${mName}`;
+        colorOrigin = pName;
+        metalOrigin = pName;
+      } else if (mode === "split-a") {
+        // Paternal motif ground+charge, Maternal ordinary/pattern+metal
+        groundKind = pMotif.groundKind;
+        color = pMotif.color;
+        metal = mMotif.metal;
+        division = mMotif.pattern;
+        charge = pMotif.charge;
+        primaryMotif = { groundKind, color, metal, pattern: division, charge };
+        divisionOrigin = `${mName} (${DIVISIONS[division]})`;
+        chargeOrigin = pName;
+        colorOrigin = pName;
+        metalOrigin = mName;
+        if (mMotif.charge !== charge) dropped.push(`${CHARGES[mMotif.charge] || mMotif.charge} (${mName})`);
+        if (pCompound) dropped.push(`${DIVISIONS[p.division]} collapsed to primary (${pName})`);
+        if (mCompound) dropped.push(`${DIVISIONS[m.division]} collapsed to primary (${mName})`);
+      } else {
+        // Split-B: Paternal pattern+color, Maternal groundKind+charge+metal
+        groundKind = mMotif.groundKind;
+        color = pMotif.color;
+        metal = mMotif.metal;
+        division = pMotif.pattern;
+        charge = mMotif.charge;
+        primaryMotif = { groundKind, color, metal, pattern: division, charge };
+        divisionOrigin = `${pName} (${DIVISIONS[division]})`;
+        chargeOrigin = mName;
+        colorOrigin = pName;
+        metalOrigin = mName;
+        if (pMotif.charge !== charge) dropped.push(`${CHARGES[pMotif.charge] || pMotif.charge} (${pName})`);
+        if (pCompound) dropped.push(`${DIVISIONS[p.division]} collapsed to primary (${pName})`);
+        if (mCompound) dropped.push(`${DIVISIONS[m.division]} collapsed to primary (${mName})`);
+      }
+
+      // Basque Bordure lifecycle
+      const pB = p.bordure && p.bordure !== "none" ? p.bordure : null;
+      const mB = m.bordure && m.bordure !== "none" ? m.bordure : null;
+      const parentB = pB || mB;
+      const parentBHolder = pB ? pName : mB ? mName : null;
+
+      let bordure = "none", bordureColor = null, bordureItem = null, bordureOrigin = "None";
+      const bRoll = rng();
+      const bPick = rng();
+
+      if (!parentB) {
+        if (bRoll < 0.40) {
+          bordure = BORDURE_POOL[Math.floor(bPick * BORDURE_POOL.length)];
+          bordureColor = groundKind === "metal" ? color : metal;
+          bordureItem = groundKind === "metal" ? metal : color;
+          bordureOrigin = meta.foundedYear ? `New in ${meta.foundedYear}` : "New cadet bordure";
+        }
+      } else if (bRoll < 0.55) {
+        bordure = parentB;
+        bordureColor = pB ? p.bordureColor : m.bordureColor;
+        bordureItem = pB ? p.bordureItem : m.bordureItem;
+        bordureOrigin = `Retained from ${parentBHolder}`;
+      } else if (bRoll < 0.80) {
+        bordure = "none";
+        bordureOrigin = `Dropped (${BORDURES[parentB]} from ${parentBHolder})`;
+        dropped.push(`${BORDURES[parentB]} (${parentBHolder})`);
+      } else {
+        const alts = BORDURE_POOL.filter((x) => x !== parentB);
+        bordure = alts[Math.floor(bPick * alts.length)];
+        bordureColor = groundKind === "metal" ? "gules" : metal;
+        bordureItem = groundKind === "metal" ? "or" : "gules";
+        bordureOrigin = `Replaced ${BORDURES[parentB]} (${parentBHolder})`;
+        dropped.push(`${BORDURES[parentB]} â†’ ${BORDURES[bordure]}`);
+      }
+
+      const modeLabel =
+        mode === "quarterly" ? "Quarterly Fusion (25%)"
+        : mode === "partido" ? "Partido Fusion (25%)"
+        : mode === "split-a" ? "Split-A (P: Charge Â· M: Pattern/Metal)"
+        : "Split-B (P: Pattern/Color Â· M: Charge)";
+
+      return {
+        shape, groundKind, division, color, metal, charge,
+        bordure, bordureColor, bordureItem,
+        secondary, primaryMotif,
+        foundingSeed: seedInt,
+        lineageChain: [...(p.lineageChain || [pName]), meta.familyName || `${pName} Ã— ${mName}`],
+        dropped: [...new Set(dropped)],
+        provenance: {
+          mode: modeLabel,
+          shape: shapeFromP ? pName : mName,
+          color: colorOrigin,
+          metal: metalOrigin,
+          division: divisionOrigin,
+          charge: chargeOrigin,
+          bordure: bordureOrigin
+        }
+      };
+    }
+
+    let clipSeq = 0;
+    function shieldPath(shape) {
+      if (shape === "pointed") return "M 10,6 L 90,6 L 90,55 C 90,84 68,106 50,117 C 32,106 10,84 10,55 Z";
+      if (shape === "french") return "M 9,6 L 91,6 L 91,82 C 91,98 76,105 60,108 L 50,116 L 40,108 C 24,105 9,98 9,82 Z";
+      return "M 9,6 L 91,6 L 91,66 C 91,95 73,114 50,114 C 27,114 9,95 9,66 Z";
+    }
+
+    function drawChargeA(kind, fillHex, strokeHex, compact, transform = "", alt = {}) {
+      const sw = compact ? 2.4 : 1.7;
+      const g = (s) => (transform ? `<g transform="${transform}">${s}</g>` : s);
+      const treeFill = alt.tree || TINCTURES.vert.hex;
+      const beastFill = alt.beast || TINCTURES.sable.hex;
+
+      if (kind === "oak") {
+        return g(`
+          <path d="M 45,58 L 44,77 L 30,92 L 39,89 L 47,82 L 50,95 L 53,82 L 61,89 L 70,92 L 56,77 L 55,58 Z" fill="${alt.trunk || "#6c4829"}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>
+          <path d="M 50,18 C 58,18 62,23 62,28 C 70,25 77,31 74,38 C 82,41 83,50 76,55 C 79,62 71,67 63,64 C 59,68 54,67 50,64 C 46,67 41,68 37,64 C 29,67 21,62 24,55 C 17,50 18,41 26,38 C 23,31 30,25 38,28 C 38,23 42,18 50,18 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>
+        `);
+      }
+      if (kind === "wolf") {
+        return g(`<path d="M 15,47 L 26,41 L 31,31 L 34,38 L 39,32 L 40,40 Q 50,43 63,43 Q 72,43 76,49 C 82,44 86,36 86,28 C 90,35 86,46 79,53 L 76,58 L 80,76 L 74,85 L 69,85 L 72,74 L 67,66 L 63,74 L 65,84 L 59,84 L 57,70 L 55,64 Q 48,62 43,64 L 44,75 L 41,85 L 36,85 L 38,74 L 35,64 Q 29,66 23,66 L 19,62 L 26,60 Q 31,58 33,53 L 24,51 L 17,51 L 22,48 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "oak-wolf") {
+        return g(`${drawChargeA("oak", treeFill, strokeHex, compact, "translate(4,-2) scale(0.92)", alt)}${drawChargeA("wolf", beastFill, strokeHex, true, "translate(10,36) scale(0.76)")}`);
+      }
+      if (kind === "oak-bear") {
+        return g(`
+          ${drawChargeA("oak", treeFill, strokeHex, compact, "translate(6,-2) scale(0.92)", alt)}
+          <path d="M 27,89 L 33,71 L 31,58 Q 34,47 43,45 L 46,39 L 51,42 L 56,46 Q 58,53 52,58 L 54,67 L 60,64 L 61,69 L 52,74 L 48,89 L 42,89 L 43,78 L 36,78 L 33,89 Z" fill="${beastFill}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>
+        `);
+      }
+      if (kind === "boar") {
+        return g(`<path d="M 16,60 L 25,51 L 32,45 Q 44,39 62,41 Q 75,43 80,53 L 84,50 L 82,57 Q 80,66 74,71 L 75,83 L 69,83 L 68,72 L 60,72 L 61,83 L 55,83 L 54,71 Q 44,72 37,71 L 35,83 L 29,83 L 31,70 L 24,69 L 17,65 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "cauldron") {
+        return g(`
+          <path d="M 28,46 C 24,33 34,23 50,23 C 66,23 76,33 72,46" fill="none" stroke="${strokeHex}" stroke-width="${compact ? 3 : 2.5}"/>
+          <path d="M 25,46 H 75 L 72,53 C 77,64 70,79 50,79 C 30,79 23,64 28,53 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>
+          <path d="M 35,76 L 31,87 M 50,79 V 88 M 65,76 L 69,87" stroke="${strokeHex}" stroke-width="${compact ? 3 : 2.5}" stroke-linecap="round"/>
+        `);
+      }
+      if (kind === "tower") {
+        return g(`
+          <path d="M 31,26 H 39 V 33 H 46 V 26 H 54 V 33 H 61 V 26 H 69 V 39 L 65,43 V 83 H 35 V 43 L 31,39 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>
+          <path d="M 45,83 V 67 A 5,5 0 0,1 55,67 V 83 Z" fill="${TINCTURES.azure.hex}" stroke="${strokeHex}" stroke-width="${compact ? 1.8 : 1.3}"/>
+        `);
+      }
+      if (kind === "bridge") {
+        return g(`${drawChargeA("oak", treeFill, strokeHex, true, "translate(10,-8) scale(0.80)", alt)}<path d="M 16,74 H 84 V 89 H 68 A 18,14 0 0,0 32,89 H 16 Z" fill="${TINCTURES.or.hex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "lion") {
+        return g(`<path d="M 35,21 L 42,17 L 45,22 L 50,19 L 49,26 L 56,28 L 51,34 L 56,40 L 50,45 L 52,58 L 58,62 C 69,57 75,47 72,36 C 70,29 75,23 81,21 C 85,24 83,31 78,34 C 80,45 73,59 61,66 L 63,83 L 59,93 L 51,93 L 56,83 L 52,74 L 46,67 L 36,71 L 30,78 L 24,76 L 31,66 L 41,59 L 37,51 Q 29,52 22,54 L 18,50 L 23,46 Q 30,45 35,44 L 33,40 Q 26,38 20,36 L 18,30 L 25,32 Q 31,34 36,37 L 34,34 L 27,33 L 31,29 L 26,28 L 27,24 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "ship") {
+        return g(`<path d="M 50,20 V 66 M 50,24 C 66,30 68,48 50,55 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/><path d="M 24,62 H 76 L 68,78 H 32 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "panela") {
+        return g(`<path d="M 50,28 C 36,28 28,39 32,52 C 36,63 50,74 50,74 C 50,74 64,63 68,52 C 72,39 64,28 50,28 Z M 50,28 V 20" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "panelas5") {
+        return g([[30,32],[70,32],[50,55],[30,78],[70,78]].map(([x,y]) => drawChargeA("panela", fillHex, strokeHex, true, `translate(${x-19},${y-19}) scale(0.38)`)).join(""));
+      }
+      if (kind === "scallop") {
+        return g(`<path d="M 50,26 C 66,26 76,38 74,55 L 62,67 L 66,74 H 34 L 38,67 L 26,55 C 24,38 34,26 50,26 Z" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "scallops5") {
+        return g([[31,31],[69,31],[50,55],[31,79],[69,79]].map(([x,y]) => drawChargeA("scallop", fillHex, strokeHex, true, `translate(${x-20},${y-20}) scale(0.40)`)).join(""));
+      }
+      if (kind === "star") {
+        const pts = [];
+        for (let i = 0; i < 12; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI) / 6;
+          const r = i % 2 === 0 ? 18 : 7.5;
+          pts.push(`${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`);
+        }
+        return g(`<polygon points="${pts.join(" ")}" fill="${fillHex}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+      }
+      if (kind === "stars5") {
+        return g([[31,32],[69,32],[50,56],[31,80],[69,80]].map(([x,y]) => drawChargeA("star", fillHex, strokeHex, true, `translate(${x-20},${y-20}) scale(0.40)`)).join(""));
+      }
+      return "";
+    }
+
+    function renderMotifContent(motif, x0, y0, w, h, compact) {
+      const groundHex = motif.groundKind === "metal" ? TINCTURES[motif.metal].hex : TINCTURES[motif.color].hex;
+      const fgHex = motif.groundKind === "metal" ? TINCTURES[motif.color].hex : TINCTURES[motif.metal].hex;
+      let bg = `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${groundHex}"/>`;
+      let fg = "";
+
+      if (motif.pattern === "pales") {
+        const pw = w * 0.12;
+        bg += `<rect x="${x0 + w * 0.20}" y="${y0}" width="${pw}" height="${h}" fill="${fgHex}"/><rect x="${x0 + w * 0.44}" y="${y0}" width="${pw}" height="${h}" fill="${fgHex}"/><rect x="${x0 + w * 0.68}" y="${y0}" width="${pw}" height="${h}" fill="${fgHex}"/>`;
+      } else if (motif.pattern === "bends") {
+        bg += `<polygon points="${x0},${y0+h*0.1} ${x0+w*0.18},${y0} ${x0+w},${y0+h*0.82} ${x0+w*0.82},${y0+h}" fill="${fgHex}"/><polygon points="${x0},${y0+h*0.45} ${x0+w*0.16},${y0+h*0.32} ${x0+w*0.68},${y0+h} ${x0+w*0.48},${y0+h}" fill="${fgHex}"/><polygon points="${x0+w*0.35},${y0} ${x0+w*0.55},${y0} ${x0+w},${y0+h*0.45} ${x0+w},${y0+h*0.62}" fill="${fgHex}"/>`;
+      } else if (motif.pattern === "chequy") {
+        const c1 = TINCTURES[motif.metal].hex;
+        const c2 = TINCTURES[motif.color].hex;
+        bg = `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${c1}"/>`;
+        const cols = 4, rows = 5;
+        const cw = w / cols, ch = h / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if ((r + c) % 2 === 1) bg += `<rect x="${x0 + c * cw}" y="${y0 + r * ch}" width="${cw}" height="${ch}" fill="${c2}"/>`;
+          }
+        }
+      } else if (motif.pattern === "waves") {
+        const wy = y0 + h * 0.68;
+        bg += `<rect x="${x0}" y="${wy}" width="${w}" height="${h * 0.32}" fill="${TINCTURES.azure.hex}"/><path d="M ${x0},${wy + h*0.11} Q ${x0+w*0.25},${wy+h*0.05} ${x0+w*0.5},${wy+h*0.11} T ${x0+w},${wy+h*0.11} V ${wy+h*0.20} H ${x0} Z" fill="${TINCTURES.argent.hex}"/>`;
+      }
+
+      if (motif.charge && motif.charge !== "none") {
+        const sx = w / 100;
+        const sy = h / 120;
+        const s = Math.min(sx, sy);
+        const tx = x0 + (w - 100 * s) / 2;
+        const ty = y0 + (h - 120 * s) / 2 - (motif.pattern === "waves" ? h * 0.08 : 0);
+        const alt = {
+          tree: motif.groundKind === "metal" ? TINCTURES.vert.hex : TINCTURES[motif.metal].hex,
+          beast: motif.groundKind === "metal" ? TINCTURES.sable.hex : TINCTURES[motif.metal].hex
+        };
+        fg = drawChargeA(motif.charge, fgHex, INK, compact || s < 0.65, `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${s.toFixed(3)})`, alt);
+      }
+
+      return bg + fg;
+    }
+
+    function drawBordureA(arms, compact) {
+      if (!arms.bordure || arms.bordure === "none") return "";
+      const path = shieldPath(arms.shape);
+      const bFill = TINCTURES[arms.bordureColor || arms.color].hex;
+      const itemFill = TINCTURES[arms.bordureItem || arms.metal].hex;
+      let out = `<path d="${path}" fill="none" stroke="${bFill}" stroke-width="${compact ? 22 : 20}"/><path d="${path}" fill="none" stroke="${INK}" stroke-width="${compact ? 2 : 1.5}" transform="translate(50 60) scale(0.82) translate(-50 -60)"/>`;
+      if (compact) return out;
+      const pts = [[22,12],[50,12],[78,12],[14,42],[86,42],[15,73],[85,73],[50,107]];
+      if (arms.bordure === "bordure-saltires") {
+        out += pts.map(([x,y]) => `<path d="M ${x-4},${y-4} L ${x+4},${y+4} M ${x+4},${y-4} L ${x-4},${y+4}" stroke="${itemFill}" stroke-width="2.6" stroke-linecap="round"/>`).join("");
+      } else if (arms.bordure === "bordure-panelas") {
+        out += pts.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${itemFill}" stroke="${INK}" stroke-width="1"/>`).join("");
+      } else if (arms.bordure === "bordure-veneras") {
+        out += pts.map(([x,y]) => `<path d="M ${x},${y-4} C ${x+4},${y-4} ${x+5},${y+1} ${x},${y+4} C ${x-5},${y+1} ${x-4},${y-4} ${x},${y-4} Z" fill="${itemFill}" stroke="${INK}" stroke-width="0.9"/>`).join("");
+      } else if (arms.bordure === "bordure-chains") {
+        out += `<path d="${path}" fill="none" stroke="${itemFill}" stroke-width="3.2" stroke-dasharray="6 4" transform="translate(50 60) scale(0.91) translate(-50 -60)"/>`;
+      }
+      return out;
+    }
+
+    function renderShieldSvgA(arms, { width = 96, height = 114, compact = false, muted = false, unopened = false, stone = false } = {}) {
+      clipSeq += 1;
+      const cid = `optA-${clipSeq}`;
+      const path = shieldPath(arms?.shape || "iberian");
+      if (unopened || !arms) {
+        return `<svg width="${width}" height="${height}" viewBox="0 0 100 120" aria-hidden="true"><path d="${path}" fill="#ebe6d8" stroke="#6f7a72" stroke-width="4" stroke-dasharray="7 5"/><path d="M 50,42 V 74 M 34,58 H 66" stroke="#859088" stroke-width="4" stroke-linecap="round" opacity="0.55"/></svg>`;
+      }
+
+      const hasB = arms.bordure && arms.bordure !== "none";
+      const inset = hasB ? "translate(10,12) scale(0.80)" : "";
+      const pMotif = arms.primaryMotif || { groundKind: arms.groundKind, color: arms.color, metal: arms.metal, pattern: arms.division, charge: arms.charge };
+      let content = "";
+
+      if (arms.division === "quarterly" && arms.secondary) {
+        content = `
+          <g clip-path="url(#${cid}-q1)">${renderMotifContent(pMotif, 0, 0, 50, 58, true)}</g>
+          <g clip-path="url(#${cid}-q2)">${renderMotifContent(arms.secondary, 50, 0, 50, 58, true)}</g>
+          <g clip-path="url(#${cid}-q3)">${renderMotifContent(arms.secondary, 0, 58, 50, 62, true)}</g>
+          <g clip-path="url(#${cid}-q4)">${renderMotifContent(pMotif, 50, 58, 50, 62, true)}</g>
+          <line x1="50" y1="0" x2="50" y2="120" stroke="${INK}" stroke-width="${compact ? 2.2 : 1.5}"/>
+          <line x1="0" y1="58" x2="100" y2="58" stroke="${INK}" stroke-width="${compact ? 2.2 : 1.5}"/>
+        `;
+      } else if (arms.division === "partido" && arms.secondary) {
+        content = `
+          <g clip-path="url(#${cid}-l)">${renderMotifContent(pMotif, 0, 0, 50, 120, true)}</g>
+          <g clip-path="url(#${cid}-r)">${renderMotifContent(arms.secondary, 50, 0, 50, 120, true)}</g>
+          <line x1="50" y1="0" x2="50" y2="120" stroke="${INK}" stroke-width="${compact ? 2.2 : 1.5}"/>
+        `;
+      } else {
+        content = renderMotifContent({ groundKind: arms.groundKind, color: arms.color, metal: arms.metal, pattern: arms.division, charge: arms.charge }, 0, 0, 100, 120, compact);
+      }
+
+      const style = muted ? ' style="filter:saturate(0.32) opacity(0.76);"' : "";
+      const cls = stone ? "stone-relief" : "";
+
+      return `<svg class="${cls}" width="${width}" height="${height}" viewBox="0 0 100 120"${style} aria-hidden="true">
+        <defs>
+          <clipPath id="${cid}"><path d="${path}"/></clipPath>
+          <clipPath id="${cid}-l"><rect x="0" y="0" width="50" height="120"/></clipPath>
+          <clipPath id="${cid}-r"><rect x="50" y="0" width="50" height="120"/></clipPath>
+          <clipPath id="${cid}-q1"><rect x="0" y="0" width="50" height="58"/></clipPath>
+          <clipPath id="${cid}-q2"><rect x="50" y="0" width="50" height="58"/></clipPath>
+          <clipPath id="${cid}-q3"><rect x="0" y="58" width="50" height="62"/></clipPath>
+          <clipPath id="${cid}-q4"><rect x="50" y="58" width="50" height="62"/></clipPath>
+        </defs>
+        <g clip-path="url(#${cid})">
+          <g transform="${inset}">${content}</g>
+          ${drawBordureA(arms, compact)}
+        </g>
+        <path d="${path}" fill="none" stroke="${INK}" stroke-width="${compact ? 5.2 : 3.5}" stroke-linejoin="round"/>
+      </svg>`;
+    }
+
+    function summarizeA(arms) {
+      const ground = arms.groundKind === "metal" ? TINCTURES[arms.metal].short : TINCTURES[arms.color].short;
+      const b = arms.bordure && arms.bordure !== "none" ? ` Â· +${BORDURES[arms.bordure]}` : "";
+      if (arms.division === "quarterly" || arms.division === "partido") {
+        const sCh = arms.secondary?.charge && arms.secondary.charge !== "none" ? CHARGES[arms.secondary.charge] : DIVISIONS[arms.secondary?.pattern || "plain"];
+        return `${DIVISIONS[arms.division]}: ${CHARGES[arms.charge]} & ${sCh}${b}`;
+      }
+      return `${ground} (${DIVISIONS[arms.division]}) Â· ${CHARGES[arms.charge]}${b}`;
+    }
+
+    // Render Section 1: 8 Founding Houses
+    document.getElementById("founding-grid").innerHTML = FOUNDING_HOUSES_A.map((h) => `
+      <article class="bg-[var(--background)] border border-[var(--card-border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">${h.placeName}</div>
+            <h3 class="text-base font-bold">${h.familyName}</h3>
+            <div class="text-xs text-[var(--muted-foreground)]">${h.sourceRef}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-xs font-mono">seed ${h.arms.foundingSeed}</span>
+        </div>
+        <div class="flex flex-wrap items-end gap-4 py-1">
+          <div class="flex flex-col items-center gap-1">${renderShieldSvgA(h.arms, { width: 84, height: 100 })}<span class="text-xs text-[var(--muted-foreground)]">Panel</span></div>
+          <div class="flex flex-col items-center gap-1">${renderShieldSvgA(h.arms, { width: 48, height: 57 })}<span class="text-xs text-[var(--muted-foreground)]">Roster</span></div>
+          <div class="flex flex-col items-center gap-1">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center border-2" style="background:#17261f;border-color:#f8f6ef;">
+              ${renderShieldSvgA(h.arms, { width: 25, height: 30, compact: true })}
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)]">Map 25px</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <div class="p-1.5 rounded border border-[var(--card-border)]" style="background:#d9d0be;">
+              ${renderShieldSvgA(h.arms, { width: 48, height: 57, stone: true })}
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)]">Armarri</span>
+          </div>
+        </div>
+        <div class="text-xs font-medium">${summarizeA(h.arms)}</div>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <span class="px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--card-border)]">${SHAPES[h.arms.shape]}</span>
+          <span class="px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--card-border)]">${h.arms.groundKind === "metal" ? "Metal Ground" : "Color Ground"}</span>
+          <span class="px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--card-border)]">${BORDURES[h.arms.bordure]}</span>
+        </div>
+      </article>
+    `).join("");
+
+    // Helper for rendering a Cross Card
+    function renderCrossCard(title, pNode, mNode, childArms, childName) {
+      return `
+        <article class="bg-[var(--background)] border border-[var(--card-border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <h3 class="text-sm font-bold">${title}</h3>
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">${childArms.provenance.mode}</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-around gap-2 py-1">
+            <div class="flex flex-col items-center gap-1 text-center">
+              ${renderShieldSvgA(pNode.arms, { width: 64, height: 76 })}
+              <span class="text-xs font-medium">${pNode.familyName.split(" ")[0]}</span>
+            </div>
+            <span class="text-base font-bold text-[var(--muted-foreground)]">Ã—</span>
+            <div class="flex flex-col items-center gap-1 text-center">
+              ${renderShieldSvgA(mNode.arms, { width: 64, height: 76 })}
+              <span class="text-xs font-medium">${mNode.familyName.split(" ")[0]}</span>
+            </div>
+            <span class="text-base font-bold text-[var(--muted-foreground)]">â†’</span>
+            <div class="flex flex-col items-center gap-1 text-center">
+              ${renderShieldSvgA(childArms, { width: 78, height: 93 })}
+              <span class="text-xs font-bold">${childName}</span>
+            </div>
+          </div>
+          <div class="text-xs space-y-1">
+            <div><strong>Summary:</strong> ${summarizeA(childArms)}</div>
+            <div class="text-[var(--muted-foreground)]">
+              <strong>Provenance:</strong> Shape (${childArms.provenance.shape}) Â· Div (${childArms.provenance.division}) Â· Charge (${childArms.provenance.charge}) Â· Bordure (${childArms.provenance.bordure})
+            </div>
+            ${childArms.dropped.length ? `<div class="text-[var(--muted-foreground)]"><strong>Dropped:</strong> ${childArms.dropped.join(" Â· ")}</div>` : ""}
+          </div>
+        </article>
+      `;
+    }
+
+    const byId = Object.fromEntries(FOUNDING_HOUSES_A.map((h) => [h.id, h]));
+    const crossA = deriveChildHeraldryA(byId["irizar-etxezarreta"], byId["oiarbide-aranburu"], 20004, { familyName: "Irizar Olaberria", foundedYear: 1114 });
+    const crossB = deriveChildHeraldryA(byId["aizpea-goierri"], byId["bidasoa-jaizkibel"], 20012, { familyName: "Aizpea Telleria", foundedYear: 1116 });
+    const crossC = deriveChildHeraldryA(byId["oiarbide-aranburu"], byId["aralar-amezketa"], 20027, { familyName: "Oiarbide Urkiola", foundedYear: 1118 });
+    const crossD = deriveChildHeraldryA(byId["aldaz-goienetxe"], byId["zubia-ormaetxea"], 20035, { familyName: "Aldaz Elorza", foundedYear: 1120 });
+
+    document.getElementById("gen2-grid").innerHTML = [
+      renderCrossCard("Cross A Â· Compound Collapse (Irizar Ã— Oiarbide)", byId["irizar-etxezarreta"], byId["oiarbide-aranburu"], crossA, "Irizar Olaberria (1114)"),
+      renderCrossCard("Cross B Â· Simple Highland Ã— Estuary (Aizpea Ã— Bidasoa)", byId["aizpea-goierri"], byId["bidasoa-jaizkibel"], crossB, "Aizpea Telleria (1116)"),
+      renderCrossCard("Cross C Â· Upland Fusion (Oiarbide Ã— Aralar)", byId["oiarbide-aranburu"], byId["aralar-amezketa"], crossC, "Oiarbide Urkiola (1118)"),
+      renderCrossCard("Cross D Â· Two Partido Collapse (Aldaz Ã— Zubia)", byId["aldaz-goienetxe"], byId["zubia-ormaetxea"], crossD, "Aldaz Elorza (1120)")
+    ].join("");
+
+    // Interactive Marriage Lab
+    const pSel = document.getElementById("lab-paternal");
+    const mSel = document.getElementById("lab-maternal");
+    FOUNDING_HOUSES_A.forEach((h, i) => {
+      pSel.insertAdjacentHTML("beforeend", `<option value="${h.id}" ${i === 0 ? "selected" : ""}>${h.familyName}</option>`);
+      mSel.insertAdjacentHTML("beforeend", `<option value="${h.id}" ${i === 1 ? "selected" : ""}>${h.familyName}</option>`);
+    });
+
+    function updateMarriageLab() {
+      const pNode = byId[pSel.value];
+      const mNode = byId[mSel.value];
+      const seed = Number(document.getElementById("lab-seed").value) || 20004;
+      const year = Number(document.getElementById("lab-year").value) || 1114;
+      const childName = `${pNode.familyName.split(" ")[0]} Ã— ${mNode.familyName.split(" ")[0]} (${year})`;
+      const child = deriveChildHeraldryA(pNode, mNode, seed, { familyName: childName, foundedYear: year });
+      document.getElementById("lab-output").innerHTML = renderCrossCard(`Simulated Marriage Â· ${childName}`, pNode, mNode, child, childName);
+    }
+
+    pSel.addEventListener("change", updateMarriageLab);
+    mSel.addEventListener("change", updateMarriageLab);
+    document.getElementById("lab-seed").addEventListener("input", updateMarriageLab);
+    document.getElementById("lab-year").addEventListener("input", updateMarriageLab);
+    document.getElementById("btn-next-seed").addEventListener("click", () => {
+      const inp = document.getElementById("lab-seed");
+      inp.value = String((Number(inp.value) || 20004) + 1);
+      updateMarriageLab();
+    });
+    updateMarriageLab();
+
+    // Render Section 3: Gen 3 Trace & Sibling Comparison
+    const gen2Irizar = { id: "irizar-olaberria", familyName: "Irizar Olaberria", arms: crossA };
+    const gen3Ibarra = deriveChildHeraldryA(gen2Irizar, byId["zubia-ormaetxea"], 30011, { familyName: "Irizar Ibarra", foundedYear: 1138 });
+    const gen3Lizardi = deriveChildHeraldryA(gen2Irizar, byId["aralar-amezketa"], 30042, { familyName: "Irizar Lizardi", foundedYear: 1141 });
+    const gen2Quarterly = { id: "oiarbide-urkiola", familyName: "Oiarbide Urkiola", arms: crossC };
+    const gen3Collapse = deriveChildHeraldryA(gen2Quarterly, byId["etxeberria-zarautz"], 40019, { familyName: "Oiarbide Elorza", foundedYear: 1142 });
+
+    document.getElementById("gen3-trace").innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        ${renderCrossCard("Sibling Branch 1 Â· Irizar Ibarra (1138)", gen2Irizar, byId["zubia-ormaetxea"], gen3Ibarra, "Irizar Ibarra")}
+        ${renderCrossCard("Sibling Branch 2 Â· Irizar Lizardi (1141)", gen2Irizar, byId["aralar-amezketa"], gen3Lizardi, "Irizar Lizardi")}
+      </div>
+      ${renderCrossCard("1-Level Cap Proof Â· Compound Gen 2 Ã— Etxeberria Zarautz â†’ Gen 3 (Zero Nested Quarters)", gen2Quarterly, byId["etxeberria-zarautz"], gen3Collapse, "Oiarbide Elorza (1142)")}
+    `;
+
+    // Render Section 4: Map-Icon Legibility
+    const mapStates = [
+      { label: "Player Opened (Metal Ground)", house: byId["irizar-etxezarreta"], state: "player", pill: "6/8" },
+      { label: "Player Opened (Needs Heir)", house: byId["aizpea-goierri"], state: "heir", pill: "3/8 !" },
+      { label: "Neighbor House (Muted Frame)", house: byId["aldaz-goienetxe"], state: "neighbor", pill: "Neighbor" },
+      { label: "Unopened New Etxe (Silhouette)", house: null, state: "unopened", pill: "Unopened" }
+    ];
+    document.getElementById("map-legibility-grid").innerHTML = mapStates.map((s) => {
+      const ringStyle = s.state === "heir"
+        ? "background:#17261f;border-color:#e6b85c;box-shadow:0 0 0 3px rgba(230,184,92,0.38);"
+        : s.state === "neighbor"
+          ? "background:#37424a;border-color:#d8dee4;"
+          : "background:#17261f;border-color:#f8f6ef;";
+      return `
+        <div class="bg-[var(--background)] border border-[var(--card-border)] rounded-xl p-4 flex flex-col items-center gap-2.5 text-center">
+          <div class="relative w-12 h-12 rounded-full flex items-center justify-center border-2" style="${ringStyle}">
+            ${renderShieldSvgA(s.house?.arms || null, { width: 28, height: 33, compact: true, muted: s.state === "neighbor", unopened: s.state === "unopened" })}
+            ${s.state === "heir" ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full text-xs font-bold flex items-center justify-center" style="background:#e6b85c;color:#17261f;">!</span>` : ""}
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--card)] border border-[var(--card-border)]">${s.pill}</span>
+          <div class="text-xs font-medium">${s.label}</div>
+        </div>
+      `;
+    }).join("");
+
+    // Render Section 5: Household & Chronicles UI
+    document.getElementById("ui-integration-preview").innerHTML = `
+      <div class="bg-[var(--background)] border border-[var(--card-border)] rounded-xl p-4 space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Family Tabs &amp; Roster Card</div>
+        <div class="flex flex-wrap gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium">
+            ${renderShieldSvgA(byId["irizar-etxezarreta"].arms, { width: 16, height: 19, compact: true })} Irizar Etxezarreta
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-medium">
+            ${renderShieldSvgA(crossA, { width: 16, height: 19, compact: true })} Irizar Olaberria
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-medium">
+            ${renderShieldSvgA(gen3Ibarra, { width: 16, height: 19, compact: true })} Irizar Ibarra
+          </span>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 flex items-center gap-3">
+          ${renderShieldSvgA(crossA, { width: 50, height: 59 })}
+          <div class="space-y-0.5 min-w-0">
+            <div class="text-sm font-bold">Irizar Olaberria Â· Founded 1114</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${summarizeA(crossA)}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Origin: ${crossA.provenance.mode}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--background)] border border-[var(--card-border)] rounded-xl p-4 space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Chronicles Â· House Arms Ribbon</div>
+        <div class="flex flex-wrap items-center gap-3">
+          ${[
+            ["1100", "Etxezarreta", byId["irizar-etxezarreta"].arms],
+            ["1114", "Olaberria", crossA],
+            ["1138", "Ibarra", gen3Ibarra],
+            ["1141", "Lizardi", gen3Lizardi]
+          ].map(([yr, nm, ar]) => `
+            <div class="flex flex-col items-center gap-1 bg-[var(--card)] border border-[var(--card-border)] rounded-lg px-2.5 py-2">
+              ${renderShieldSvgA(ar, { width: 34, height: 40 })}
+              <span class="text-xs font-semibold">${nm}</span>
+              <span class="text-xs text-[var(--muted-foreground)]">${yr}</span>
+            </div>
+          `).join("")}
+        </div>
+        <div class="text-xs flex items-center gap-2 bg-[var(--card)] border border-[var(--card-border)] rounded-lg px-3 py-2">
+          ${renderShieldSvgA(gen3Ibarra, { width: 22, height: 26, compact: true })}
+          <span><strong>1138 Â·</strong> Cadet house <em>Irizar Ibarra</em> blazoned from <em>Irizar Olaberria Ã— Zubia Ormaetxea</em>.</span>
+        </div>
+      </div>
+    `;
+  </script>
+</body>
+</html>
+

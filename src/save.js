@@ -2,7 +2,7 @@ import { ensureLivestockState } from "./livestock.js";
 import { ensureToolState } from "./tools.js";
 import { ensureChronicleState } from "./chronicles.js";
 import { ensureProposalState } from "./proposals.js";
-import { ensureHeraldryState, isValidHeraldry } from "./heraldry.js";
+import { ensureHeraldryState, isLegacyV1Heraldry, isValidHeraldry } from "./heraldry.js";
 import { ensureMaritimeState } from "./maritime.js";
 import { ensureRenownState } from "./renown.js";
 import { ensureInvasionState } from "./invasions.js";
@@ -125,7 +125,12 @@ function validateFamilyState(state, label = "save") {
     if (!isPlainObject(residence) || typeof residence.id !== "string" || !residence.id || !isValidCoords(residence.coords)) {
       return `${label} contains an invalid etxe residence record.`;
     }
-    if (residence.heraldry !== undefined && residence.heraldry !== null && !isValidHeraldry(residence.heraldry)) {
+    if (
+      residence.heraldry !== undefined &&
+      residence.heraldry !== null &&
+      !isValidHeraldry(residence.heraldry) &&
+      !isLegacyV1Heraldry(residence.heraldry)
+    ) {
       return `${label} contains an invalid heraldry coat of arms on ${residence.name ?? residence.id}.`;
     }
     if (residence.tier !== undefined && !["etxe", "herri", "hiri"].includes(residence.tier)) {
