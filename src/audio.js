@@ -17,15 +17,15 @@ export const AUDIO_TRACKS = Object.freeze([
     id: "a",
     label: "Urumea Dawn",
     isDefault: true,
-    subtitle: "Default · Basque Dorian flute, guitar & tabor",
-    url: "./audio/sample-a-urumea-dawn.wav"
+    subtitle: "Default · Basque Dorian flute & warm plucked fifths",
+    url: "./audio/sample-a-urumea-dawn.wav?v=2"
   },
   {
     id: "b",
     label: "Kosta eta Sua",
     isDefault: false,
     subtitle: "Variant B · Coastal harp, alboka swell & Atlantic air",
-    url: "./audio/sample-b-kosta-sua.wav"
+    url: "./audio/sample-b-kosta-sua.wav?v=2"
   },
   {
     id: "off",
@@ -479,8 +479,13 @@ export class EtxeakSoundscape {
     this.ambienceGain.gain.setTargetAtTime(this.prefs.ambience, now, tau);
     this.sfxGain.gain.setTargetAtTime(this.prefs.sfx, now, tau);
     if (this.musicEl) {
-      this.musicEl.volume =
-        this.prefs.muted || this.inBackground ? 0 : clamp01(this.prefs.master * this.prefs.music);
+      if (this.musicSource) {
+        // Routed through Web Audio musicGain + masterGain; keep element at unity to avoid double attenuation
+        this.musicEl.volume = 1;
+      } else {
+        this.musicEl.volume =
+          this.prefs.muted || this.inBackground ? 0 : clamp01(this.prefs.master * this.prefs.music);
+      }
     }
   }
 
@@ -586,10 +591,10 @@ export class EtxeakSoundscape {
     const now = this.ctx.currentTime;
     const { filter, bedGain, lfo, lfoDepth } = this.ambienceNodes;
     const profiles = {
-      Spring: { freq: 380, q: 0.7, level: 0.045, lfoHz: 0.12, depth: 0.018 },
-      Summer: { freq: 440, q: 0.65, level: 0.04, lfoHz: 0.1, depth: 0.015 },
-      Autumn: { freq: 290, q: 0.9, level: 0.058, lfoHz: 0.18, depth: 0.024 },
-      Winter: { freq: 230, q: 1.15, level: 0.08, lfoHz: 0.24, depth: 0.036 }
+      Spring: { freq: 380, q: 0.7, level: 0.028, lfoHz: 0.12, depth: 0.012 },
+      Summer: { freq: 440, q: 0.65, level: 0.024, lfoHz: 0.1, depth: 0.010 },
+      Autumn: { freq: 290, q: 0.9, level: 0.036, lfoHz: 0.18, depth: 0.016 },
+      Winter: { freq: 230, q: 1.15, level: 0.050, lfoHz: 0.24, depth: 0.022 }
     };
     const prof = profiles[this.season] || profiles.Spring;
     const isCoast = this.place === "coast";

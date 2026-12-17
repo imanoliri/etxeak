@@ -149,6 +149,8 @@ test("EtxeakSoundscape unlocks only on gesture, switches tracks without season r
   assert.equal(sound.prefs.selectedTrack, "a");
   assert.equal(sound.stats.trackStarts, 1);
   assert.equal(sound.musicEl.paused, false);
+  assert.equal(sound.musicEl.volume, 1);
+  assert.equal(sound.musicGain.gain.value, sound.prefs.music);
   assert.match(sound.musicEl.src, /sample-a-urumea-dawn\.wav/);
 
   // Toggle Variant B -> switches source & persists
@@ -293,4 +295,83 @@ test("building click & worked-building foley debounce rapidly, cap voices, suppr
   assert.equal(sound.playBuildingClick("mine").reason, "background");
 
   sound.destroy();
+});
+
+function parsePcm16MonoWav(filePath) {
+  const buf = fs.readFileSync(filePath);
+  assert.equal(buf.toString("ascii", 0, 4), "RIFF");
+  assert.equal(buf.toString("ascii", 8, 12), "WAVE");
+  const audioFormat = buf.readUInt16LE(20);
+  const numChannels = buf.readUInt16LE(22);
+  const sampleRate = buf.readUInt32LE(24);
+  const bitsPerSample = buf.readUInt16LE(34);
+  assert.equal(audioFormat, 1);
+  assert.equal(numChannels, 1);
+  assert.equal(bitsPerSample, 16);
+
+  let offset = 12;
+  let dataOffset = -1;
+  let dataSize = 0;
+  while (offset + 8 <= buf.length) {
+    const id = buf.toString("ascii", offset, offset + 4);
+    const size = buf.readUInt32LE(offset + 4);
+    if (id === "data") {
+      dataOffset = offset + 8;
+      dataSize = size;
+      break;
+    }
+    offset += 8 + size + (size % 2);
+  }
+  assert.ok(dataOffset > 0 && dataSize > 0, `Missing data chunk in ${filePath}`);
+  const count = Math.floor(dataSize / 2);
+  const samples = new Float64Array(count);
+  for (let i = 0; i < count; i += 1) {
+    samples[i] = buf.readInt16LE(dataOffset + i * 2) / 32768;
+  }
+  return { sampleRate, samples };
+}
+
+function goertzelEnergy(samples, sampleRate, startSec, endSec, targetHz) {
+  const i0 = Math.max(0, Math.round(startSec * sampleRate));
+  const i1 = Math.min(samples.length, Math.round(endSec * sampleRate));
+  const omega = (2 * Math.PI * targetHz) / sampleRate;
+  const coeff = 2 * Math.cos(omega);
+  let sPrev = 0;
+  let sPrev2 = 0;
+  for (let i = i0; i < i1; i += 1) {
+    const s = samples[i] + coeff * sPrev - sPrev2;
+    sPrev2 = sPrev;
+    sPrev = s;
+  }
+  const n = Math.max(1, i1 - i0);
+  return (sPrev2 * sPrev2 + sPrev * sPrev - coeff * sPrev * sPrev2) / (n * n);
+}
+
+test("generated soundtrack WAVs have 44.1kHz fidelity, clean loop boundaries, no clipping, and pitch-accurate D5 motif", () => {
+  const repoRoot = process.cwd();
+  for (const rel of ["audio/sample-a-urumea-dawn.wav", "audio/sample-b-kosta-sua.wav"]) {
+    const { sampleRate, samples } = parsePcm16MonoWav(path.join(repoRoot, rel));
+    assert.equal(sampleRate, 44100, `${rel} must be 44100 Hz`);
+    const duration = samples.length / sampleRate;
+    assert.ok(duration >= 24 && duration <= 32, `${rel} duration ${duration.toFixed(1)}s out of range`);
+
+    let peak = 0;
+    let boundaryMax = 0;
+    for (let i = 0; i < samples.length; i += 1) {
+      const a = Math.abs(samples[i]);
+      if (a > peak) peak = a;
+      if (i < 200 || i >= samples.length - 200) {
+        if (a > boundaryMax) boundaryMax = a;
+      }
+    }
+    assert.ok(peak >= 0.65 && peak <= 0.90, `${rel} peak ${peak.toFixed(3)} out of [0.65, 0.90]`);
+    assert.ok(boundaryMax < 0.002, `${rel} boundaryMax ${boundaryMax.toFixed(5)} too high for click-free loop`);
+  }
+
+  const urumea = parsePcm16MonoWav(path.join(repoRoot, "audio/sample-a-urumea-dawn.wav"));
+  const d5Energy = goertzelEnergy(urumea.samples, urumea.sampleRate, 0.45, 0.95, 587.33);
+  const offLowEnergy = goertzelEnergy(urumea.samples, urumea.sampleRate, 0.45, 0.95, 540.0);
+  const offHighEnergy = goertzelEnergy(urumea.samples, urumea.sampleRate, 0.45, 0.95, 635.0);
+  const dominantRatio = d5Energy / Math.max(1e-12, offLowEnergy, offHighEnergy);
+  assert.ok(dominantRatio > 50, `Expected D5 pitch stability ratio > 50x, got ${dominantRatio.toFixed(1)}x`);
 });
