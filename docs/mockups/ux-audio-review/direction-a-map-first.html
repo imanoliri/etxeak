@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Etxeak Prototype · Direction A: Map-First (Recommended)</title>
+  <link rel="icon" type="image/svg+xml" href="../../../icon.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="../../../styles.css" />
+  <style>
+    :root {
+      --proto-bg: rgba(248, 246, 239, 0.96);
+      --proto-ink: #17261f;
+      --proto-accent: #1f5b4c;
+      --proto-border: rgba(23, 38, 31, 0.16);
+      --proto-warn: #b85d19;
+      --proto-crit: #9e2a2b;
+    }
+    body { margin: 0; overflow: hidden; background: #17261f; color: var(--proto-ink); }
+    .proto-shell { position: relative; width: 100vw; height: 100dvh; overflow: hidden; }
+    #map { width: 100%; height: 100%; }
+    .leaflet-top.leaflet-right { top: 124px; }
+
+    /* Top flow stack — never overlaps itself! */
+    .proto-top-overlay {
+      position: absolute; z-index: 1050;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: grid; gap: 6px; pointer-events: none;
+    }
+    .proto-top-overlay > * { pointer-events: auto; }
+
+    .proto-header-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--proto-bg); border: 1px solid var(--proto-border);
+      border-radius: 15px; padding: 6px 10px; box-shadow: 0 10px 28px rgba(17,27,22,0.22);
+    }
+    .proto-brand-cluster { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .proto-family-title {
+      font-family: Georgia, serif; font-size: 1.05rem; font-weight: 800; line-height: 1.05;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 195px;
+    }
+    .proto-era-btn {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+      padding: 4px 10px; border-radius: 11px; border: 1px solid var(--proto-border);
+      background: rgba(31, 91, 76, 0.08); color: var(--proto-ink); font-size: 0.78rem; font-weight: 750;
+    }
+    .proto-time-cluster { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .proto-dial-mini { width: 58px; height: 32px; flex: 0 0 auto; }
+    .proto-next-btn {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px;
+      padding: 0 12px; border-radius: 11px; border: 1px solid #17261f;
+      background: #17261f; color: #f8f6ef; font-weight: 800; font-size: 0.84rem;
+    }
+    .proto-util-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 11px;
+      border: 1px solid var(--proto-border); background: #fff; color: var(--proto-ink);
+      font-size: 0.8rem; font-weight: 750;
+    }
+    .proto-util-btn.is-active { background: var(--proto-accent); color: #fff; border-color: var(--proto-accent); }
+
+    /* Neutral parchment resource ribbon (overrides baseline red tint!) */
+    .proto-resource-ribbon {
+      justify-self: center; max-width: 100%;
+      display: flex; align-items: stretch; gap: 2px; overflow-x: auto; scrollbar-width: none;
+      background: var(--proto-bg); border: 1px solid var(--proto-border);
+      border-radius: 13px; padding: 4px 6px; box-shadow: 0 8px 22px rgba(17,27,22,0.16);
+    }
+    .proto-resource-ribbon::-webkit-scrollbar { display: none; }
+    .proto-res-pill {
+      display: grid; justify-items: center; align-content: center; min-width: 64px; min-height: 44px;
+      padding: 3px 8px; border: 0; border-right: 1px solid rgba(23,38,31,0.1);
+      background: transparent; color: var(--proto-ink); flex: 0 0 auto; border-radius: 8px;
+    }
+    .proto-res-pill:last-child { border-right: 0; }
+    .proto-res-pill.is-low { background: rgba(158, 42, 43, 0.12); color: #7e191a; }
+    .proto-res-lbl { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.72; }
+    .proto-res-val { font-family: Georgia, serif; font-size: 0.96rem; font-weight: 800; line-height: 1.1; }
+    .proto-res-sub { font-size: 0.62rem; font-weight: 700; color: #1f5b4c; }
+
+    /* Urgent alert rail (strictly separated from routine feedback) */
+    .proto-urgent-rail {
+      justify-self: center; width: min(880px, 100%); display: grid; gap: 6px;
+    }
+    .proto-urgent-cards {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    }
+    .proto-alert-chip {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+      padding: 6px 10px; border-radius: 12px; background: #fff4f2;
+      border: 1.5px solid rgba(158, 42, 43, 0.45); color: #5f1516;
+      box-shadow: 0 6px 18px rgba(17,27,22,0.15); font-size: 0.78rem;
+    }
+    .proto-alert-chip.is-medium { background: #fff9ec; border-color: rgba(184,93,25,0.45); color: #6c350a; }
+    .proto-alert-cta {
+      min-height: 44px; padding: 6px 12px; border-radius: 9px; border: 0;
+      background: #9e2a2b; color: #fff; font-weight: 800; font-size: 0.76rem;
+    }
+    .proto-alert-chip.is-medium .proto-alert-cta { background: #b85d19; }
+    .proto-urgent-summary-bar {
+      display: none; width: 100%; min-height: 44px; padding: 6px 12px;
+      border-radius: 12px; background: #9e2a2b; color: #fff; border: 0;
+      font-weight: 800; font-size: 0.82rem; justify-content: space-between; align-items: center;
+      box-shadow: 0 8px 22px rgba(17,27,22,0.25);
+    }
+
+    /* Placement banner */
+    .proto-placement-bar {
+      justify-self: center; width: min(680px, 100%);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: #17261f; color: #f8f6ef; border-radius: 13px; padding: 8px 12px;
+      box-shadow: 0 10px 26px rgba(17,27,22,0.28); font-size: 0.82rem;
+    }
+    .proto-placement-bar button {
+      min-height: 44px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.12); color: #fff; padding: 6px 11px; font-weight: 750; font-size: 0.78rem;
+    }
+    .proto-placement-bar button.is-on { background: #d98a2b; color: #17261f; border-color: #d98a2b; }
+
+    /* Bottom dock + routine season pill */
+    .proto-bottom-area {
+      position: absolute; z-index: 1050;
+      left: 50%; transform: translateX(-50%);
+      bottom: max(10px, env(safe-area-inset-bottom));
+      display: grid; justify-items: center; gap: 6px; width: min(760px, calc(100vw - 16px));
+      pointer-events: none;
+    }
+    .proto-bottom-area > * { pointer-events: auto; }
+    .proto-routine-pill {
+      display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+      background: rgba(248,246,239,0.92); border: 1px solid var(--proto-border);
+      border-radius: 999px; padding: 5px 12px; font-size: 0.76rem; font-weight: 650;
+      box-shadow: 0 6px 16px rgba(17,27,22,0.15);
+    }
+    .proto-dock {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      background: var(--proto-bg); border: 1px solid var(--proto-border);
+      border-radius: 15px; padding: 5px; box-shadow: 0 12px 30px rgba(17,27,22,0.25);
+      max-width: 100%; overflow-x: auto;
+    }
+    .proto-dock-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      min-height: 44px; min-width: 58px; padding: 6px 10px; border-radius: 11px;
+      border: 1px solid rgba(23,38,31,0.14); background: #fff; color: var(--proto-ink);
+      font-size: 0.8rem; font-weight: 750; position: relative; white-space: nowrap;
+    }
+    .proto-dock-btn.is-active { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+    .proto-dock-btn.is-locked-era { background: rgba(23,38,31,0.05); color: rgba(23,38,31,0.72); }
+    .proto-badge-pip {
+      position: absolute; top: 3px; right: 4px; min-width: 16px; height: 16px;
+      border-radius: 999px; background: #9e2a2b; color: #fff; font-size: 0.65rem;
+      font-weight: 850; display: grid; place-items: center; padding: 0 4px;
+    }
+
+    /* Responsive Inspector Drawer (PC right) / Bottom Sheet (Phone) */
+    .proto-inspector {
+      position: absolute; z-index: 1200;
+      top: max(70px, calc(env(safe-area-inset-top) + 64px));
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(74px, calc(env(safe-area-inset-bottom) + 68px));
+      width: min(390px, calc(100vw - 24px));
+      background: var(--proto-bg); border: 1px solid var(--proto-border);
+      border-radius: 18px; box-shadow: 0 18px 42px rgba(17,27,22,0.28);
+      display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+    }
+    .proto-inspector.is-hidden { display: none; }
+    .proto-inspector-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 12px 14px; border-bottom: 1px solid rgba(23,38,31,0.1);
+    }
+    .proto-inspector-body { overflow-y: auto; padding: 12px 14px 20px; display: grid; gap: 10px; align-content: start; }
+
+    /* Popover for Audio / Timer / Fixture Switcher */
+    .proto-popover {
+      position: fixed; z-index: 2200; top: 68px; right: 12px; width: min(340px, calc(100vw - 24px));
+      background: #f8f6ef; border: 1px solid var(--proto-border); border-radius: 16px;
+      padding: 14px; box-shadow: 0 18px 40px rgba(17,27,22,0.3); display: grid; gap: 10px;
+    }
+    .proto-popover.is-hidden { display: none; }
+
+    .proto-card {
+      border: 1px solid rgba(23,38,31,0.13); border-radius: 12px; padding: 10px 12px;
+      background: rgba(255,255,255,0.72); display: grid; gap: 6px;
+    }
+    .proto-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .proto-btn {
+      min-height: 44px; border-radius: 10px; border: 1px solid var(--proto-border);
+      background: #fff; color: var(--proto-ink); padding: 7px 12px; font-weight: 750; font-size: 0.82rem;
+    }
+    .proto-btn.primary { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+    .proto-toast {
+      position: fixed; z-index: 2500; left: 50%; transform: translateX(-50%);
+      bottom: max(76px, calc(env(safe-area-inset-bottom) + 72px));
+      background: #17261f; color: #f8f6ef; padding: 8px 14px; border-radius: 11px;
+      font-size: 0.82rem; font-weight: 650; box-shadow: 0 8px 22px rgba(0,0,0,0.3);
+      max-width: min(460px, calc(100vw - 24px)); text-align: center;
+    }
+    .proto-toast.is-hidden { display: none; }
+
+    /* Fixture bar / Review strip */
+    .proto-review-strip {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 0.72rem; background: rgba(23,38,31,0.88); color: #f8f6ef;
+      padding: 4px 10px; border-radius: 10px;
+    }
+    .proto-review-strip select, .proto-review-strip a, .proto-review-strip button {
+      min-height: 32px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.24);
+      background: rgba(255,255,255,0.12); color: #fff; padding: 3px 8px; font-size: 0.72rem; text-decoration: none;
+      width: auto; text-transform: none;
+    }
+    .proto-review-strip option { color: #17261f; background: #fff; }
+
+    /* Onboarding Modal */
+    .proto-modal-backdrop {
+      position: fixed; inset: 0; z-index: 3000; background: rgba(17,27,22,0.58);
+      display: grid; place-items: center; padding: 14px;
+    }
+    .proto-modal-backdrop.is-hidden { display: none; }
+    .proto-modal-card {
+      width: min(760px, 100%); max-height: 88dvh; overflow-y: auto;
+      background: #f8f6ef; border-radius: 18px; padding: 16px; border: 1px solid var(--proto-border);
+      display: grid; gap: 12px;
+    }
+
+    @media (max-width: 700px) {
+      .leaflet-top.leaflet-right { top: 248px; }
+      .proto-family-title { max-width: 128px; font-size: 0.92rem; }
+      .proto-header-bar { padding: 5px 8px; gap: 5px; }
+      .proto-dial-mini { width: 46px; height: 26px; }
+      .proto-urgent-summary-bar.has-multiple { display: flex; }
+      .proto-urgent-cards.is-collapsed-mobile { display: none; }
+      .proto-inspector {
+        top: auto; left: 8px; right: 8px; width: auto;
+        bottom: max(68px, calc(env(safe-area-inset-bottom) + 64px));
+        max-height: 54dvh; border-radius: 18px 18px 14px 14px;
+      }
+      .proto-dock { width: 100%; justify-content: space-between; gap: 3px; padding: 4px; }
+      .proto-dock-btn { min-width: 0; flex: 1 1 0; padding: 4px 4px; font-size: 0.72rem; }
+      .proto-hide-mobile-lbl { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="proto-shell">
+    <div id="map" tabindex="0" aria-label="Basque valley topographic map (Arrow keys pan, +/- zoom)"></div>
+
+    <div class="proto-top-overlay">
+      <div class="proto-review-strip" aria-label="Prototype review bar">
+        <span><strong>Direction A · Map-First</strong> (Prototype)</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:4px;text-transform:none;font-size:0.72rem;opacity:1;">
+            Save:
+            <select id="fixture-select" aria-label="Select representative save">
+              <option value="early">Early (1102 · Era 0)</option>
+              <option value="late">Late (1365 · Era 4)</option>
+              <option value="crowded">Crisis (1366 · All Alerts)</option>
+            </select>
+          </label>
+          <button id="btn-open-onboarding" type="button">New Game / Eras</button>
+          <a href="./direction-b-household-first.html">Compare Dir B →</a>
+          <a href="./audio-lab.html">Audio Lab</a>
+          <a href="./index.html">Hub</a>
+        </div>
+      </div>
+
+      <header class="proto-header-bar">
+        <div class="proto-brand-cluster">
+          <span id="brand-crest"></span>
+          <div>
+            <div id="family-title" class="proto-family-title">Irizar Etxezarreta</div>
+            <button id="era-roadmap-pill" class="proto-era-btn" type="button" style="min-height:44px;padding:4px 10px;margin-top:2px;">
+              <span id="date-era-label">Spring · 1102 · Era 0</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+          </div>
+          <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="season-clock" aria-label="Help: Season and Era Clock">ⓘ</button>
+        </div>
+
+        <div class="proto-time-cluster">
+          <svg id="season-dial" class="proto-dial-mini" viewBox="0 0 120 64" role="img" aria-label="Season dial">
+            <defs><clipPath id="proto-dial-clip"><path d="M 10 58 A 50 50 0 0 1 110 58 Z"/></clipPath></defs>
+            <path fill="#17261f" d="M 8 58 A 52 52 0 0 1 112 58 Z"/>
+            <g clip-path="url(#proto-dial-clip)">
+              <g id="season-dial-wheel" transform="rotate(0 60 88)">
+                <path fill="#7aa968" d="M 60 88 L 60 10 A 78 78 0 0 1 138 88 Z"/>
+                <path fill="#dfb158" d="M 60 88 L 138 88 A 78 78 0 0 1 60 166 Z"/>
+                <path fill="#b96d3b" d="M 60 88 L 60 166 A 78 78 0 0 1 -18 88 Z"/>
+                <path fill="#7c98ad" d="M 60 88 L -18 88 A 78 78 0 0 1 60 10 Z"/>
+              </g>
+            </g>
+            <polygon fill="#f8f6ef" points="60,12 56,5 64,5"/>
+          </svg>
+          <button id="btn-pause" class="proto-util-btn" type="button" aria-pressed="true" title="Pause or Play (P)">Play</button>
+          <button id="btn-next-season" class="proto-next-btn" type="button" aria-label="Next season">
+            <span>Next ›</span>
+            <span class="proto-kbd-badge is-desktop-hint">.</span>
+          </button>
+          <button id="btn-audio-pop" class="proto-util-btn" type="button" aria-label="Audio settings and mute">🔊</button>
+          <button id="btn-guide" class="proto-util-btn" type="button" aria-label="In-game Guide">Guide</button>
+          <button id="btn-shortcuts" class="proto-util-btn" type="button" aria-label="Keyboard shortcuts">?</button>
+        </div>
+      </header>
+
+      <section id="resource-bar" class="proto-resource-ribbon" aria-label="Family resources"></section>
+      <section id="urgent-rail" class="proto-urgent-rail" aria-label="Urgent alerts"></section>
+      <div id="placement-banner" class="proto-placement-bar is-hidden" aria-live="polite"></div>
+    </div>
+
+    <aside id="inspector" class="proto-inspector is-hidden" aria-live="polite">
+      <div class="proto-inspector-head">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <div>
+            <div id="inspector-kicker" class="eyebrow" style="margin:0;">FAMILY</div>
+            <h2 id="inspector-title" style="margin:0;font-size:1.05rem;">Household</h2>
+          </div>
+          <button id="inspector-help-btn" type="button" class="proto-info-btn" data-help-topic="auto-jobs" aria-label="Contextual help">ⓘ</button>
+        </div>
+        <button id="btn-close-inspector" class="proto-help-close" type="button" aria-label="Close panel">×</button>
+      </div>
+      <div id="inspector-body" class="proto-inspector-body" data-help-scroll-container></div>
+    </aside>
+
+    <div class="proto-bottom-area">
+      <div id="routine-pill" class="proto-routine-pill is-hidden" role="status"></div>
+      <nav id="action-dock" class="proto-dock" aria-label="Primary actions">
+        <button id="dock-family" class="proto-dock-btn" type="button">Family <span class="proto-kbd-badge is-desktop-hint">F</span></button>
+        <button id="dock-build" class="proto-dock-btn" type="button">Build <span class="proto-kbd-badge is-desktop-hint">B</span></button>
+        <button id="dock-road" class="proto-dock-btn" type="button">Road <span class="proto-kbd-badge is-desktop-hint">R</span></button>
+        <button id="dock-trade" class="proto-dock-btn" type="button">Trade <span class="proto-kbd-badge is-desktop-hint">T</span></button>
+        <button id="dock-voyages" class="proto-dock-btn" type="button">Voyages <span class="proto-kbd-badge is-desktop-hint">V</span></button>
+        <button id="dock-chronicle" class="proto-dock-btn" type="button">Chronicle <span class="proto-kbd-badge is-desktop-hint">C</span></button>
+      </nav>
+    </div>
+
+    <div id="audio-popover" class="proto-popover is-hidden" role="dialog" aria-label="Soundscape settings"></div>
+
+    <section id="onboarding-modal" class="proto-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+      <div class="proto-modal-card">
+        <div class="proto-row">
+          <div>
+            <p class="eyebrow" style="margin:0;">ETXEAK · FOUR HISTORICAL ERAS (1100–1600+)</p>
+            <h2 id="onboarding-title" style="margin:0;">Guide a Basque House Across Centuries</h2>
+          </div>
+          <button id="btn-close-onboarding" class="proto-help-close" type="button" aria-label="Close">×</button>
+        </div>
+        <p style="margin:0;font-size:0.86rem;opacity:0.82;">
+          Begin in <strong>Era 0 (1100)</strong> as one of 8 Basque houses. Balance seasonal harvests, build roads and ironworks, grow from <em>etxe</em> to <em>herri</em> and chartered <em>hiri</em>, defend against raids, and sail to the Americas in <strong>Era 4 (1350+)</strong>.
+        </p>
+        <div id="onboarding-scenarios" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;"></div>
+      </div>
+    </section>
+
+    <div id="toast" class="proto-toast is-hidden" role="status" aria-live="polite"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import {
+      BUILD_TYPES, EXPEDITION_ROUTES, SHIP_CLASSES, STARTING_SCENARIOS, TRADEABLE_RESOURCES,
+      ProtoGameController, canAfford, canLaunchExpedition, formatChronicleDate, formatHeraldrySummary,
+      getBridePaymentQuote, getCharteredPorts, getCurrentSeason, getDefenseReadiness,
+      getEligibleEtxeHeirs, getEraInfo, getEraRoadmap, getEtxeWarningState, getHiriPoliciesCatalog,
+      getLivingPeople, getMarriageCandidate, getMarriageOptions, getResidenceCapacity,
+      getResidencePopulation, getResidenceTier, getTradeQuote, getUrgentAlerts, isEtxeInheritable,
+      isFeatureUnlocked, isOccupationUnlocked, planSuccessionRelocations, previewAutoOccupationDetails,
+      queryChronicleEvents, toggleHiriPolicy
+    } from "./shared/proto-core.js";
+    import { createHelpController } from "./shared/help-ui.js";
+    import { createShortcutManager } from "./shared/shortcuts.js";
+
+    let activePanel = null; // null | "family" | "jobs" | "build" | "trade" | "voyages" | "defense" | "chronicle" | "inherit:<id>"
+    let selectedResidenceId = null;
+    let mobileUrgentExpanded = false;
+    let audioPopoverOpen = false;
+    let lastFocusTrigger = null;
+
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("is-hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("is-hidden"), 2800);
+    }
+
+    const help = createHelpController();
+
+    const ctrl = new ProtoGameController({
+      onRender: renderAll,
+      onToast: showToast,
+      onAudioChange: () => {
+        if (audioPopoverOpen) renderAudioPopover();
+        updateAudioButton();
+      }
+    });
+
+    ctrl.onMapSelectResidence = (res) => {
+      selectedResidenceId = res.id;
+      openPanel("family", document.getElementById("dock-family"));
+    };
+
+    ctrl.onTimerTick = (dial) => {
+      if (!dial) return;
+      document.getElementById("season-dial-wheel").setAttribute("transform", `rotate(${dial.wheelRotationDeg} 60 88)`);
+      document.getElementById("btn-pause").textContent = ctrl.paused ? "Play" : `${Math.max(0, dial.remainingSeconds).toFixed(0)}s`;
+    };
+
+    const shortcuts = createShortcutManager({
+      isModalOpen: () => help.isOpen() || !document.getElementById("onboarding-modal").classList.contains("is-hidden"),
+      isMapFocused: () => document.activeElement?.id === "map",
+      onPanMap: (dx, dy) => ctrl.mapContext?.map?.panBy([dx, dy]),
+      onZoomMap: (delta) => delta > 0 ? ctrl.mapContext?.map?.zoomIn() : ctrl.mapContext?.map?.zoomOut(),
+      onEscape: () => {
+        if (help.handleEscape()) return true;
+        if (!document.getElementById("onboarding-modal").classList.contains("is-hidden")) {
+          document.getElementById("onboarding-modal").classList.add("is-hidden");
+          return true;
+        }
+        if (audioPopoverOpen) { audioPopoverOpen = false; renderAudioPopover(); return true; }
+        if (ctrl.placementType) { ctrl.cancelPlacement(); return true; }
+        if (ctrl.commerceMode) { ctrl.toggleCommerce(); return true; }
+        if (activePanel) { closeInspector(true); return true; }
+        return false;
+      },
+      handlers: {
+        nextSeason: () => { ctrl.unlockAudio(); ctrl.advanceOneSeason(); },
+        togglePause: () => { ctrl.unlockAudio(); ctrl.togglePause(); },
+        openFamily: () => openPanel("family", document.getElementById("dock-family")),
+        openJobs: () => openPanel("jobs", document.getElementById("resource-bar")),
+        openBuild: () => openPanel("build", document.getElementById("dock-build")),
+        startRoad: () => { closeInspector(false); ctrl.beginPlacement("road"); },
+        toggleTrade: () => { ctrl.toggleCommerce(); if (ctrl.commerceMode) openPanel("trade", document.getElementById("dock-trade")); else closeInspector(false); },
+        openVoyages: () => openPanel("voyages", document.getElementById("dock-voyages")),
+        openChronicle: () => openPanel("chronicle", document.getElementById("dock-chronicle")),
+        openGuide: () => help.openGuide({ triggerEl: document.getElementById("btn-guide") }),
+        toggleMute: async () => { await ctrl.unlockAudio(); ctrl.sound.toggleMute(); showToast(ctrl.sound.prefs.muted ? "Audio muted" : "Audio unmuted"); },
+        recenterHome: () => {
+          const home = ctrl.state?.residences?.[0]?.coords;
+          if (home && ctrl.mapContext) ctrl.mapContext.map.setView(home, 13);
+        }
+      }
+    });
+
+    function openPanel(panelKey, trigger = null) {
+      if (trigger) lastFocusTrigger = trigger;
+      activePanel = activePanel === panelKey && !panelKey.startsWith("inherit:") ? null : panelKey;
+      renderAll();
+    }
+
+    function closeInspector(restoreFocus = true) {
+      activePanel = null;
+      document.getElementById("inspector").classList.add("is-hidden");
+      if (restoreFocus && lastFocusTrigger && document.contains(lastFocusTrigger)) {
+        lastFocusTrigger.focus({ preventScroll: true });
+      }
+      renderDockState();
+    }
+
+    function updateAudioButton() {
+      const btn = document.getElementById("btn-audio-pop");
+      const snap = ctrl.sound.getSnapshot();
+      btn.textContent = snap.prefs.muted ? "🔇" : "🔊";
+      btn.classList.toggle("is-active", audioPopoverOpen);
+    }
+
+    function renderAudioPopover() {
+      const pop = document.getElementById("audio-popover");
+      pop.classList.toggle("is-hidden", !audioPopoverOpen);
+      if (!audioPopoverOpen) return;
+      const p = ctrl.sound.prefs;
+      pop.innerHTML = `
+        <div class="proto-row">
+          <strong>Soundscape &amp; Music (#113)</strong>
+          <button id="pop-audio-close" type="button" class="proto-help-close" aria-label="Close audio settings">×</button>
+        </div>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Master (${Math.round(p.master*100)}%)<input id="a-master" type="range" min="0" max="100" value="${Math.round(p.master*100)}"></label>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Music (${Math.round(p.music*100)}%)<input id="a-music" type="range" min="0" max="100" value="${Math.round(p.music*100)}"></label>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Seasonal Ambience (${Math.round(p.ambience*100)}%)<input id="a-amb" type="range" min="0" max="100" value="${Math.round(p.ambience*100)}"></label>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Event Cues (${Math.round(p.sfx*100)}%)<input id="a-sfx" type="range" min="0" max="100" value="${Math.round(p.sfx*100)}"></label>
+        <div class="proto-row" style="flex-wrap:wrap;">
+          <button id="a-mute" class="proto-btn${p.muted ? " primary" : ""}" type="button">${p.muted ? "Unmute" : "Mute All"}</button>
+          <button id="a-trk-a" class="proto-btn${p.selectedTrack === "a" ? " primary" : ""}" type="button">Urumea Dawn</button>
+          <button id="a-trk-b" class="proto-btn${p.selectedTrack === "b" ? " primary" : ""}" type="button">Kosta eta Sua</button>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;text-transform:none;"><input id="a-clicks" type="checkbox" ${p.uiClicks ? "checked" : ""}> Optional UI clicks (default OFF)</label>
+      `;
+      pop.querySelector("#pop-audio-close").addEventListener("click", () => { audioPopoverOpen = false; renderAudioPopover(); updateAudioButton(); });
+      for (const [id, key] of [["a-master","master"],["a-music","music"],["a-amb","ambience"],["a-sfx","sfx"]]) {
+        pop.querySelector(`#${id}`).addEventListener("input", async (e) => {
+          await ctrl.unlockAudio();
+          ctrl.sound.updatePrefs({ [key]: Number(e.target.value)/100 });
+        });
+      }
+      pop.querySelector("#a-mute").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.sound.toggleMute(); renderAudioPopover(); });
+      pop.querySelector("#a-trk-a").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.sound.updatePrefs({ selectedTrack: "a", musicPaused: false }); renderAudioPopover(); });
+      pop.querySelector("#a-trk-b").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.sound.updatePrefs({ selectedTrack: "b", musicPaused: false }); renderAudioPopover(); });
+      pop.querySelector("#a-clicks").addEventListener("change", async (e) => { await ctrl.unlockAudio(); ctrl.sound.updatePrefs({ uiClicks: e.target.checked }); });
+    }
+
+    function renderDockState() {
+      const s = ctrl.state;
+      if (!s) return;
+      const alerts = getUrgentAlerts(s);
+      const heirCount = alerts.filter((a) => a.id === "etxe-inheritance" || a.id === "family-heir-shortage" || a.id === "proposals").length;
+      const famBtn = document.getElementById("dock-family");
+      famBtn.innerHTML = `Family <span class="proto-kbd-badge is-desktop-hint">F</span>${heirCount ? `<span class="proto-badge-pip">${heirCount}</span>` : ""}`;
+      famBtn.classList.toggle("is-active", activePanel === "family" || String(activePanel).startsWith("inherit:"));
+      document.getElementById("dock-build").classList.toggle("is-active", activePanel === "build");
+      document.getElementById("dock-road").classList.toggle("is-active", ctrl.placementType === "road");
+      document.getElementById("dock-trade").classList.toggle("is-active", ctrl.commerceMode || activePanel === "trade");
+      const voyBtn = document.getElementById("dock-voyages");
+      const era4 = isFeatureUnlocked(s, "ships");
+      voyBtn.classList.toggle("is-locked-era", !era4);
+      voyBtn.classList.toggle("is-active", activePanel === "voyages");
+      voyBtn.innerHTML = `${era4 ? "Voyages" : "Eras · Sea"} <span class="proto-kbd-badge is-desktop-hint">V</span>`;
+      document.getElementById("dock-chronicle").classList.toggle("is-active", activePanel === "chronicle");
+    }
+
+    function renderAll() {
+      const s = ctrl.state;
+      if (!s) return;
+      const era = getEraInfo(s);
+      document.getElementById("brand-crest").innerHTML = ctrl.getShieldHtml(s.residences[0], 30, 34);
+      document.getElementById("family-title").textContent = s.familyName;
+      document.getElementById("date-era-label").textContent = `${getCurrentSeason(s)} · ${s.date.year} · ${era.shortLabel}`;
+      const dial = ctrl.getDialState();
+      if (dial) document.getElementById("season-dial-wheel").setAttribute("transform", `rotate(${dial.wheelRotationDeg} 60 88)`);
+      const pauseBtn = document.getElementById("btn-pause");
+      pauseBtn.textContent = ctrl.paused ? "Play" : "Pause";
+      pauseBtn.setAttribute("aria-pressed", String(ctrl.paused));
+
+      // Resource ribbon
+      const living = getLivingPeople(s).length;
+      const foodLow = (s.stores.food ?? 0) < Math.max(8, living * 2);
+      const items = [
+        { k: "food", ico: "🌾", lbl: "Food", val: s.stores.food, sub: s.seedReserve ? `Seed ${s.seedReserve}` : "", low: foodLow },
+        { k: "wood", ico: "🌲", lbl: "Wood", val: s.stores.wood },
+        { k: "stone", ico: "⛰️", lbl: "Stone", val: s.stores.stone },
+        { k: "livestock", ico: "🐑", lbl: "Sheep", val: s.stores.livestock },
+        ...(isFeatureUnlocked(s, "iron") ? [{ k: "iron", ico: "⚒️", lbl: "Iron", val: s.stores.iron ?? 0 }, { k: "tools", ico: "🛠️", lbl: "Tools", val: s.stores.tools ?? 0 }] : []),
+        ...(isFeatureUnlocked(s, "gold") ? [{ k: "gold", ico: "💰", lbl: "Gold", val: s.stores.gold ?? 0 }] : []),
+        ...(isFeatureUnlocked(s, "renown") ? [{ k: "renown", ico: "⭐", lbl: "Renown", val: s.stores.renown ?? 0 }] : []),
+        { k: "people", ico: "👥", lbl: "People", val: living },
+        { k: "etxeak", ico: "🏠", lbl: "Etxeak", val: s.residences.length }
+      ];
+      document.getElementById("resource-bar").innerHTML = items.map((it) => `
+        <button type="button" class="proto-res-pill${it.low ? " is-low" : ""}" data-res="${it.k}" aria-label="${it.lbl} ${it.val}">
+          <span class="proto-res-lbl">${it.ico} ${it.lbl}</span>
+          <span class="proto-res-val">${it.val}</span>
+          ${it.sub ? `<span class="proto-res-sub">${it.sub}</span>` : ""}
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-res]").forEach((b) => {
+        b.addEventListener("click", () => openPanel(b.dataset.res === "people" ? "family" : "jobs", b));
+      });
+
+      // Urgent alert rail
+      const alerts = getUrgentAlerts(s);
+      const rail = document.getElementById("urgent-rail");
+      if (!alerts.length) {
+        rail.innerHTML = "";
+      } else {
+        const multi = alerts.length > 1;
+        rail.innerHTML = `
+          <button type="button" id="urgent-summary-toggle" class="proto-urgent-summary-bar${multi ? " has-multiple" : ""}" aria-expanded="${String(mobileUrgentExpanded)}">
+            <span>⚠ ${alerts.length} Urgent Alerts (${alerts.map((a) => a.ctaLabel).join(" · ")})</span>
+            <span>${mobileUrgentExpanded ? "Hide ▴" : "Inspect ▾"}</span>
+          </button>
+          <div class="proto-urgent-cards${multi && !mobileUrgentExpanded ? " is-collapsed-mobile" : ""}">
+            ${alerts.map((a) => `
+              <div class="proto-alert-chip${a.severity === "medium" ? " is-medium" : ""}">
+                <span>${a.icon}</span>
+                <div>
+                  <strong>${a.title}</strong>
+                  <div style="font-size:0.7rem;opacity:0.82;">${a.detail}</div>
+                </div>
+                <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="${a.helpTopic}" aria-label="Help: ${a.title}">ⓘ</button>
+                <button type="button" class="proto-alert-cta" data-alert-act="${a.action}" data-alert-res="${a.residenceId || ""}">${a.ctaLabel}</button>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        rail.querySelector("#urgent-summary-toggle")?.addEventListener("click", () => {
+          mobileUrgentExpanded = !mobileUrgentExpanded;
+          renderAll();
+        });
+        rail.querySelectorAll("[data-alert-act]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const act = btn.dataset.alertAct;
+            if (act === "arrangeInheritance") openPanel(`inherit:${btn.dataset.alertRes}`, btn);
+            else if (act === "openDefense") openPanel("defense", btn);
+            else if (act === "openFood") openPanel("jobs", btn);
+            else if (act === "openHeirs" || act === "openProposals" || act === "openFamily") openPanel("family", btn);
+          });
+        });
+      }
+
+      // Placement banner
+      const pBar = document.getElementById("placement-banner");
+      if (!ctrl.placementType) {
+        pBar.classList.add("is-hidden");
+      } else {
+        pBar.classList.remove("is-hidden");
+        const isRoad = ctrl.placementType === "road";
+        const msg = isRoad
+          ? (ctrl.roadStart
+              ? `Road Step 2/2: Anchor set at ${ctrl.roadStart.label}. Tap green destination (within 1.5 km).`
+              : "Road Step 1/2: Tap an existing etxe or road to set the start anchor (open terrain is invalid).")
+          : `Placing ${BUILD_TYPES[ctrl.placementType]?.label || ctrl.placementType}: Tap green valid terrain on the map.`;
+        pBar.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;flex:1 1 220px;">
+            <span>${msg}</span>
+            <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="${isRoad ? "two-point-roads" : "eras-settlements"}" aria-label="Placement help">ⓘ</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="place-chain" class="${ctrl.chainPlacement ? "is-on" : ""}">Chain: ${ctrl.chainPlacement ? "ON" : "OFF"}</button>
+            ${isRoad && ctrl.roadStart ? `<button type="button" id="place-reselect">Reselect start</button>` : ""}
+            <button type="button" id="place-cancel">Cancel (Esc)</button>
+          </div>
+        `;
+        pBar.querySelector("#place-chain").addEventListener("click", () => { ctrl.chainPlacement = !ctrl.chainPlacement; renderAll(); });
+        pBar.querySelector("#place-reselect")?.addEventListener("click", () => ctrl.reselectRoadStart());
+        pBar.querySelector("#place-cancel").addEventListener("click", () => ctrl.cancelPlacement());
+      }
+
+      // Routine pill
+      const rPill = document.getElementById("routine-pill");
+      if (ctrl.lastSummary) {
+        const d = ctrl.lastSummary.resourceDeltas || {};
+        const deltaStr = ["food", "wood", "stone", "livestock", "gold"]
+          .filter((k) => d[k])
+          .map((k) => `${k} ${d[k] > 0 ? "+" : ""}${d[k]}`)
+          .join(" · ");
+        rPill.classList.remove("is-hidden");
+        rPill.innerHTML = `<span>${ctrl.lastSummary.completedSeason} ${ctrl.lastSummary.completedYear}: ${deltaStr || "Steady season"}</span><button type="button" id="routine-details" style="border:0;background:transparent;font-weight:800;color:#1f5b4c;cursor:pointer;">Chronicle ›</button>`;
+        rPill.querySelector("#routine-details").addEventListener("click", () => openPanel("chronicle", rPill));
+      } else {
+        rPill.classList.add("is-hidden");
+      }
+
+      renderInspector();
+      renderDockState();
+      updateAudioButton();
+      help.bindInfoTriggers(document);
+    }
+
+    function renderInspector() {
+      const box = document.getElementById("inspector");
+      const body = document.getElementById("inspector-body");
+      const kicker = document.getElementById("inspector-kicker");
+      const title = document.getElementById("inspector-title");
+      const helpBtn = document.getElementById("inspector-help-btn");
+      const s = ctrl.state;
+
+      if (!activePanel || !s) {
+        box.classList.add("is-hidden");
+        return;
+      }
+      box.classList.remove("is-hidden");
+
+      if (activePanel === "family") {
+        kicker.textContent = "FAMILY & SUCCESSION";
+        title.textContent = "Households & Auto-Jobs";
+        helpBtn.dataset.helpTopic = "succession-heir";
+        const autoDetails = previewAutoOccupationDetails(s);
+        const autoMap = new Map((autoDetails.assignments || []).map((a) => [a.personId, a]));
+
+        const etxeCards = (s.residences || []).map((r) => {
+          const warn = getEtxeWarningState(s, r);
+          const heirs = getEligibleEtxeHeirs(s, r.id);
+          const pop = getResidencePopulation(s, r.id);
+          const cap = getResidenceCapacity(r);
+          const residents = getLivingPeople(s).filter((p) => p.residenceId === r.id);
+          return `
+            <div class="proto-card">
+              <div class="proto-row">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  ${ctrl.getShieldHtml(r, 34, 38)}
+                  <div>
+                    <strong>${r.name}</strong>
+                    <div style="font-size:0.74rem;opacity:0.7;">${getResidenceTier(r).toUpperCase()} · ${pop}/${cap} people · Gen ${r.generation ?? 1}</div>
+                  </div>
+                </div>
+                <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="solar-heraldry" aria-label="Heraldry help">ⓘ</button>
+              </div>
+              <div style="font-size:0.72rem;opacity:0.75;">${formatHeraldrySummary(r.heraldry)}</div>
+              ${isEtxeInheritable(s, r) ? `
+                <div style="padding:8px;border-radius:9px;background:#fff4f2;border:1px solid rgba(158,42,43,0.3);display:grid;gap:6px;">
+                  <strong style="font-size:0.78rem;color:#7e191a;">⚠ ${warn.shortReason || "Needs succession"}</strong>
+                  ${heirs.length ? `<button type="button" class="proto-btn primary" data-go-inherit="${r.id}">Arrange Inheritance (${heirs.length} heir${heirs.length===1?"":"s"})</button>` : `<span style="font-size:0.74rem;">No unmarried working-age male heir ready yet.</span>`}
+                </div>
+              ` : ""}
+              <div style="display:grid;gap:5px;">
+                ${residents.map((p) => {
+                  const info = autoMap.get(p.id);
+                  const badge = p.occupation === "Auto"
+                    ? `Auto → ${info?.assignedOccupation || "Waiting"}${info?.reason ? ` · ${info.reason}` : ""}`
+                    : `Locked · ${p.occupation}`;
+                  const unlockedOccs = ["Auto", "Farmer", "Herder", "Forestry", "Miner", "Builder", "Fisher", "Smith", "Merchant", "Clerk", "Churchman", "Soldier", "Unassigned"].filter((o) => isOccupationUnlocked(s, o));
+                  return `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:9px;background:rgba(23,38,31,0.04);">
+                      <div style="min-width:0;">
+                        <div style="font-size:0.8rem;font-weight:700;">${p.givenName} ${p.surname} (${p.age}y)</div>
+                        <div style="font-size:0.7rem;color:#1f5b4c;">${badge}</div>
+                      </div>
+                      ${p.age >= 12 ? `
+                        <select data-set-occ="${p.id}" style="width:118px;min-height:36px;font-size:0.76rem;" aria-label="Occupation for ${p.givenName}">
+                          ${unlockedOccs.map((o) => `<option value="${o}" ${p.occupation === o ? "selected" : ""}>${o}</option>`).join("")}
+                        </select>
+                      ` : `<span style="font-size:0.7rem;opacity:0.65;">Child</span>`}
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        body.innerHTML = etxeCards;
+        body.querySelectorAll("[data-go-inherit]").forEach((b) => b.addEventListener("click", () => openPanel(`inherit:${b.dataset.goInherit}`, b)));
+        body.querySelectorAll("[data-set-occ]").forEach((sel) => sel.addEventListener("change", () => ctrl.setWorkerOccupation(sel.dataset.setOcc, sel.value)));
+      } else if (String(activePanel).startsWith("inherit:")) {
+        const resId = activePanel.split(":")[1];
+        const residence = (s.residences || []).find((r) => r.id === resId);
+        kicker.textContent = "SUCCESSION";
+        title.textContent = `Inherit ${residence?.name || "Etxe"}`;
+        helpBtn.dataset.helpTopic = "succession-heir";
+
+        const heirs = getEligibleEtxeHeirs(s, resId);
+        const options = getMarriageOptions(s, STARTING_SCENARIOS);
+        const selHeir = heirs[0];
+        const selOpt = options[0];
+        if (!residence || !selHeir || !selOpt) {
+          body.innerHTML = `<div class="proto-card"><p>No eligible unmarried adult male heir or partner family available right now.</p><button type="button" class="proto-btn" id="back-fam">← Back to Family</button></div>`;
+          body.querySelector("#back-fam").addEventListener("click", () => openPanel("family"));
+        } else {
+          const reloc = planSuccessionRelocations(s, resId, selHeir.id, selHeir.residenceId === resId ? 1 : 2);
+          const payList = ["livestock", "wood", "stone", "food", "gold"].filter((r) => r !== "gold" || isFeatureUnlocked(s, "gold"));
+          const payCards = payList.map((resKey) => {
+            const q = getBridePaymentQuote(s, selOpt.partner.id, resKey);
+            return `<button type="button" class="proto-btn${q.affordable ? " primary" : ""}" ${q.affordable ? "" : "disabled"} data-confirm-inherit="${resKey}">
+              Pay ${q.amount} ${resKey} (Value ${q.requiredValue}${q.affordable ? "" : " · Short"})
+            </button>`;
+          }).join("");
+          body.innerHTML = `
+            <div class="proto-card">
+              <strong>1. Heir: ${selHeir.givenName} ${selHeir.surname} (${selHeir.age}y)</strong>
+              <span style="font-size:0.78rem;opacity:0.75;">2. Bride from ${selOpt.partner.familyName} (trade discount: ${selOpt.tradeYears}y → value ${selOpt.requiredValue})</span>
+              ${reloc.overflow > 0 ? `<div style="font-size:0.75rem;color:#6c350a;">Space relocation: ${reloc.ok ? `${reloc.moves.length} resident(s) will move cleanly.` : reloc.reason}</div>` : ""}
+              <div style="display:grid;gap:6px;margin-top:6px;">${payCards}</div>
+              <button type="button" class="proto-btn" id="cancel-inherit">← Back to Family</button>
+            </div>
+          `;
+          body.querySelector("#cancel-inherit").addEventListener("click", () => openPanel("family"));
+          body.querySelectorAll("[data-confirm-inherit]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              ctrl.executeInheritance(resId, selHeir.id, selOpt.partner.id, btn.dataset.confirmInherit);
+              openPanel("family");
+            });
+          });
+        }
+      } else if (activePanel === "build") {
+        kicker.textContent = "CONSTRUCTION";
+        title.textContent = "Build & Expand";
+        helpBtn.dataset.helpTopic = "two-point-roads";
+        const unlockedBuilds = Object.entries(BUILD_TYPES).filter(([, def]) => !def.minEra || getEraInfo(s).id >= def.minEra);
+        body.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+            ${unlockedBuilds.map(([type, def]) => {
+              const ok = canAfford(s, def.cost);
+              const costStr = Object.entries(def.cost).map(([k,v]) => `${v} ${k}`).join(" · ");
+              const helpId = type === "road" ? "two-point-roads" : (type === "herri" || type === "hiri" ? "eras-settlements" : "food-seed");
+              return `
+                <div class="proto-card" style="padding:9px;">
+                  <div class="proto-row">
+                    <strong style="font-size:0.84rem;">${def.label}</strong>
+                    <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="${helpId}" aria-label="Help: ${def.label}">ⓘ</button>
+                  </div>
+                  <div style="font-size:0.72rem;opacity:0.72;">Cost: ${costStr} (${def.workRequired} work)</div>
+                  <button type="button" class="proto-btn${ok ? " primary" : ""}" data-build-type="${type}" ${ok ? "" : "disabled"}>Place on Map</button>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+        body.querySelectorAll("[data-build-type]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const t = btn.dataset.buildType;
+            closeInspector(false);
+            ctrl.beginPlacement(t);
+          });
+        });
+      } else if (activePanel === "jobs") {
+        kicker.textContent = "ECONOMY & FOOD";
+        title.textContent = "Stores, Seed & Autumn Slaughter";
+        helpBtn.dataset.helpTopic = "food-seed";
+        const isAutumn = getCurrentSeason(s) === "Autumn";
+        body.innerHTML = `
+          <div class="proto-card">
+            <div class="proto-row"><strong>Food &amp; Seed Reserve</strong><button type="button" class="proto-info-btn is-inline-compact" data-help-topic="food-seed" aria-label="Food help">ⓘ</button></div>
+            <div style="font-size:0.82rem;">Edible Food: <strong>${s.stores.food}</strong> · Protected Seed Reserve: <strong>${s.seedReserve ?? 0}</strong></div>
+            <div style="font-size:0.76rem;opacity:0.74;">Living Sheep: <strong>${s.stores.livestock}</strong> (safe emergency reserve if famine hits in Winter).</div>
+          </div>
+          <div class="proto-card">
+            <strong>Autumn Sheep Slaughter (Explicit Preview)</strong>
+            <p style="margin:0;font-size:0.78rem;opacity:0.78;">${isAutumn ? "Autumn is open: slaughter 1 older surplus sheep (+3 to +5 food) while protecting breeding pairs." : `Available in Autumn (current season: ${getCurrentSeason(s)}).`}</p>
+            <button type="button" id="btn-slaughter-preview" class="proto-btn${isAutumn ? " primary" : ""}" ${isAutumn ? "" : "disabled"}>Slaughter 1 Surplus Sheep</button>
+          </div>
+        `;
+        body.querySelector("#btn-slaughter-preview").addEventListener("click", () => ctrl.executeSlaughter());
+      } else if (activePanel === "trade") {
+        kicker.textContent = "COMMERCE";
+        title.textContent = "Trade with Basque Neighbors";
+        helpBtn.dataset.helpTopic = "commerce-trade";
+        const partners = ctrl.getPartnerList();
+        const sel = partners.find((p) => p.id === ctrl.selectedPartnerId) || partners[0];
+        const quote = sel ? getTradeQuote(s, sel, "food", 2, "wood") : null;
+        body.innerHTML = `
+          <div class="proto-card">
+            <label style="font-size:0.75rem;text-transform:none;">Partner family (also clickable on map):
+              <select id="trade-partner-sel" style="min-height:40px;">
+                ${partners.map((p) => `<option value="${p.id}" ${p.id === sel?.id ? "selected" : ""}>${p.familyName} (${p.tradeYears} trade yrs)</option>`).join("")}
+              </select>
+            </label>
+            <div style="font-size:0.78rem;opacity:0.8;">Produces: ${(sel?.producedResources || []).join(", ") || "varied"} · Each distinct trade year discounts bride marriage cost by 1.</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <label style="font-size:0.74rem;text-transform:none;">Receive
+                <select id="trade-recv" style="min-height:38px;">
+                  ${(sel?.producedResources || ["food","wood"]).map((r) => `<option value="${r}">${r}</option>`).join("")}
+                </select>
+              </label>
+              <label style="font-size:0.74rem;text-transform:none;">Pay with
+                <select id="trade-pay" style="min-height:38px;">
+                  ${TRADEABLE_RESOURCES.filter((r) => r !== "gold" || isFeatureUnlocked(s, "gold")).map((r) => `<option value="${r}" ${r==="wood"?"selected":""}>${r}</option>`).join("")}
+                </select>
+              </label>
+            </div>
+            <button type="button" id="btn-do-trade" class="proto-btn primary">Trade 2 units now</button>
+          </div>
+        `;
+        body.querySelector("#trade-partner-sel").addEventListener("change", (e) => { ctrl.selectedPartnerId = e.target.value; renderInspector(); });
+        body.querySelector("#btn-do-trade").addEventListener("click", () => {
+          const recv = body.querySelector("#trade-recv").value;
+          const pay = body.querySelector("#trade-pay").value;
+          ctrl.executeTrade(sel.id, recv, 2, pay);
+        });
+      } else if (activePanel === "voyages") {
+        kicker.textContent = "ERAS & OCEAN VOYAGES";
+        title.textContent = "Historical Roadmap & Shipyards";
+        helpBtn.dataset.helpTopic = "eras-settlements";
+        const road = getEraRoadmap(s);
+        const era4 = isFeatureUnlocked(s, "ships");
+        const ships = s.maritime?.ships || [];
+        body.innerHTML = `
+          <div class="proto-card">
+            <div class="proto-row"><strong>Era Progression (Pure Calendar)</strong><button type="button" class="proto-info-btn is-inline-compact" data-help-topic="eras-settlements" aria-label="Era help">ⓘ</button></div>
+            ${road.eras.map((e) => `
+              <div style="font-size:0.76rem;padding:4px 7px;border-radius:8px;background:${e.isCurrent ? "rgba(31,91,76,0.12)" : "transparent"};">
+                <strong>${e.unlocked ? "✓" : "○"} ${e.shortLabel} (${e.minYear}+): ${e.name}</strong>
+                <div style="opacity:0.75;">${e.summary}</div>
+              </div>
+            `).join("")}
+          </div>
+          <div class="proto-card">
+            <strong>Voyage &amp; Americas Checklist</strong>
+            ${road.voyageChain.map((step) => `<div style="font-size:0.76rem;">${step.done ? "✓" : "○"} ${step.label}</div>`).join("")}
+          </div>
+          ${era4 ? `
+            <div class="proto-card">
+              <strong>Era 4 Shipyard &amp; Expeditions</strong>
+              <div style="font-size:0.76rem;">Chartered Ports: ${getCharteredPorts(s).length} · Ships: ${ships.length} (${ships.map((sh) => `${sh.label} [${sh.status}]`).join(", ") || "none"})</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="proto-btn" data-ship-cls="txalupa">Build Txalupa</button>
+                <button type="button" class="proto-btn" data-ship-cls="nao">Build Nao</button>
+              </div>
+              ${ships.length ? Object.values(EXPEDITION_ROUTES).map((rt) => {
+                const chk = canLaunchExpedition(s, rt.id, ships[0].id);
+                return `<button type="button" class="proto-btn${chk.ok ? " primary" : ""}" data-launch-route="${rt.id}" ${chk.ok ? "" : "disabled"}>Sail: ${rt.label} (${rt.durationSeasons}s)${chk.ok ? "" : ` — ${chk.reason}`}</button>`;
+              }).join("") : ""}
+            </div>
+          ` : `<div class="proto-card"><strong>Locked until Era 4 (1350+)</strong><span style="font-size:0.76rem;">Prepare a coastal Port (1200+) and a Hiri with Port Charter (1260+) to unlock shipyards in 1350.</span></div>`}
+        `;
+        body.querySelectorAll("[data-ship-cls]").forEach((b) => b.addEventListener("click", () => ctrl.executeBuildShip(b.dataset.shipCls)));
+        body.querySelectorAll("[data-launch-route]").forEach((b) => b.addEventListener("click", () => ctrl.executeLaunchExpedition(b.dataset.launchRoute, ships[0].id)));
+      } else if (activePanel === "defense") {
+        kicker.textContent = "DEFENSE";
+        title.textContent = "Invasion Readiness";
+        helpBtn.dataset.helpTopic = "voyages-defense";
+        const def = getDefenseReadiness(s);
+        const allies = ctrl.getPartnerList().filter((p) => p.tradeYears >= 1);
+        body.innerHTML = `
+          <div class="proto-card">
+            <strong>${def.active ? `${def.active.label} · ${def.active.seasonsRemaining} seasons left` : "No active raid"}</strong>
+            <div style="font-size:0.8rem;">Defenders: <strong>${def.totalDefenders}</strong> vs Raiders: <strong>${def.attackerCount}</strong> (projected defender loss: ${Math.round(def.projectedDefenderLossFraction * 100)}%)</div>
+            <button type="button" id="btn-muster" class="proto-btn primary">Muster Militia (${def.eligibleMilitiaCandidates.length} eligible)</button>
+            ${allies.map((a) => `<button type="button" class="proto-btn" data-ally="${a.id}">Call Aid: ${a.familyName} (+2)</button>`).join("")}
+          </div>
+        `;
+        body.querySelector("#btn-muster").addEventListener("click", () => ctrl.executeMilitia());
+        body.querySelectorAll("[data-ally]").forEach((b) => b.addEventListener("click", () => ctrl.executeAllyAid(b.dataset.ally)));
+      } else if (activePanel === "chronicle") {
+        kicker.textContent = "CHRONICLES";
+        title.textContent = "House Annals";
+        helpBtn.dataset.helpTopic = "solar-heraldry";
+        const events = queryChronicleEvents(s).slice(-12).reverse();
+        body.innerHTML = events.length
+          ? events.map((ev) => `<div class="proto-card"><strong>${formatChronicleDate(ev)}</strong><span style="font-size:0.78rem;">${ev.text}</span></div>`).join("")
+          : `<div class="proto-card">No chronicle events recorded yet. Advance a season to begin the family annals.</div>`;
+      }
+      help.bindInfoTriggers(body);
+    }
+
+    function renderOnboarding() {
+      const wrap = document.getElementById("onboarding-scenarios");
+      wrap.innerHTML = STARTING_SCENARIOS.map((sc) => `
+        <button type="button" class="proto-card" data-start-sc="${sc.id}" style="text-align:left;cursor:pointer;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${ctrl.getShieldHtml(sc, 34, 40)}
+            <div>
+              <div style="font-size:0.68rem;font-weight:800;opacity:0.68;">${sc.placeName}</div>
+              <strong>${sc.familyName}</strong>
+            </div>
+          </div>
+          <span style="font-size:0.76rem;opacity:0.8;">${sc.description}</span>
+        </button>
+      `).join("");
+      wrap.querySelectorAll("[data-start-sc]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("onboarding-modal").classList.add("is-hidden");
+          ctrl.startScenario(btn.dataset.startSc);
+        });
+      });
+    }
+
+    // Wire static controls
+    ctrl.initMap("map");
+    document.getElementById("btn-next-season").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.advanceOneSeason(); });
+    document.getElementById("btn-pause").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.togglePause(); });
+    document.getElementById("btn-audio-pop").addEventListener("click", async () => { await ctrl.unlockAudio(); audioPopoverOpen = !audioPopoverOpen; renderAudioPopover(); updateAudioButton(); });
+    document.getElementById("btn-guide").addEventListener("click", (e) => help.openGuide({ triggerEl: e.currentTarget }));
+    document.getElementById("btn-shortcuts").addEventListener("click", (e) => shortcuts.openModal(e.currentTarget));
+    document.getElementById("era-roadmap-pill").addEventListener("click", (e) => openPanel("voyages", e.currentTarget));
+    document.getElementById("btn-close-inspector").addEventListener("click", () => closeInspector(true));
+    document.getElementById("dock-family").addEventListener("click", (e) => openPanel("family", e.currentTarget));
+    document.getElementById("dock-build").addEventListener("click", (e) => openPanel("build", e.currentTarget));
+    document.getElementById("dock-road").addEventListener("click", () => { closeInspector(false); ctrl.beginPlacement("road"); });
+    document.getElementById("dock-trade").addEventListener("click", (e) => { ctrl.toggleCommerce(); if (ctrl.commerceMode) openPanel("trade", e.currentTarget); else closeInspector(false); });
+    document.getElementById("dock-voyages").addEventListener("click", (e) => openPanel("voyages", e.currentTarget));
+    document.getElementById("dock-chronicle").addEventListener("click", (e) => openPanel("chronicle", e.currentTarget));
+    document.getElementById("btn-open-onboarding").addEventListener("click", () => { renderOnboarding(); document.getElementById("onboarding-modal").classList.remove("is-hidden"); });
+    document.getElementById("btn-close-onboarding").addEventListener("click", () => document.getElementById("onboarding-modal").classList.add("is-hidden"));
+    document.getElementById("fixture-select").addEventListener("change", (e) => ctrl.loadFixture(e.target.value));
+
+    const params = new URLSearchParams(location.search);
+    const initialSave = ["early", "late", "crowded"].includes(params.get("save")) ? params.get("save") : "early";
+    document.getElementById("fixture-select").value = initialSave;
+    ctrl.loadFixture(initialSave).catch((err) => showToast(err.message));
+
+    window.__etxeakProto = { ctrl, help, shortcuts, openPanel, closeInspector };
+  </script>
+</body>
+</html>

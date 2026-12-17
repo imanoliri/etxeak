@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Etxeak Soundscape Lab (#113) — Basque A/B Music, Seasonal Ambience &amp; Cues</title>
+  <link rel="icon" type="image/svg+xml" href="../../../icon.svg" />
+  <style>
+    :root {
+      --bg: #ece8dc;
+      --card: #f8f6ef;
+      --ink: #17261f;
+      --muted: rgba(23, 38, 31, 0.68);
+      --border: rgba(23, 38, 31, 0.16);
+      --accent: #1f5b4c;
+      --warm: #b85d19;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(17, 27, 22, 0.08);
+    }
+    .top-nav {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nav-links a {
+      text-decoration: none; color: var(--ink); background: #e2dccb;
+      border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px;
+      font-size: 0.82rem; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center;
+    }
+    h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; margin: 0 0 6px; }
+    .eyebrow { margin: 0 0 4px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 700; border: 1px solid var(--border); background: #fff;
+    }
+    .pill.is-ok { background: rgba(31, 91, 76, 0.12); color: #17493c; border-color: rgba(31, 91, 76, 0.3); }
+    .pill.is-warn { background: rgba(184, 93, 25, 0.12); color: #7e3d0d; border-color: rgba(184, 93, 25, 0.3); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    button {
+      font: inherit; cursor: pointer; min-height: 44px; border-radius: 11px;
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      padding: 9px 14px; font-weight: 700; font-size: 0.86rem;
+    }
+    button.primary { background: var(--ink); color: #f8f6ef; border-color: var(--ink); }
+    button.is-active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .track-card {
+      border: 1px solid var(--border); border-radius: 13px; padding: 14px; background: rgba(255,255,255,0.68);
+      display: grid; gap: 10px;
+    }
+    .track-card audio { width: 100%; height: 38px; }
+    .sliders { display: grid; gap: 10px; }
+    .slider-row { display: grid; grid-template-columns: 110px 1fr 48px; gap: 10px; align-items: center; font-size: 0.85rem; font-weight: 650; }
+    .slider-row input[type="range"] { width: 100%; min-height: 34px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .log-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem;
+      background: #17261f; color: #e8efe9; border-radius: 12px; padding: 12px;
+      max-height: 170px; overflow-y: auto;
+    }
+    .muted { color: var(--muted); font-size: 0.84rem; margin: 0; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="card top-nav">
+      <div>
+        <p class="eyebrow">ETXEAK #113 · AUDIO REVIEW SLICE</p>
+        <h1>Basque Soundscape &amp; A/B Music Lab</h1>
+        <p class="muted">Autoplay-safe Web Audio slice: starts only on gesture, leaves room for silence, persists settings, and prevents fast-forward cue stacking.</p>
+      </div>
+      <nav class="nav-links" aria-label="Review navigation">
+        <a href="./index.html">← Review Hub</a>
+        <a href="./direction-a-map-first.html">Direction A (Map-First)</a>
+        <a href="./direction-b-household-first.html">Direction B (Household-First)</a>
+      </nav>
+    </header>
+
+    <section class="card" aria-label="Audio status and persistent mixer">
+      <div class="top-nav" style="margin-bottom: 12px;">
+        <div>
+          <span id="gesture-pill" class="pill is-warn">🔇 Waiting for user gesture (autoplay-safe)</span>
+          <span id="scene-pill" class="pill">Spring · Valley</span>
+        </div>
+        <div class="btn-row">
+          <button id="btn-unlock" class="primary" type="button">Enable Soundscape</button>
+          <button id="btn-mute" type="button" aria-pressed="false">Mute</button>
+          <button id="btn-pause-music" type="button" aria-pressed="false">Pause Music</button>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <label class="slider-row"><span>Master</span><input id="vol-master" type="range" min="0" max="100" value="72" /><span id="val-master">72%</span></label>
+        <label class="slider-row"><span>Music</span><input id="vol-music" type="range" min="0" max="100" value="55" /><span id="val-music">55%</span></label>
+        <label class="slider-row"><span>Ambience</span><input id="vol-ambience" type="range" min="0" max="100" value="48" /><span id="val-ambience">48%</span></label>
+        <label class="slider-row"><span>Event Cues</span><input id="vol-sfx" type="range" min="0" max="100" value="70" /><span id="val-sfx">70%</span></label>
+      </div>
+
+      <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+        <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 0.85rem; font-weight: 650;">
+          <input id="chk-ui-clicks" type="checkbox" style="width: 20px; height: 20px;" />
+          Optional UI click ticks (default OFF)
+        </label>
+        <span class="muted">Saved to <code>localStorage</code> (<code>etxeak_proto_audio_v1</code>) — reload page to verify persistence.</span>
+      </div>
+    </section>
+
+    <section class="card" aria-label="A/B Basque music samples">
+      <p class="eyebrow">MUSIC DIRECTIONS (2 ORIGINAL BASQUE-INSPIRED SAMPLES)</p>
+      <h2>A/B Listening Comparison</h2>
+      <p class="muted" style="margin-bottom: 12px;">Both tracks are 100% original procedural acoustic synthesis authored in-repo (CC0 / project-owned, ~882 KB each) with deliberate 3–4s valley silence between phrases.</p>
+      <div class="grid-2">
+        <article class="track-card">
+          <div>
+            <strong>Sample A · Urumea Dawn (Txistu &amp; Strings)</strong>
+            <p class="muted">Basque Dorian breathy wooden txistu phrase + plucked acoustic fifths + gentle danbolin pulse. Crisp pastoral identity.</p>
+          </div>
+          <audio id="player-a" controls preload="metadata" src="./audio/sample-a-urumea-dawn.wav"></audio>
+          <button id="btn-use-a" type="button">Use Sample A in Soundscape</button>
+        </article>
+        <article class="track-card">
+          <div>
+            <strong>Sample B · Kosta eta Sua (Coastal Hearth)</strong>
+            <p class="muted">Slow wooden harp arpeggios + soft low alboka-style fifth swell + warm coastal air. Ultra-calm long-session backdrop.</p>
+          </div>
+          <audio id="player-b" controls preload="metadata" src="./audio/sample-b-kosta-sua.wav"></audio>
+          <button id="btn-use-b" type="button">Use Sample B in Soundscape</button>
+        </article>
+      </div>
+      <div style="margin-top: 10px;">
+        <button id="btn-use-off" type="button">Ambience &amp; Cues Only (Music Off)</button>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Seasonal ambience and event cues">
+      <div class="grid-2">
+        <div>
+          <p class="eyebrow">SEASONAL &amp; PLACE AMBIENCE</p>
+          <h3>Test Valley &amp; Coast Scenes</h3>
+          <div class="btn-row" style="margin-bottom: 8px;">
+            <button type="button" data-season="Spring">Spring (Breeze + Birds)</button>
+            <button type="button" data-season="Summer">Summer (Warm Meadow)</button>
+            <button type="button" data-season="Autumn">Autumn (Hearth + Leaves)</button>
+            <button type="button" data-season="Winter">Winter (Cold Wind)</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" data-place="valley">Inland Valley (Urumea)</button>
+            <button type="button" data-place="coast">Bay of Biscay Coast (Getaria)</button>
+          </div>
+        </div>
+        <div>
+          <p class="eyebrow">MEANINGFUL EVENT CUES</p>
+          <h3>Playable Cues &amp; Anti-Stacking Tests</h3>
+          <div class="btn-row" style="margin-bottom: 8px;">
+            <button id="cue-build" type="button">Construction Complete</button>
+            <button id="cue-family" type="button">Household Event (Birth)</button>
+            <button id="cue-succession" type="button">Succession Needed</button>
+            <button id="cue-warn" type="button">Urgent Warning (Visual + Cue)</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-fast-forward" type="button">Simulate 5x Fast-Forward Burst</button>
+            <button id="btn-bg-test" type="button">Simulate Background → Foreground</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Soundscape diagnostics">
+      <div class="top-nav" style="margin-bottom: 8px;">
+        <h3>Verification Log &amp; Visual Fallback</h3>
+        <span id="visual-alert-pill" class="pill" aria-live="polite">Visual alerts remain clear even when muted</span>
+      </div>
+      <div id="audio-log" class="log-box" aria-live="polite">Waiting for user gesture…</div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { EtxeakSoundscape } from "./audio-engine.js";
+
+    const sound = new EtxeakSoundscape({ baseUrl: "." });
+    const logEl = document.getElementById("audio-log");
+    const gesturePill = document.getElementById("gesture-pill");
+    const scenePill = document.getElementById("scene-pill");
+    const visualAlert = document.getElementById("visual-alert-pill");
+
+    function appendLog(msg) {
+      const ts = new Date().toLocaleTimeString();
+      logEl.textContent = `[${ts}] ${msg}\n` + logEl.textContent;
+    }
+
+    function syncUi(snap) {
+      const p = snap.prefs;
+      document.getElementById("vol-master").value = Math.round(p.master * 100);
+      document.getElementById("val-master").textContent = `${Math.round(p.master * 100)}%`;
+      document.getElementById("vol-music").value = Math.round(p.music * 100);
+      document.getElementById("val-music").textContent = `${Math.round(p.music * 100)}%`;
+      document.getElementById("vol-ambience").value = Math.round(p.ambience * 100);
+      document.getElementById("val-ambience").textContent = `${Math.round(p.ambience * 100)}%`;
+      document.getElementById("vol-sfx").value = Math.round(p.sfx * 100);
+      document.getElementById("val-sfx").textContent = `${Math.round(p.sfx * 100)}%`;
+      document.getElementById("chk-ui-clicks").checked = p.uiClicks;
+
+      const muteBtn = document.getElementById("btn-mute");
+      muteBtn.textContent = p.muted ? "Unmute (Muted)" : "Mute";
+      muteBtn.setAttribute("aria-pressed", String(p.muted));
+      muteBtn.classList.toggle("is-active", p.muted);
+
+      const pauseBtn = document.getElementById("btn-pause-music");
+      pauseBtn.textContent = p.musicPaused ? "Resume Music" : "Pause Music";
+      pauseBtn.setAttribute("aria-pressed", String(p.musicPaused));
+
+      document.getElementById("btn-use-a").classList.toggle("is-active", p.selectedTrack === "a");
+      document.getElementById("btn-use-b").classList.toggle("is-active", p.selectedTrack === "b");
+      document.getElementById("btn-use-off").classList.toggle("is-active", p.selectedTrack === "off");
+
+      document.querySelectorAll("[data-season]").forEach((b) => b.classList.toggle("is-active", b.dataset.season === snap.season));
+      document.querySelectorAll("[data-place]").forEach((b) => b.classList.toggle("is-active", b.dataset.place === snap.place));
+      scenePill.textContent = `${snap.season} · ${snap.place === "coast" ? "Bay Coast" : "Inland Valley"}`;
+
+      if (snap.unlocked) {
+        gesturePill.className = p.muted ? "pill is-warn" : "pill is-ok";
+        gesturePill.textContent = p.muted
+          ? `🔇 Muted (Context ${snap.contextState} · track starts: ${snap.stats.trackStarts})`
+          : `🔊 Active (${snap.contextState} · track ${p.selectedTrack.toUpperCase()} · starts: ${snap.stats.trackStarts})`;
+      } else {
+        gesturePill.className = "pill is-warn";
+        gesturePill.textContent = "🔇 Waiting for user gesture (autoplay-safe)";
+      }
+    }
+
+    sound.subscribe(syncUi);
+    syncUi(sound.getSnapshot());
+
+    async function ensureUnlocked() {
+      const ok = await sound.unlockFromGesture();
+      if (ok) appendLog("AudioContext unlocked by user gesture.");
+      return ok;
+    }
+
+    document.getElementById("btn-unlock").addEventListener("click", ensureUnlocked);
+    document.getElementById("btn-mute").addEventListener("click", async () => {
+      await ensureUnlocked();
+      const m = sound.toggleMute();
+      appendLog(m ? "Muted all audio (persisted)." : "Unmuted audio (persisted).");
+    });
+    document.getElementById("btn-pause-music").addEventListener("click", async () => {
+      await ensureUnlocked();
+      sound.updatePrefs({ musicPaused: !sound.prefs.musicPaused });
+      appendLog(sound.prefs.musicPaused ? "Music paused; ambience & cues remain active." : "Music resumed from current position.");
+    });
+
+    for (const [id, key] of [["vol-master", "master"], ["vol-music", "music"], ["vol-ambience", "ambience"], ["vol-sfx", "sfx"]]) {
+      document.getElementById(id).addEventListener("input", async (e) => {
+        await ensureUnlocked();
+        sound.updatePrefs({ [key]: Number(e.target.value) / 100 });
+      });
+    }
+    document.getElementById("chk-ui-clicks").addEventListener("change", async (e) => {
+      await ensureUnlocked();
+      sound.updatePrefs({ uiClicks: e.target.checked });
+      if (e.target.checked) sound.playCue("ui_click");
+    });
+
+    document.getElementById("btn-use-a").addEventListener("click", async () => {
+      await ensureUnlocked();
+      sound.updatePrefs({ selectedTrack: "a", musicPaused: false });
+      appendLog("Selected Direction A: Urumea Dawn (Txistu & Strings).");
+    });
+    document.getElementById("btn-use-b").addEventListener("click", async () => {
+      await ensureUnlocked();
+      sound.updatePrefs({ selectedTrack: "b", musicPaused: false });
+      appendLog("Selected Direction B: Kosta eta Sua (Coastal Hearth).");
+    });
+    document.getElementById("btn-use-off").addEventListener("click", async () => {
+      await ensureUnlocked();
+      sound.updatePrefs({ selectedTrack: "off" });
+      appendLog("Music turned Off; keeping seasonal ambience & event cues.");
+    });
+
+    document.querySelectorAll("[data-season]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await ensureUnlocked();
+        sound.setScene({ season: btn.dataset.season });
+        appendLog(`Season changed to ${btn.dataset.season} (ambience crossfaded; music track NOT restarted).`);
+      });
+    });
+    document.querySelectorAll("[data-place]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await ensureUnlocked();
+        sound.setScene({ place: btn.dataset.place });
+        appendLog(`Place changed to ${btn.dataset.place}.`);
+      });
+    });
+
+    async function fireCue(type, label) {
+      await ensureUnlocked();
+      const res = sound.playCue(type);
+      if (type === "urgent_warning") {
+        visualAlert.className = "pill is-warn";
+        visualAlert.textContent = "⚠ Urgent visual warning: Castilian column approaching (readable without sound)";
+      }
+      appendLog(`${label}: ${res.played ? "played" : `skipped (${res.reason})`}`);
+    }
+
+    document.getElementById("cue-build").addEventListener("click", () => fireCue("construction_complete", "Construction Complete"));
+    document.getElementById("cue-family").addEventListener("click", () => fireCue("household_event", "Household Event"));
+    document.getElementById("cue-succession").addEventListener("click", () => fireCue("succession_warning", "Succession Warning"));
+    document.getElementById("cue-warn").addEventListener("click", () => fireCue("urgent_warning", "Urgent Warning"));
+
+    document.getElementById("btn-fast-forward").addEventListener("click", async () => {
+      await ensureUnlocked();
+      const seasons = ["Spring", "Summer", "Autumn", "Winter", "Spring"];
+      let played = 0;
+      let coalesced = 0;
+      for (const s of seasons) {
+        sound.setScene({ season: s });
+        const r = sound.playCue("urgent_warning");
+        if (r.played) played += 1;
+        else coalesced += 1;
+      }
+      appendLog(`5x Fast-Forward Burst: played=${played}, coalesced=${coalesced}, stackedVoices=${sound.stats.stackedVoices}, trackStarts=${sound.stats.trackStarts}.`);
+    });
+
+    document.getElementById("btn-bg-test").addEventListener("click", async () => {
+      await ensureUnlocked();
+      sound.enterBackground();
+      appendLog("Simulated Background: AudioContext suspended & music paused.");
+      setTimeout(() => {
+        sound.exitBackground();
+        appendLog("Simulated Foreground return: resumed cleanly without restarting music or replaying queued cues.");
+      }, 450);
+    });
+
+    window.__etxeakSoundLab = sound;
+  </script>
+</body>
+</html>
