@@ -132,24 +132,33 @@ export function generateInitialFinds(scenario) {
   const grid = buildFindGridCandidates(rngHolder);
   const chosen = [];
   const homeCenter = Array.isArray(scenario?.center) ? scenario.center : null;
+  const gridEntries = grid.map((candidate) => ({
+    coords: candidate.coords,
+    land: candidate.land,
+    homeDist: homeCenter ? haversineKm(candidate.coords, homeCenter) : Infinity,
+    minPeerDist: Infinity
+  }));
 
   for (const type of FIND_TYPE_ORDER) {
     const spec = FIND_TYPES[type];
+    const typed = [];
+    for (const entry of gridEntries) {
+      const weight = scoreFindTerrain(type, entry.land);
+      if (weight > 0) {
+        typed.push({ entry, weight });
+      }
+    }
+
     for (let slot = 0; slot < FINDS_PER_TYPE; slot += 1) {
-      const collectPool = (minHomeKm, minPeerKm) =>
-        grid
-          .map((candidate) => {
-            const weight = scoreFindTerrain(type, candidate.land);
-            if (weight <= 0) return null;
-            if (homeCenter && haversineKm(candidate.coords, homeCenter) < minHomeKm) {
-              return null;
-            }
-            if (chosen.some((existing) => haversineKm(candidate.coords, existing.coords) < minPeerKm)) {
-              return null;
-            }
-            return { ...candidate, weight };
-          })
-          .filter(Boolean);
+      const collectPool = (minHomeKm, minPeerKm) => {
+        const pool = [];
+        for (const item of typed) {
+          if (homeCenter && item.entry.homeDist < minHomeKm) continue;
+          if (item.entry.minPeerDist < minPeerKm) continue;
+          pool.push({ coords: item.entry.coords, land: item.entry.land, weight: item.weight });
+        }
+        return pool;
+      };
 
       let pool = collectPool(1.9, 2.2);
       if (pool.length === 0) pool = collectPool(1.6, 1.4);
@@ -171,6 +180,13 @@ export function generateInitialFinds(scenario) {
         collectedYear: null,
         collectedSeason: null
       });
+
+      for (const entry of gridEntries) {
+        const peerDist = haversineKm(entry.coords, picked.coords);
+        if (peerDist < entry.minPeerDist) {
+          entry.minPeerDist = peerDist;
+        }
+      }
     }
   }
 

@@ -100,22 +100,33 @@ export function isPortChartered(state, portAsset = null, { isRoadConnected = nul
 
 export function getUnifiedWorkResidences(state, residence) {
   if (!residence) return [];
-  const all = (state?.residences ?? []).filter((entry) => entry && entry.opened !== false);
-  const byId = new Map([[residence.id, residence]]);
+  if (!isFeatureUnlocked(state, "herri")) {
+    return [residence];
+  }
 
-  if (isFeatureUnlocked(state, "herri")) {
-    const herriak = all.filter(
-      (entry) =>
-        getResidenceTier(entry) === "herri" &&
-        haversineDistanceKm(entry.coords, residence.coords) <= (entry.influenceRadiusKm ?? HERRI_RADIUS_KM)
-    );
-    for (const herri of herriak) {
-      byId.set(herri.id, herri);
-      const radiusKm = herri.influenceRadiusKm ?? HERRI_RADIUS_KM;
-      for (const member of all) {
-        if (haversineDistanceKm(herri.coords, member.coords) <= radiusKm) {
-          byId.set(member.id, member);
-        }
+  const all = state?.residences ?? [];
+  const herriak = [];
+  for (const entry of all) {
+    if (
+      entry &&
+      entry.opened !== false &&
+      getResidenceTier(entry) === "herri" &&
+      haversineDistanceKm(entry.coords, residence.coords) <= (entry.influenceRadiusKm ?? HERRI_RADIUS_KM)
+    ) {
+      herriak.push(entry);
+    }
+  }
+  if (herriak.length === 0) {
+    return [residence];
+  }
+
+  const byId = new Map([[residence.id, residence]]);
+  for (const herri of herriak) {
+    byId.set(herri.id, herri);
+    const radiusKm = herri.influenceRadiusKm ?? HERRI_RADIUS_KM;
+    for (const member of all) {
+      if (member && member.opened !== false && haversineDistanceKm(herri.coords, member.coords) <= radiusKm) {
+        byId.set(member.id, member);
       }
     }
   }

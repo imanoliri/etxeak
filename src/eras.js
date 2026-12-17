@@ -76,13 +76,11 @@ export const FEATURE_MIN_ERA = Object.freeze({
 
 export function getEraForYear(year = 1100) {
   const numericYear = Number.isFinite(year) ? year : 1100;
-  let current = ERAS[0];
-  for (const era of ERAS) {
-    if (numericYear >= era.minYear) {
-      current = era;
-    }
-  }
-  return current;
+  if (numericYear < 1140) return ERAS[0];
+  if (numericYear < 1200) return ERAS[1];
+  if (numericYear < 1260) return ERAS[2];
+  if (numericYear < 1350) return ERAS[3];
+  return ERAS[4];
 }
 
 export function getEraInfo(stateOrYear = 1100) {

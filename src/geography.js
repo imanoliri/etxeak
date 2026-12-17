@@ -251,15 +251,17 @@ export function getMonumentSiteAt(coords) {
   );
 }
 
+const EARTH_KM = 6371;
+
 export function haversineKm([lat1, lon1], [lat2, lon2]) {
-  const rad = (degrees) => (degrees * Math.PI) / 180;
-  const earthKm = 6371;
-  const dLat = rad(lat2 - lat1);
-  const dLon = rad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return earthKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const lat1Rad = (lat1 * Math.PI) / 180;
+  const lat2Rad = (lat2 * Math.PI) / 180;
+  const sLat = Math.sin(dLat * 0.5);
+  const sLon = Math.sin(dLon * 0.5);
+  const a = sLat * sLat + Math.cos(lat1Rad) * Math.cos(lat2Rad) * (sLon * sLon);
+  return EARTH_KM * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function insideBounds([lat, lon]) {
@@ -267,9 +269,16 @@ function insideBounds([lat, lon]) {
 }
 
 function nearestZone(coords) {
-  return GEOGRAPHY_ZONES
-    .map((zone) => ({ zone, distanceKm: haversineKm(coords, zone.center) }))
-    .sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  let best = null;
+  let bestDist = Infinity;
+  for (const zone of GEOGRAPHY_ZONES) {
+    const distanceKm = haversineKm(coords, zone.center);
+    if (best === null || distanceKm < bestDist) {
+      best = { zone, distanceKm };
+      bestDist = distanceKm;
+    }
+  }
+  return best;
 }
 
 export function getGeographyAt(coords, year = 1100) {
