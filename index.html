@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#17261f" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>Etxeak — MVP-0</title>
+  <title>Etxeak — Four Historical Eras</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -14,124 +14,185 @@
 </head>
 <body>
   <main class="game-shell">
-    <section class="map-stage" aria-label="Etxeak MVP-0 map">
-      <div id="map"></div>
+    <section class="map-stage" aria-label="Etxeak topographic map">
+      <div id="map" tabindex="0" aria-label="Basque valley topographic map (Arrow keys pan, +/- zoom)"></div>
+      <aside id="minimap-widget" class="minimap-widget is-hidden" aria-label="Region minimap">
+        <button id="minimap-toggle" class="minimap-toggle" type="button" aria-expanded="true" title="Toggle minimap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Zm6-2.5v13.5m6-11V20"/></svg>
+          <span>Map</span>
+        </button>
+        <div id="minimap-body" class="minimap-body">
+          <div class="minimap-head">
+            <span id="minimap-caption" class="minimap-caption">Valley overview</span>
+            <button id="minimap-collapse" class="minimap-collapse-btn" type="button" aria-label="Collapse minimap" title="Collapse minimap">−</button>
+          </div>
+          <div id="minimap-canvas" class="minimap-canvas" role="button" tabindex="0" aria-label="Click minimap to pan camera"></div>
+        </div>
+      </aside>
     </section>
 
-    <header class="game-header">
-      <div class="title-block">
-        <p class="eyebrow">ETXEAK · MVP-0</p>
-        <h1 id="game-title">One House</h1>
-      </div>
-    </header>
-
     <div class="top-hud-stack">
-      <div id="time-block" class="time-block is-hidden">
-        <div id="season-dial-wrap" class="season-dial-wrap is-hidden" aria-label="Season progress dial">
-          <svg id="season-dial" class="season-dial" viewBox="0 0 120 64" role="img" aria-label="Spring · 1100">
-            <defs>
-              <clipPath id="season-window-clip">
-                <path d="M 10 58 A 50 50 0 0 1 110 58 Z" />
-              </clipPath>
-            </defs>
-            <path class="season-dial-backdrop" d="M 8 58 A 52 52 0 0 1 112 58 Z" />
-            <g clip-path="url(#season-window-clip)">
-              <g id="season-dial-wheel" transform="rotate(0 60 88)">
-                <path class="season-wedge is-spring" d="M 60 88 L 60 10 A 78 78 0 0 1 138 88 Z" />
-                <path class="season-wedge is-summer" d="M 60 88 L 138 88 A 78 78 0 0 1 60 166 Z" />
-                <path class="season-wedge is-autumn" d="M 60 88 L 60 166 A 78 78 0 0 1 -18 88 Z" />
-                <path class="season-wedge is-winter" d="M 60 88 L -18 88 A 78 78 0 0 1 60 10 Z" />
-                <line class="season-divider" x1="60" y1="10" x2="60" y2="166" />
-                <line class="season-divider" x1="-18" y1="88" x2="138" y2="88" />
-                <!-- Spring sprout -->
-                <g class="season-emblem" transform="translate(96.77, 51.23) rotate(45)">
-                  <path d="M0 7V-2M0 2c0-4 4-6 6-6 0 4-3 6-6 6ZM0 0c0-3-3-5-5-5 0 3 2 5 5 5Z" />
-                </g>
-                <!-- Summer sun -->
-                <g class="season-emblem" transform="translate(96.77, 124.77) rotate(135)">
-                  <circle cx="0" cy="0" r="3.4" />
-                  <path d="M0-7v1.8M0 5.2V7M-7 0h1.8M5.2 0H7M-4.9-4.9l1.3 1.3M3.6 3.6l1.3 1.3M4.9-4.9L3.6-3.6M-3.6 3.6l-1.3 1.3" />
-                </g>
-                <!-- Autumn leaf -->
-                <g class="season-emblem" transform="translate(23.23, 124.77) rotate(225)">
-                  <path d="M0 7V-1M0 3c-4 0-6-3-5-7 4 0 6 3 5 7ZM0 1c3-1 5-3 5-6-3 0-5 2-5 6Z" />
-                </g>
-                <!-- Winter snowflake -->
-                <g class="season-emblem" transform="translate(23.23, 51.23) rotate(315)">
-                  <path d="M0-6.5v13M-5.6-3.2l11.2 6.4M5.6-3.2L-5.6 3.2" />
+      <header id="hud-header-bar" class="hud-header-bar is-hidden">
+        <div class="hud-brand-cluster">
+          <span id="hud-crest" class="hud-crest" aria-hidden="true"></span>
+          <div class="title-block">
+            <p class="eyebrow">ETXEAK · FOUR ERAS</p>
+            <h1 id="game-title">One House</h1>
+          </div>
+        </div>
+
+        <div id="time-block" class="time-block is-hidden">
+          <div id="season-dial-wrap" class="season-dial-wrap is-hidden" aria-label="Season progress dial">
+            <svg id="season-dial" class="season-dial" viewBox="0 0 120 64" role="img" aria-label="Spring · 1100">
+              <defs>
+                <clipPath id="season-window-clip">
+                  <path d="M 10 58 A 50 50 0 0 1 110 58 Z" />
+                </clipPath>
+              </defs>
+              <path class="season-dial-backdrop" d="M 8 58 A 52 52 0 0 1 112 58 Z" />
+              <g clip-path="url(#season-window-clip)">
+                <g id="season-dial-wheel" transform="rotate(0 60 88)">
+                  <path class="season-wedge is-spring" d="M 60 88 L 60 10 A 78 78 0 0 1 138 88 Z" />
+                  <path class="season-wedge is-summer" d="M 60 88 L 138 88 A 78 78 0 0 1 60 166 Z" />
+                  <path class="season-wedge is-autumn" d="M 60 88 L 60 166 A 78 78 0 0 1 -18 88 Z" />
+                  <path class="season-wedge is-winter" d="M 60 88 L -18 88 A 78 78 0 0 1 60 10 Z" />
+                  <line class="season-divider" x1="60" y1="10" x2="60" y2="166" />
+                  <line class="season-divider" x1="-18" y1="88" x2="138" y2="88" />
+                  <g class="season-emblem" transform="translate(96.77, 51.23) rotate(45)">
+                    <path d="M0 7V-2M0 2c0-4 4-6 6-6 0 4-3 6-6 6ZM0 0c0-3-3-5-5-5 0 3 2 5 5 5Z" />
+                  </g>
+                  <g class="season-emblem" transform="translate(96.77, 124.77) rotate(135)">
+                    <circle cx="0" cy="0" r="3.4" />
+                    <path d="M0-7v1.8M0 5.2V7M-7 0h1.8M5.2 0H7M-4.9-4.9l1.3 1.3M3.6 3.6l1.3 1.3M4.9-4.9L3.6-3.6M-3.6 3.6l-1.3 1.3" />
+                  </g>
+                  <g class="season-emblem" transform="translate(23.23, 124.77) rotate(225)">
+                    <path d="M0 7V-1M0 3c-4 0-6-3-5-7 4 0 6 3 5 7ZM0 1c3-1 5-3 5-6-3 0-5 2-5 6Z" />
+                  </g>
+                  <g class="season-emblem" transform="translate(23.23, 51.23) rotate(315)">
+                    <path d="M0-6.5v13M-5.6-3.2l11.2 6.4M5.6-3.2L-5.6 3.2" />
+                  </g>
                 </g>
               </g>
-            </g>
-            <path class="season-dial-rim" d="M 10 58 A 50 50 0 0 1 110 58" />
-            <polygon class="season-dial-marker" points="60,12 56,5 64,5" />
-          </svg>
-          <button id="date-chip" class="chip" type="button" disabled>Spring · 1100</button>
-          <button id="next-season-button" class="next-season-arrow" type="button" aria-label="Next season" title="Next season" data-tooltip="Next season">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7" /></svg>
-          </button>
+              <path class="season-dial-rim" d="M 10 58 A 50 50 0 0 1 110 58" />
+              <polygon class="season-dial-marker" points="60,12 56,5 64,5" />
+            </svg>
+            <button id="date-chip" class="chip" type="button" title="Inspect Era 0-4 Roadmap and progress">Spring · 1100 · Era 0</button>
+            <button id="next-season-button" class="next-season-arrow" type="button" aria-label="Next season" title="Next season" data-tooltip="Next season">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7" /></svg>
+            </button>
+          </div>
+          <div id="season-clock" class="season-clock is-hidden" aria-label="Season timer">
+            <button id="timer-toggle" class="timer-toggle" type="button" aria-pressed="false">Pause</button>
+            <label class="timer-delay">
+              <span>Every</span>
+              <input id="timer-seconds" type="number" min="1" max="300" step="1" value="7" inputmode="numeric" aria-label="Seconds per season" />
+              <span>s</span>
+            </label>
+            <span id="timer-countdown" class="timer-countdown" aria-live="off">7.0s</span>
+          </div>
         </div>
-        <div id="season-clock" class="season-clock is-hidden" aria-label="Season timer">
-          <button id="timer-toggle" class="timer-toggle" type="button" aria-pressed="false">Pause</button>
-          <label class="timer-delay">
-            <span>Every</span>
-            <input id="timer-seconds" type="number" min="1" max="300" step="1" value="7" inputmode="numeric" aria-label="Seconds per season" />
-            <span>s</span>
-          </label>
-          <span id="timer-countdown" class="timer-countdown" aria-live="off">7.0s</span>
+
+        <div class="hud-utility-cluster">
+          <button id="hud-clock-help" class="help-info-btn is-inline-compact" type="button" data-help-topic="season-clock" aria-label="Help: Season and Era Clock">ⓘ</button>
+          <button id="audio-button" class="hud-util-btn" type="button" aria-label="Soundscape and audio controls" aria-expanded="false" title="Soundscape &amp; music controls (M mutes)">🔊</button>
+          <button id="guide-button" class="hud-util-btn" type="button" aria-label="Open In-Game Guide" title="In-Game Guide (G)">Guide</button>
+          <button id="shortcuts-button" class="hud-util-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard Shortcuts (? or F1)">?</button>
         </div>
-      </div>
+      </header>
 
       <section id="resource-bar" class="resource-bar is-hidden" aria-label="Family resources"></section>
-      <button id="heir-warning-banner" class="heir-warning-banner is-hidden" type="button" aria-label="Upcoming heirs"></button>
-      <section id="season-feedback" class="season-feedback is-hidden" aria-label="Last season results" aria-live="polite"></section>
-      <section id="proposal-banner" class="proposal-banner is-hidden" aria-label="Household proposals" aria-live="polite"></section>
-      <section id="invasion-banner" class="proposal-banner is-invasion-active is-hidden" aria-label="Incoming invasion" aria-live="polite"></section>
+
+      <section id="urgent-rail" class="urgent-rail is-hidden" aria-label="Urgent alerts">
+        <button id="urgent-summary-toggle" class="urgent-summary-toggle is-hidden" type="button" aria-expanded="false"></button>
+        <div id="urgent-cards" class="urgent-cards">
+          <section id="invasion-banner" class="proposal-banner is-invasion-active is-hidden" aria-label="Incoming invasion" aria-live="polite"></section>
+          <div id="food-warning-banner" class="urgent-card is-high is-hidden" role="status" aria-live="polite"></div>
+          <div id="succession-warning-banner" class="urgent-card is-high is-hidden" role="status" aria-live="polite"></div>
+          <button id="heir-warning-banner" class="heir-warning-banner is-hidden" type="button" aria-label="Upcoming heirs"></button>
+          <section id="proposal-banner" class="proposal-banner is-hidden" aria-label="Household proposals" aria-live="polite"></section>
+        </div>
+      </section>
 
       <div id="placement-banner" class="placement-banner is-hidden">
         <span id="placement-text">Choose a location on the map.</span>
-        <button id="reselect-road-start" class="is-hidden" type="button">Reselect start</button>
-        <button id="cancel-placement" type="button">Cancel</button>
+        <div class="placement-actions">
+          <button id="toggle-chain-placement" type="button" aria-pressed="false">Chain: OFF</button>
+          <button id="reselect-road-start" class="is-hidden" type="button">Reselect start</button>
+          <button type="button" class="help-info-btn is-inline-compact" data-help-topic="two-point-roads" aria-label="Help: Two-Point Roads">ⓘ</button>
+          <button id="cancel-placement" type="button">Cancel</button>
+        </div>
       </div>
     </div>
 
-    <nav id="action-dock" class="action-dock is-hidden" aria-label="Game actions">
-      <button id="family-button" type="button">Family</button>
-      <button id="build-button" type="button">Build</button>
-      <button id="voyages-button" class="is-hidden" type="button">Voyages</button>
-      <button id="commerce-button" class="commerce-action" type="button" aria-label="Commerce" title="Commerce" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13m0 0-3-3m3 3-3 3M20 17H7m0 0 3-3m-3 3 3 3"/></svg>
-      </button>
-      <button id="chronicle-button" class="chronicle-action" type="button" aria-label="Chronicle and life timeline" title="Chronicle &amp; Life Timeline">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v18H6.5A2.5 2.5 0 0 1 4 18.5Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v18h5.5a2.5 2.5 0 0 0 2.5-2.5Z"/></svg>
-        <span class="dock-label">Chronicle</span>
-      </button>
-      <button id="save-button" type="button">Save</button>
-      <button id="slaughter-button" class="is-hidden" type="button">Slaughter</button>
-    </nav>
+    <div class="bottom-hud-area">
+      <section id="season-feedback" class="season-feedback is-hidden" aria-label="Last season results" aria-live="polite"></section>
+
+      <nav id="action-dock" class="action-dock is-hidden" aria-label="Game actions">
+        <button id="family-button" type="button">
+          <span class="dock-text">Family</span>
+          <span class="kbd-badge is-desktop-hint" data-kbd-for="openFamily">F</span>
+          <span id="family-alert-pip" class="dock-badge-pip is-hidden" aria-hidden="true">0</span>
+        </button>
+        <button id="build-button" type="button">
+          <span class="dock-text">Build</span>
+          <span class="kbd-badge is-desktop-hint" data-kbd-for="openBuild">B</span>
+        </button>
+        <button id="road-button" type="button">
+          <span class="dock-text">Road</span>
+          <span class="kbd-badge is-desktop-hint" data-kbd-for="startRoad">R</span>
+        </button>
+        <button id="commerce-button" class="commerce-action" type="button" aria-label="Commerce and trade" title="Commerce &amp; Trade" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13m0 0-3-3m3 3-3 3M20 17H7m0 0 3-3m-3 3 3 3"/></svg>
+          <span class="dock-label">Trade</span>
+          <span class="kbd-badge is-desktop-hint" data-kbd-for="toggleTrade">T</span>
+        </button>
+        <button id="voyages-button" type="button">
+          <span id="voyages-dock-label" class="dock-text">Eras · Sea</span>
+          <span class="kbd-badge is-desktop-hint" data-kbd-for="openVoyages">V</span>
+        </button>
+        <button id="chronicle-button" class="chronicle-action" type="button" aria-label="Chronicle and life timeline" title="Chronicle &amp; Life Timeline">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v18H6.5A2.5 2.5 0 0 1 4 18.5Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v18h5.5a2.5 2.5 0 0 0 2.5-2.5Z"/></svg>
+          <span class="dock-label">Chronicle</span>
+          <span class="kbd-badge is-desktop-hint" data-kbd-for="openChronicle">C</span>
+        </button>
+        <button id="save-button" type="button">
+          <span class="dock-text">Save</span>
+          <span class="kbd-badge is-desktop-hint" data-kbd-for="openSave">S</span>
+        </button>
+        <button id="slaughter-button" class="is-hidden" type="button">Slaughter</button>
+      </nav>
+    </div>
     <input id="load-save-input" type="file" accept=".json,application/json" class="is-hidden" aria-label="Load Etxeak save file" />
 
     <aside id="side-panel" class="side-panel is-hidden" aria-live="polite">
       <div class="panel-head">
-        <div>
-          <p id="panel-kicker" class="eyebrow">FAMILY</p>
-          <h2 id="panel-title">Household</h2>
+        <div class="panel-head-title-wrap">
+          <div>
+            <p id="panel-kicker" class="eyebrow">FAMILY</p>
+            <h2 id="panel-title">Household</h2>
+          </div>
+          <button id="panel-help-button" class="help-info-btn" type="button" data-help-topic="auto-jobs" aria-label="Contextual help">ⓘ</button>
         </div>
         <button id="close-panel" class="icon-button" type="button" aria-label="Close panel">×</button>
       </div>
-      <div id="panel-content" class="panel-content"></div>
+      <div id="panel-content" class="panel-content" data-help-scroll-container></div>
     </aside>
+
+    <div id="audio-popover" class="audio-popover is-hidden" role="dialog" aria-label="Soundscape settings"></div>
 
     <section id="setup-overlay" class="setup-overlay" aria-labelledby="setup-title">
       <div class="setup-card">
-        <p class="eyebrow">MVP-0 · ONE HOUSE</p>
+        <p class="eyebrow">ETXEAK · FOUR HISTORICAL ERAS (1100–1600+)</p>
         <h2 id="setup-title">Choose your starting family</h2>
         <p class="setup-intro">
-          Choose a starting Basque house. Neighboring families live and grow deterministically alongside yours on the same map, and you can trade or arrange marriages with them.
+          Guide one Basque house from <strong>Era 0 (1100)</strong> across <strong>Iron &amp; Tools (1140)</strong>, <strong>Herriak &amp; Ports (1200)</strong>, <strong>Chartered Hiriak &amp; Defense (1260)</strong>, and <strong>Oceanic Voyages (1350+)</strong>. Neighboring families evolve alongside you for trade and marriage.
         </p>
         <div id="scenario-list" class="scenario-list"></div>
         <div class="setup-save-row">
           <button id="setup-resume-button" class="primary is-hidden" type="button">Resume saved game</button>
           <button id="setup-load-save-button" type="button">Load save</button>
+          <button id="setup-guide-button" type="button">How Etxeak Works (Guide)</button>
+          <button id="setup-audio-button" type="button">Soundscape 🔊</button>
         </div>
         <p id="setup-autosave-note" class="muted is-hidden"></p>
         <p class="prototype-note">

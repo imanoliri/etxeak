@@ -1,4 +1,4 @@
-const CACHE_NAME = 'etxeak-pwa-v1';
+const CACHE_NAME = 'etxeak-pwa-v6';
 const SHELL_ASSETS = [
   './',
   './index.html',

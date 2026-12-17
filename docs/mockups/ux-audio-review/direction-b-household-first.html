@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Etxeak Prototype · Direction B: Household-First</title>
+  <link rel="icon" type="image/svg+xml" href="../../../icon.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="../../../styles.css" />
+  <style>
+    :root {
+      --b-bg: #ece8dc;
+      --b-card: #f8f6ef;
+      --b-ink: #17261f;
+      --b-accent: #1f5b4c;
+      --b-border: rgba(23, 38, 31, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: var(--b-bg); color: var(--b-ink); }
+    .dirb-shell {
+      display: grid;
+      grid-template-rows: auto auto auto 1fr;
+      width: 100vw; height: 100dvh; overflow: hidden;
+    }
+    .dirb-review-strip {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      background: #17261f; color: #f8f6ef; padding: 4px 10px; font-size: 0.72rem;
+    }
+    .dirb-review-strip select, .dirb-review-strip a, .dirb-review-strip button {
+      min-height: 32px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.24);
+      background: rgba(255,255,255,0.12); color: #fff; padding: 3px 8px; font-size: 0.72rem;
+      text-decoration: none; width: auto; text-transform: none;
+    }
+    .dirb-review-strip option { color: #17261f; background: #fff; }
+
+    .dirb-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--b-card); border-bottom: 1px solid var(--b-border);
+      padding: 6px 12px;
+    }
+    .dirb-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dirb-title { font-family: Georgia, serif; font-size: 1.05rem; font-weight: 800; line-height: 1.1; }
+    .dirb-sub { font-size: 0.76rem; font-weight: 700; opacity: 0.75; }
+    .dirb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .dirb-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      min-height: 44px; min-width: 44px; padding: 6px 11px; border-radius: 11px;
+      border: 1px solid var(--b-border); background: #fff; color: var(--b-ink);
+      font-size: 0.8rem; font-weight: 750; cursor: pointer;
+    }
+    .dirb-btn.primary { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+    .dirb-btn.is-active { background: var(--b-accent); color: #fff; border-color: var(--b-accent); }
+
+    .dirb-mobile-switcher {
+      display: none; gap: 6px; padding: 6px 10px;
+      background: #e2dccb; border-bottom: 1px solid var(--b-border);
+    }
+    .dirb-mobile-switcher button { flex: 1 1 0; min-height: 44px; }
+
+    .dirb-workspace {
+      display: grid; grid-template-columns: minmax(420px, 52%) 1fr; min-height: 0; overflow: hidden;
+    }
+    .dirb-workspace.is-full-map { grid-template-columns: 0 1fr; }
+    .dirb-workspace.is-full-map .dirb-ledger { display: none; }
+
+    .dirb-ledger {
+      overflow-y: auto; padding: 12px 14px 28px; display: grid; gap: 12px; align-content: start;
+      border-right: 1px solid var(--b-border); background: var(--b-bg);
+    }
+    .dirb-res-strip {
+      display: flex; flex-wrap: wrap; gap: 6px; background: var(--b-card);
+      border: 1px solid var(--b-border); border-radius: 13px; padding: 7px 9px;
+    }
+    .dirb-res-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+      border-radius: 9px; background: rgba(23,38,31,0.05); font-size: 0.78rem; font-weight: 700;
+    }
+    .dirb-res-chip.is-low { background: rgba(158,42,43,0.14); color: #7e191a; }
+
+    .dirb-section {
+      background: var(--b-card); border: 1px solid var(--b-border);
+      border-radius: 15px; padding: 12px 14px; display: grid; gap: 9px;
+    }
+    .dirb-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dirb-section h2 { margin: 0; font-size: 1rem; }
+    .dirb-card {
+      border: 1px solid rgba(23,38,31,0.13); border-radius: 12px; padding: 10px 12px;
+      background: rgba(255,255,255,0.72); display: grid; gap: 6px;
+    }
+    .dirb-card.is-urgent { background: #fff4f2; border-color: rgba(158,42,43,0.38); }
+    .dirb-card.is-medium { background: #fff9ec; border-color: rgba(184,93,25,0.38); }
+
+    .dirb-map-pane { position: relative; min-height: 0; height: 100%; }
+    #map { width: 100%; height: 100%; }
+    .dirb-map-overlay {
+      position: absolute; z-index: 1050; top: 10px; left: 10px; right: 10px;
+      display: grid; gap: 6px; pointer-events: none;
+    }
+    .dirb-map-overlay > * { pointer-events: auto; }
+    .dirb-place-bar {
+      background: #17261f; color: #f8f6ef; border-radius: 12px; padding: 8px 12px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 0.82rem; box-shadow: 0 10px 24px rgba(0,0,0,0.28);
+    }
+    .dirb-place-bar button {
+      min-height: 44px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.12); color: #fff; padding: 6px 11px; font-weight: 750;
+    }
+    .dirb-place-bar button.is-on { background: #d98a2b; color: #17261f; border-color: #d98a2b; }
+
+    .dirb-popover {
+      position: fixed; z-index: 2200; top: 76px; right: 12px; width: min(340px, calc(100vw - 24px));
+      background: #f8f6ef; border: 1px solid var(--b-border); border-radius: 16px;
+      padding: 14px; box-shadow: 0 18px 40px rgba(17,27,22,0.3); display: grid; gap: 10px;
+    }
+    .dirb-popover.is-hidden { display: none; }
+    .dirb-toast {
+      position: fixed; z-index: 2500; left: 50%; transform: translateX(-50%);
+      bottom: max(14px, env(safe-area-inset-bottom));
+      background: #17261f; color: #f8f6ef; padding: 8px 14px; border-radius: 11px;
+      font-size: 0.82rem; font-weight: 650; box-shadow: 0 8px 22px rgba(0,0,0,0.3);
+      max-width: min(460px, calc(100vw - 24px)); text-align: center;
+    }
+    .dirb-toast.is-hidden { display: none; }
+    .dirb-modal-backdrop {
+      position: fixed; inset: 0; z-index: 3000; background: rgba(17,27,22,0.58);
+      display: grid; place-items: center; padding: 14px;
+    }
+    .dirb-modal-backdrop.is-hidden { display: none; }
+    .dirb-modal-card {
+      width: min(760px, 100%); max-height: 88dvh; overflow-y: auto;
+      background: #f8f6ef; border-radius: 18px; padding: 16px; border: 1px solid var(--b-border);
+      display: grid; gap: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .dirb-mobile-switcher { display: flex; }
+      .dirb-hide-mobile { display: none; }
+      .dirb-workspace { grid-template-columns: 1fr; position: relative; }
+      .dirb-workspace[data-mobile-view="ledger"] .dirb-map-pane {
+        position: absolute; inset: 0; visibility: hidden; pointer-events: none; z-index: 0;
+      }
+      .dirb-workspace[data-mobile-view="ledger"] .dirb-ledger { position: relative; z-index: 2; }
+      .dirb-workspace[data-mobile-view="map"] .dirb-ledger { display: none; }
+      .dirb-workspace[data-mobile-view="map"] .dirb-map-pane { position: relative; visibility: visible; pointer-events: auto; z-index: 2; }
+      .dirb-ledger { border-right: 0; padding: 10px 10px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="dirb-shell">
+    <div class="dirb-review-strip" aria-label="Prototype review bar">
+      <span><strong>Direction B · Household-First</strong> (Prototype)</span>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:4px;text-transform:none;font-size:0.72rem;opacity:1;">
+          Save:
+          <select id="fixture-select" aria-label="Select representative save">
+            <option value="early">Early (1102 · Era 0)</option>
+            <option value="late">Late (1365 · Era 4)</option>
+            <option value="crowded">Crisis (1366 · All Alerts)</option>
+          </select>
+        </label>
+        <button id="btn-open-onboarding" type="button">New Game / Eras</button>
+        <a href="./direction-a-map-first.html">← Compare Dir A</a>
+        <a href="./audio-lab.html">Audio Lab</a>
+        <a href="./index.html">Hub</a>
+      </div>
+    </div>
+
+    <header class="dirb-header">
+      <div class="dirb-brand">
+        <span id="brand-crest"></span>
+        <div>
+          <div id="family-title" class="dirb-title">Irizar Etxezarreta</div>
+          <div id="date-era-label" class="dirb-sub">Spring · 1102 · Era 0</div>
+        </div>
+        <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="season-clock" aria-label="Help: Season and Era Clock">ⓘ</button>
+      </div>
+
+      <div class="dirb-controls">
+        <button id="btn-toggle-fullmap" class="dirb-btn dirb-hide-mobile" type="button">Full Map</button>
+        <button id="btn-pause" class="dirb-btn" type="button" aria-pressed="true">Play</button>
+        <button id="btn-next-season" class="dirb-btn primary" type="button" aria-label="Next season">
+          <span>Next ›</span>
+          <span class="proto-kbd-badge is-desktop-hint">.</span>
+        </button>
+        <button id="btn-audio-pop" class="dirb-btn" type="button" aria-label="Audio settings and mute">🔊</button>
+        <button id="btn-guide" class="dirb-btn" type="button" aria-label="In-game Guide">Guide</button>
+        <button id="btn-shortcuts" class="dirb-btn" type="button" aria-label="Keyboard shortcuts">?</button>
+      </div>
+    </header>
+
+    <div class="dirb-mobile-switcher" role="tablist" aria-label="Mobile view switcher">
+      <button id="tab-ledger" class="dirb-btn is-active" type="button" role="tab" aria-selected="true">House Ledger</button>
+      <button id="tab-map" class="dirb-btn" type="button" role="tab" aria-selected="false">Valley Map</button>
+    </div>
+
+    <div id="workspace" class="dirb-workspace" data-mobile-view="ledger">
+      <section id="ledger-pane" class="dirb-ledger" data-help-scroll-container aria-label="Household decision ledger">
+        <div id="resource-strip" class="dirb-res-strip"></div>
+
+        <section class="dirb-section" aria-label="Urgent priorities">
+          <div class="dirb-section-head">
+            <h2>1. Urgent Priorities &amp; Seasonal Summary</h2>
+            <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="succession-heir" aria-label="Help: Priorities and Succession">ⓘ</button>
+          </div>
+          <div id="ledger-summary-line" style="font-size:0.8rem;opacity:0.78;"></div>
+          <div id="urgent-list" style="display:grid;gap:8px;"></div>
+          <div id="inline-inherit-box"></div>
+        </section>
+
+        <section class="dirb-section" aria-label="Households and workers">
+          <div class="dirb-section-head">
+            <h2>2. Households &amp; Auto-Jobs</h2>
+            <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="auto-jobs" aria-label="Help: Auto Jobs">ⓘ</button>
+          </div>
+          <div id="households-list" style="display:grid;gap:8px;"></div>
+        </section>
+
+        <section class="dirb-section" aria-label="Build, trade and roads">
+          <div class="dirb-section-head">
+            <h2>3. Build, Two-Point Roads &amp; Commerce</h2>
+            <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="two-point-roads" aria-label="Help: Roads and Building">ⓘ</button>
+          </div>
+          <div id="build-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;"></div>
+          <div id="commerce-box"></div>
+        </section>
+
+        <section class="dirb-section" aria-label="Eras and ocean voyages">
+          <div class="dirb-section-head">
+            <h2>4. Era Roadmap &amp; Ocean Voyages</h2>
+            <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="eras-settlements" aria-label="Help: Eras and Voyages">ⓘ</button>
+          </div>
+          <div id="roadmap-box" style="display:grid;gap:7px;"></div>
+        </section>
+      </section>
+
+      <section class="dirb-map-pane" aria-label="Basque valley map">
+        <div id="map" tabindex="0" aria-label="Basque valley topographic map (Arrow keys pan, +/- zoom)"></div>
+        <div class="dirb-map-overlay">
+          <div id="placement-banner" class="dirb-place-bar is-hidden" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="audio-popover" class="dirb-popover is-hidden" role="dialog" aria-label="Soundscape settings"></div>
+
+    <section id="onboarding-modal" class="dirb-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+      <div class="dirb-modal-card">
+        <div class="dirb-section-head">
+          <div>
+            <p class="eyebrow" style="margin:0;">ETXEAK · FOUR HISTORICAL ERAS (1100–1600+)</p>
+            <h2 id="onboarding-title" style="margin:0;">Guide a Basque House Across Centuries</h2>
+          </div>
+          <button id="btn-close-onboarding" class="proto-help-close" type="button" aria-label="Close">×</button>
+        </div>
+        <p style="margin:0;font-size:0.86rem;opacity:0.82;">
+          Begin in <strong>Era 0 (1100)</strong> as one of 8 Basque houses. Tend your household ledger, build roads and ironworks, grow into a <em>herri</em> and chartered <em>hiri</em>, defend against raids, and launch Era 4 ocean voyages.
+        </p>
+        <div id="onboarding-scenarios" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;"></div>
+      </div>
+    </section>
+
+    <div id="toast" class="dirb-toast is-hidden" role="status" aria-live="polite"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import {
+      BUILD_TYPES, EXPEDITION_ROUTES, STARTING_SCENARIOS, TRADEABLE_RESOURCES,
+      ProtoGameController, canAfford, canLaunchExpedition, formatHeraldrySummary,
+      getBridePaymentQuote, getCharteredPorts, getCurrentSeason, getDefenseReadiness,
+      getEligibleEtxeHeirs, getEraInfo, getEraRoadmap, getEtxeWarningState,
+      getLivingPeople, getMarriageOptions, getResidenceCapacity, getResidencePopulation,
+      getResidenceTier, getUrgentAlerts, isEtxeInheritable, isFeatureUnlocked,
+      isOccupationUnlocked, planSuccessionRelocations, previewAutoOccupationDetails
+    } from "./shared/proto-core.js";
+    import { createHelpController } from "./shared/help-ui.js";
+    import { createShortcutManager } from "./shared/shortcuts.js";
+
+    let mobileView = "ledger"; // "ledger" | "map"
+    let fullMapDesktop = false;
+    let activeInheritResId = null;
+    let audioPopoverOpen = false;
+
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("is-hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("is-hidden"), 2800);
+    }
+
+    const help = createHelpController();
+
+    const ctrl = new ProtoGameController({
+      onRender: renderAll,
+      onToast: showToast,
+      onAudioChange: () => {
+        if (audioPopoverOpen) renderAudioPopover();
+        updateAudioButton();
+      }
+    });
+
+    function setMobileView(view) {
+      mobileView = view;
+      const ws = document.getElementById("workspace");
+      ws.dataset.mobileView = view;
+      document.getElementById("tab-ledger").classList.toggle("is-active", view === "ledger");
+      document.getElementById("tab-ledger").setAttribute("aria-selected", String(view === "ledger"));
+      document.getElementById("tab-map").classList.toggle("is-active", view === "map");
+      document.getElementById("tab-map").setAttribute("aria-selected", String(view === "map"));
+      if (view === "map") {
+        setTimeout(() => ctrl.mapContext?.map?.invalidateSize(), 40);
+      }
+    }
+
+    const shortcuts = createShortcutManager({
+      isModalOpen: () => help.isOpen() || !document.getElementById("onboarding-modal").classList.contains("is-hidden"),
+      isMapFocused: () => document.activeElement?.id === "map",
+      onPanMap: (dx, dy) => ctrl.mapContext?.map?.panBy([dx, dy]),
+      onZoomMap: (delta) => delta > 0 ? ctrl.mapContext?.map?.zoomIn() : ctrl.mapContext?.map?.zoomOut(),
+      onEscape: () => {
+        if (help.handleEscape()) return true;
+        if (!document.getElementById("onboarding-modal").classList.contains("is-hidden")) {
+          document.getElementById("onboarding-modal").classList.add("is-hidden");
+          return true;
+        }
+        if (audioPopoverOpen) { audioPopoverOpen = false; renderAudioPopover(); return true; }
+        if (ctrl.placementType) { ctrl.cancelPlacement(); setMobileView("ledger"); return true; }
+        if (activeInheritResId) { activeInheritResId = null; renderAll(); return true; }
+        return false;
+      },
+      handlers: {
+        nextSeason: () => { ctrl.unlockAudio(); ctrl.advanceOneSeason(); },
+        togglePause: () => { ctrl.unlockAudio(); ctrl.togglePause(); },
+        openFamily: () => { setMobileView("ledger"); document.getElementById("households-list").scrollIntoView({ behavior: "smooth" }); },
+        openBuild: () => { setMobileView("ledger"); document.getElementById("build-grid").scrollIntoView({ behavior: "smooth" }); },
+        startRoad: () => { setMobileView("map"); ctrl.beginPlacement("road"); },
+        openVoyages: () => { setMobileView("ledger"); document.getElementById("roadmap-box").scrollIntoView({ behavior: "smooth" }); },
+        openGuide: () => help.openGuide({ triggerEl: document.getElementById("btn-guide") }),
+        toggleMute: async () => { await ctrl.unlockAudio(); ctrl.sound.toggleMute(); showToast(ctrl.sound.prefs.muted ? "Audio muted" : "Audio unmuted"); },
+        toggleMapView: () => setMobileView(mobileView === "ledger" ? "map" : "ledger"),
+        recenterHome: () => {
+          const home = ctrl.state?.residences?.[0]?.coords;
+          if (home && ctrl.mapContext) ctrl.mapContext.map.setView(home, 13);
+        }
+      }
+    });
+
+    function updateAudioButton() {
+      const btn = document.getElementById("btn-audio-pop");
+      btn.textContent = ctrl.sound.prefs.muted ? "🔇" : "🔊";
+      btn.classList.toggle("is-active", audioPopoverOpen);
+    }
+
+    function renderAudioPopover() {
+      const pop = document.getElementById("audio-popover");
+      pop.classList.toggle("is-hidden", !audioPopoverOpen);
+      if (!audioPopoverOpen) return;
+      const p = ctrl.sound.prefs;
+      pop.innerHTML = `
+        <div class="dirb-section-head">
+          <strong>Soundscape &amp; Music (#113)</strong>
+          <button id="pop-audio-close" type="button" class="proto-help-close" aria-label="Close audio settings">×</button>
+        </div>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Master (${Math.round(p.master*100)}%)<input id="a-master" type="range" min="0" max="100" value="${Math.round(p.master*100)}"></label>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Music (${Math.round(p.music*100)}%)<input id="a-music" type="range" min="0" max="100" value="${Math.round(p.music*100)}"></label>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Seasonal Ambience (${Math.round(p.ambience*100)}%)<input id="a-amb" type="range" min="0" max="100" value="${Math.round(p.ambience*100)}"></label>
+        <label style="display:grid;gap:3px;font-size:0.78rem;text-transform:none;">Event Cues (${Math.round(p.sfx*100)}%)<input id="a-sfx" type="range" min="0" max="100" value="${Math.round(p.sfx*100)}"></label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="a-mute" class="dirb-btn${p.muted ? " primary" : ""}" type="button">${p.muted ? "Unmute" : "Mute All"}</button>
+          <button id="a-trk-a" class="dirb-btn${p.selectedTrack === "a" ? " primary" : ""}" type="button">Urumea Dawn</button>
+          <button id="a-trk-b" class="dirb-btn${p.selectedTrack === "b" ? " primary" : ""}" type="button">Kosta eta Sua</button>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;text-transform:none;"><input id="a-clicks" type="checkbox" ${p.uiClicks ? "checked" : ""}> Optional UI clicks (default OFF)</label>
+      `;
+      pop.querySelector("#pop-audio-close").addEventListener("click", () => { audioPopoverOpen = false; renderAudioPopover(); updateAudioButton(); });
+      for (const [id, key] of [["a-master","master"],["a-music","music"],["a-amb","ambience"],["a-sfx","sfx"]]) {
+        pop.querySelector(`#${id}`).addEventListener("input", async (e) => { await ctrl.unlockAudio(); ctrl.sound.updatePrefs({ [key]: Number(e.target.value)/100 }); });
+      }
+      pop.querySelector("#a-mute").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.sound.toggleMute(); renderAudioPopover(); });
+      pop.querySelector("#a-trk-a").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.sound.updatePrefs({ selectedTrack: "a", musicPaused: false }); renderAudioPopover(); });
+      pop.querySelector("#a-trk-b").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.sound.updatePrefs({ selectedTrack: "b", musicPaused: false }); renderAudioPopover(); });
+      pop.querySelector("#a-clicks").addEventListener("change", async (e) => { await ctrl.unlockAudio(); ctrl.sound.updatePrefs({ uiClicks: e.target.checked }); });
+    }
+
+    function renderAll() {
+      const s = ctrl.state;
+      if (!s) return;
+      const era = getEraInfo(s);
+      document.getElementById("brand-crest").innerHTML = ctrl.getShieldHtml(s.residences[0], 30, 34);
+      document.getElementById("family-title").textContent = s.familyName;
+      document.getElementById("date-era-label").textContent = `${getCurrentSeason(s)} · ${s.date.year} · ${era.shortLabel} (${era.name})`;
+
+      const alerts = getUrgentAlerts(s);
+      document.getElementById("tab-ledger").textContent = alerts.length ? `House Ledger (${alerts.length})` : "House Ledger";
+
+      // If placement finished & not chaining, return phone view to ledger automatically
+      if (!ctrl.placementType && mobileView === "map" && window._protoWasPlacing) {
+        window._protoWasPlacing = false;
+        setMobileView("ledger");
+      }
+      if (ctrl.placementType) window._protoWasPlacing = true;
+
+      // Resource strip
+      const living = getLivingPeople(s).length;
+      const foodLow = (s.stores.food ?? 0) < Math.max(8, living * 2);
+      const resItems = [
+        `🌾 Food: ${s.stores.food}${s.seedReserve ? ` (+${s.seedReserve} seed)` : ""}`,
+        `🌲 Wood: ${s.stores.wood}`,
+        `⛰️ Stone: ${s.stores.stone}`,
+        `🐑 Sheep: ${s.stores.livestock}`,
+        ...(isFeatureUnlocked(s, "iron") ? [`⚒️ Iron: ${s.stores.iron ?? 0}`, `🛠️ Tools: ${s.stores.tools ?? 0}`] : []),
+        ...(isFeatureUnlocked(s, "gold") ? [`💰 Gold: ${s.stores.gold ?? 0}`] : []),
+        ...(isFeatureUnlocked(s, "renown") ? [`⭐ Renown: ${s.stores.renown ?? 0}`] : []),
+        `👥 People: ${living}`,
+        `🏠 Etxeak: ${s.residences.length}`
+      ];
+      document.getElementById("resource-strip").innerHTML = resItems
+        .map((txt, idx) => `<span class="dirb-res-chip${idx === 0 && foodLow ? " is-low" : ""}">${txt}</span>`)
+        .join("") + `<button type="button" class="proto-info-btn is-inline-compact" data-help-topic="food-seed" aria-label="Help: Food and Resources">ⓘ</button>`;
+
+      // Summary + Urgent priorities
+      const summaryEl = document.getElementById("ledger-summary-line");
+      if (ctrl.lastSummary) {
+        const d = ctrl.lastSummary.resourceDeltas || {};
+        const ds = ["food", "wood", "stone", "livestock", "gold"].filter((k) => d[k]).map((k) => `${k} ${d[k] > 0 ? "+" : ""}${d[k]}`).join(" · ");
+        summaryEl.textContent = `Last season (${ctrl.lastSummary.completedSeason} ${ctrl.lastSummary.completedYear}): ${ds || "steady stores"}.`;
+      } else {
+        summaryEl.textContent = `${era.summary}`;
+      }
+
+      const urgentEl = document.getElementById("urgent-list");
+      urgentEl.innerHTML = alerts.length
+        ? alerts.map((a) => `
+          <div class="dirb-card ${a.severity === "critical" ? "is-urgent" : "is-medium"}">
+            <div class="dirb-section-head">
+              <strong>${a.icon} ${a.title}</strong>
+              <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="${a.helpTopic}" aria-label="Help: ${a.title}">ⓘ</button>
+            </div>
+            <div style="font-size:0.78rem;opacity:0.84;">${a.detail}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${a.action === "arrangeInheritance" ? `<button type="button" class="dirb-btn primary" data-inline-inherit="${a.residenceId}">Arrange Inheritance Inline</button>` : ""}
+              ${a.action === "openDefense" ? `<button type="button" class="dirb-btn primary" id="btn-ledger-muster">Muster Militia</button>` : ""}
+              ${a.action === "openFood" && getCurrentSeason(s) === "Autumn" ? `<button type="button" class="dirb-btn primary" id="btn-ledger-slaughter">Slaughter 1 Sheep</button>` : ""}
+            </div>
+          </div>
+        `).join("")
+        : `<div class="dirb-card"><strong>✓ All households steady</strong><span style="font-size:0.78rem;opacity:0.74;">No urgent shortages, raids, or succession gaps right now.</span></div>`;
+
+      urgentEl.querySelectorAll("[data-inline-inherit]").forEach((b) => b.addEventListener("click", () => {
+        activeInheritResId = b.dataset.inlineInherit;
+        renderAll();
+      }));
+      urgentEl.querySelector("#btn-ledger-muster")?.addEventListener("click", () => ctrl.executeMilitia());
+      urgentEl.querySelector("#btn-ledger-slaughter")?.addEventListener("click", () => ctrl.executeSlaughter());
+
+      // Inline inheritance flow
+      const inheritBox = document.getElementById("inline-inherit-box");
+      if (activeInheritResId) {
+        const res = (s.residences || []).find((r) => r.id === activeInheritResId);
+        const heirs = getEligibleEtxeHeirs(s, activeInheritResId);
+        const opts = getMarriageOptions(s, STARTING_SCENARIOS);
+        if (res && heirs[0] && opts[0]) {
+          const payList = ["livestock", "wood", "stone", "food", "gold"].filter((k) => k !== "gold" || isFeatureUnlocked(s, "gold"));
+          inheritBox.innerHTML = `
+            <div class="dirb-card is-urgent">
+              <strong>Succession for ${res.name}</strong>
+              <span style="font-size:0.78rem;">Heir: ${heirs[0].givenName} ${heirs[0].surname} (${heirs[0].age}y) · Bride from ${opts[0].partner.familyName} (required value ${opts[0].requiredValue})</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${payList.map((rk) => {
+                  const q = getBridePaymentQuote(s, opts[0].partner.id, rk);
+                  return `<button type="button" class="dirb-btn${q.affordable ? " primary" : ""}" data-do-inherit="${rk}" ${q.affordable ? "" : "disabled"}>Confirm (${q.amount} ${rk})</button>`;
+                }).join("")}
+                <button type="button" class="dirb-btn" id="btn-cancel-inherit">Cancel</button>
+              </div>
+            </div>
+          `;
+          inheritBox.querySelectorAll("[data-do-inherit]").forEach((b) => b.addEventListener("click", () => {
+            const targetResId = activeInheritResId;
+            activeInheritResId = null;
+            ctrl.executeInheritance(targetResId, heirs[0].id, opts[0].partner.id, b.dataset.doInherit);
+          }));
+          inheritBox.querySelector("#btn-cancel-inherit").addEventListener("click", () => { activeInheritResId = null; renderAll(); });
+        } else {
+          inheritBox.innerHTML = "";
+        }
+      } else {
+        inheritBox.innerHTML = "";
+      }
+
+      // Households & Auto-jobs
+      const autoDetails = previewAutoOccupationDetails(s);
+      const autoMap = new Map((autoDetails.assignments || []).map((a) => [a.personId, a]));
+      document.getElementById("households-list").innerHTML = (s.residences || []).map((r) => {
+        const pop = getResidencePopulation(s, r.id);
+        const cap = getResidenceCapacity(r);
+        const people = getLivingPeople(s).filter((p) => p.residenceId === r.id);
+        const inheritable = isEtxeInheritable(s, r);
+        const heirs = inheritable ? getEligibleEtxeHeirs(s, r.id) : [];
+        return `
+          <div class="dirb-card">
+            <div class="dirb-section-head">
+              <div style="display:flex;align-items:center;gap:8px;">
+                ${ctrl.getShieldHtml(r, 32, 36)}
+                <div>
+                  <strong>${r.name}</strong>
+                  <div style="font-size:0.74rem;opacity:0.72;">${getResidenceTier(r).toUpperCase()} · ${pop}/${cap} · Gen ${r.generation ?? 1}</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:5px;align-items:center;">
+                ${inheritable && heirs.length ? `<button type="button" class="dirb-btn primary" data-inline-inherit="${r.id}">Arrange Heir</button>` : ""}
+                <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="solar-heraldry" aria-label="Heraldry help">ⓘ</button>
+              </div>
+            </div>
+            <div style="display:grid;gap:4px;">
+              ${people.slice(0, 5).map((p) => {
+                const info = autoMap.get(p.id);
+                const badge = p.occupation === "Auto" ? `Auto → ${info?.assignedOccupation || "Wait"}` : `Locked · ${p.occupation}`;
+                const unlockedOccs = ["Auto", "Farmer", "Herder", "Forestry", "Miner", "Builder", "Fisher", "Smith", "Merchant", "Clerk", "Churchman", "Soldier", "Unassigned"].filter((o) => isOccupationUnlocked(s, o));
+                return `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:0.78rem;padding:4px 6px;border-radius:8px;background:rgba(23,38,31,0.04);">
+                    <span><strong>${p.givenName}</strong> (${p.age}y) · <span style="color:#1f5b4c;">${badge}</span></span>
+                    ${p.age >= 12 ? `
+                      <select data-set-occ="${p.id}" style="width:118px;min-height:44px;font-size:0.76rem;" aria-label="Occupation for ${p.givenName}">
+                        ${unlockedOccs.map((o) => `<option value="${o}" ${p.occupation === o ? "selected" : ""}>${o}</option>`).join("")}
+                      </select>
+                    ` : `<span style="opacity:0.65;">Child</span>`}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+      document.getElementById("households-list").querySelectorAll("[data-inline-inherit]").forEach((b) => b.addEventListener("click", () => { activeInheritResId = b.dataset.inlineInherit; renderAll(); }));
+      document.getElementById("households-list").querySelectorAll("[data-set-occ]").forEach((sel) => sel.addEventListener("change", () => ctrl.setWorkerOccupation(sel.dataset.setOcc, sel.value)));
+
+      // Build + Commerce
+      const unlockedBuilds = Object.entries(BUILD_TYPES).filter(([, def]) => !def.minEra || era.id >= def.minEra);
+      document.getElementById("build-grid").innerHTML = unlockedBuilds.map(([type, def]) => {
+        const ok = canAfford(s, def.cost);
+        const costStr = Object.entries(def.cost).map(([k,v]) => `${v} ${k}`).join(" · ");
+        return `
+          <div class="dirb-card" style="padding:8px;">
+            <div class="dirb-section-head">
+              <strong style="font-size:0.8rem;">${def.label}</strong>
+              <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="${type==="road"?"two-point-roads":"eras-settlements"}" aria-label="Help: ${def.label}">ⓘ</button>
+            </div>
+            <span style="font-size:0.7rem;opacity:0.72;">${costStr}</span>
+            <button type="button" class="dirb-btn${ok?" primary":""}" data-build-type="${type}" ${ok?"":"disabled"}>Place on Map</button>
+          </div>
+        `;
+      }).join("");
+      document.getElementById("build-grid").querySelectorAll("[data-build-type]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          setMobileView("map");
+          ctrl.beginPlacement(btn.dataset.buildType);
+        });
+      });
+
+      const partners = ctrl.getPartnerList();
+      const selP = partners[0];
+      document.getElementById("commerce-box").innerHTML = selP ? `
+        <div class="dirb-card">
+          <div class="dirb-section-head">
+            <strong>Quick Neighbor Commerce</strong>
+            <button type="button" class="proto-info-btn is-inline-compact" data-help-topic="commerce-trade" aria-label="Help: Commerce">ⓘ</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <select id="b-partner" style="min-height:44px;flex:1 1 160px;" aria-label="Partner family">
+              ${partners.map((p) => `<option value="${p.id}">${p.familyName} (${p.tradeYears}y)</option>`).join("")}
+            </select>
+            <button type="button" id="b-trade-btn" class="dirb-btn primary">Trade 2 Food for Wood</button>
+          </div>
+        </div>
+      ` : "";
+      document.getElementById("b-trade-btn")?.addEventListener("click", () => {
+        const pid = document.getElementById("b-partner").value;
+        ctrl.executeTrade(pid, "food", 2, "wood");
+      });
+
+      // Era & Voyages Roadmap
+      const road = getEraRoadmap(s);
+      const ships = s.maritime?.ships || [];
+      document.getElementById("roadmap-box").innerHTML = `
+        <div class="dirb-card">
+          <strong>Historical Eras (1100–1350+)</strong>
+          ${road.eras.map((e) => `<div style="font-size:0.76rem;">${e.unlocked ? "✓" : "○"} <strong>${e.shortLabel} (${e.minYear}+) ${e.name}:</strong> ${e.summary}</div>`).join("")}
+        </div>
+        <div class="dirb-card">
+          <strong>Ocean Voyages Checklist</strong>
+          ${road.voyageChain.map((c) => `<div style="font-size:0.76rem;">${c.done ? "✓" : "○"} ${c.label}</div>`).join("")}
+          ${isFeatureUnlocked(s, "ships") ? `
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              <button type="button" class="dirb-btn" data-ship="txalupa">Build Txalupa</button>
+              <button type="button" class="dirb-btn" data-ship="nao">Build Nao</button>
+              ${ships.length ? `<button type="button" class="dirb-btn primary" id="b-launch-whaling">Sail Coastal Whaling</button>` : ""}
+            </div>
+          ` : ""}
+        </div>
+      `;
+      document.getElementById("roadmap-box").querySelectorAll("[data-ship]").forEach((b) => b.addEventListener("click", () => ctrl.executeBuildShip(b.dataset.ship)));
+      document.getElementById("b-launch-whaling")?.addEventListener("click", () => ctrl.executeLaunchExpedition("coastal-whaling", ships[0].id));
+
+      // Placement banner on map pane
+      const pBar = document.getElementById("placement-banner");
+      if (!ctrl.placementType) {
+        pBar.classList.add("is-hidden");
+      } else {
+        pBar.classList.remove("is-hidden");
+        const isRoad = ctrl.placementType === "road";
+        const msg = isRoad
+          ? (ctrl.roadStart
+              ? `Road Step 2/2: Anchor at ${ctrl.roadStart.label}. Tap green target.`
+              : "Road Step 1/2: Tap an etxe or road to set start anchor.")
+          : `Placing ${BUILD_TYPES[ctrl.placementType]?.label || ctrl.placementType}: Tap green valid terrain.`;
+        pBar.innerHTML = `
+          <span>${msg}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="p-chain" class="${ctrl.chainPlacement ? "is-on" : ""}">Chain: ${ctrl.chainPlacement ? "ON" : "OFF"}</button>
+            ${isRoad && ctrl.roadStart ? `<button type="button" id="p-reselect">Reselect start</button>` : ""}
+            <button type="button" id="p-cancel">Cancel (Esc)</button>
+          </div>
+        `;
+        pBar.querySelector("#p-chain").addEventListener("click", () => { ctrl.chainPlacement = !ctrl.chainPlacement; renderAll(); });
+        pBar.querySelector("#p-reselect")?.addEventListener("click", () => ctrl.reselectRoadStart());
+        pBar.querySelector("#p-cancel").addEventListener("click", () => { ctrl.cancelPlacement(); setMobileView("ledger"); });
+      }
+
+      updateAudioButton();
+      help.bindInfoTriggers(document);
+    }
+
+    function renderOnboarding() {
+      const wrap = document.getElementById("onboarding-scenarios");
+      wrap.innerHTML = STARTING_SCENARIOS.map((sc) => `
+        <button type="button" class="dirb-card" data-start-sc="${sc.id}" style="text-align:left;cursor:pointer;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${ctrl.getShieldHtml(sc, 34, 40)}
+            <div>
+              <div style="font-size:0.68rem;font-weight:800;opacity:0.68;">${sc.placeName}</div>
+              <strong>${sc.familyName}</strong>
+            </div>
+          </div>
+          <span style="font-size:0.76rem;opacity:0.8;">${sc.description}</span>
+        </button>
+      `).join("");
+      wrap.querySelectorAll("[data-start-sc]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("onboarding-modal").classList.add("is-hidden");
+          ctrl.startScenario(btn.dataset.startSc);
+        });
+      });
+    }
+
+    ctrl.initMap("map");
+    document.getElementById("tab-ledger").addEventListener("click", () => setMobileView("ledger"));
+    document.getElementById("tab-map").addEventListener("click", () => setMobileView("map"));
+    document.getElementById("btn-toggle-fullmap").addEventListener("click", () => {
+      fullMapDesktop = !fullMapDesktop;
+      document.getElementById("workspace").classList.toggle("is-full-map", fullMapDesktop);
+      document.getElementById("btn-toggle-fullmap").textContent = fullMapDesktop ? "Show Ledger" : "Full Map";
+      setTimeout(() => ctrl.mapContext?.map?.invalidateSize(), 40);
+    });
+    document.getElementById("btn-next-season").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.advanceOneSeason(); });
+    document.getElementById("btn-pause").addEventListener("click", async () => { await ctrl.unlockAudio(); ctrl.togglePause(); });
+    document.getElementById("btn-audio-pop").addEventListener("click", async () => { await ctrl.unlockAudio(); audioPopoverOpen = !audioPopoverOpen; renderAudioPopover(); updateAudioButton(); });
+    document.getElementById("btn-guide").addEventListener("click", (e) => help.openGuide({ triggerEl: e.currentTarget }));
+    document.getElementById("btn-shortcuts").addEventListener("click", (e) => shortcuts.openModal(e.currentTarget));
+    document.getElementById("btn-open-onboarding").addEventListener("click", () => { renderOnboarding(); document.getElementById("onboarding-modal").classList.remove("is-hidden"); });
+    document.getElementById("btn-close-onboarding").addEventListener("click", () => document.getElementById("onboarding-modal").classList.add("is-hidden"));
+    document.getElementById("fixture-select").addEventListener("change", (e) => ctrl.loadFixture(e.target.value));
+
+    const params = new URLSearchParams(location.search);
+    const initialSave = ["early", "late", "crowded"].includes(params.get("save")) ? params.get("save") : "early";
+    document.getElementById("fixture-select").value = initialSave;
+    ctrl.loadFixture(initialSave).catch((err) => showToast(err.message));
+
+    window.__etxeakProto = { ctrl, help, shortcuts, setMobileView };
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 // casualty curves affecting real persistent people. Zero DOM or Leaflet dependencies.
 
 import { isFeatureUnlocked } from "./eras.js";
+import { getTradeYearsWithFamily } from "./commerce.js";
 
 export const INVASION_LEAD_SEASONS = 3;
 export const NEIGHBOR_AID_FIGHTERS = 2;
@@ -181,7 +182,7 @@ export function requestNeighborDefenseAid(state, partnerScenario) {
   if (active.neighborAidFamilies.includes(partnerScenario.id)) {
     return { ok: false, message: `${partnerScenario.familyName} already pledged fighters for this clash.` };
   }
-  const tradeYears = state.commerce?.tradeYearsByPartner?.[partnerScenario.id] ?? 0;
+  const tradeYears = getTradeYearsWithFamily(state, partnerScenario.id);
   if (tradeYears < 1) {
     return {
       ok: false,

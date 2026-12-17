@@ -739,3 +739,24 @@ export function ensureHeraldryState(state) {
     );
   }
 }
+
+export function resolvePartnerHeraldry(partnerScenario) {
+  if (!partnerScenario || typeof partnerScenario !== "object") {
+    return createFoundingHeraldry("default");
+  }
+  if (isValidHeraldry(partnerScenario.heraldry)) {
+    return partnerScenario.heraldry;
+  }
+  if (isLegacyV1Heraldry(partnerScenario.heraldry)) {
+    return upgradeLegacyHeraldry(partnerScenario.heraldry);
+  }
+  const residences = Array.isArray(partnerScenario.residences) ? partnerScenario.residences : [];
+  const primaryRes = residences.find((entry) => entry?.opened !== false && entry?.heraldry) ?? residences[0];
+  if (isValidHeraldry(primaryRes?.heraldry)) {
+    return primaryRes.heraldry;
+  }
+  if (isLegacyV1Heraldry(primaryRes?.heraldry)) {
+    return upgradeLegacyHeraldry(primaryRes.heraldry);
+  }
+  return createFoundingHeraldry(partnerScenario);
+}

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Etxeak UX (#114) &amp; Soundscape (#113) — Pre-Selection Review Hub</title>
+  <link rel="icon" type="image/svg+xml" href="../../../icon.svg" />
+  <style>
+    :root {
+      --bg: #ece8dc;
+      --card: #f8f6ef;
+      --ink: #17261f;
+      --muted: rgba(23, 38, 31, 0.70);
+      --border: rgba(23, 38, 31, 0.16);
+      --accent: #1f5b4c;
+      --warn: #b85d19;
+      --crit: #9e2a2b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      line-height: 1.48;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 18px; display: grid; gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px 18px;
+      box-shadow: 0 8px 24px rgba(17, 27, 22, 0.08);
+    }
+    h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; margin: 0 0 8px; }
+    .eyebrow { margin: 0 0 4px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .notice {
+      border-left: 4px solid var(--warn); background: #fff9ec;
+      padding: 10px 14px; border-radius: 10px; font-size: 0.86rem;
+    }
+    .launch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+    .launch-card {
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: rgba(255,255,255,0.78);
+      display: grid; gap: 8px; align-content: space-between;
+    }
+    .launch-card.is-rec { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(31, 91, 76, 0.18); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    a.btn {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+      padding: 8px 13px; border-radius: 10px; text-decoration: none; font-weight: 750; font-size: 0.84rem;
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+    }
+    a.btn.primary { background: #17261f; color: #f8f6ef; border-color: #17261f; }
+    a.btn.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .pill {
+      display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 800; background: rgba(31,91,76,0.12); color: var(--accent);
+    }
+    .pill.warn { background: rgba(184,93,25,0.14); color: #7e3d0d; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: rgba(23,38,31,0.05); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .table-wrap { overflow-x: auto; }
+    .shots-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .shots-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+    figure {
+      margin: 0; border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+      background: #fff; display: grid; gap: 6px;
+    }
+    figure img { width: 100%; height: auto; border-radius: 8px; border: 1px solid rgba(23,38,31,0.1); display: block; }
+    figure.phone-fig img { max-height: 520px; object-fit: contain; background: #17261f; }
+    figcaption { font-size: 0.78rem; color: var(--muted); font-weight: 650; }
+    ul { margin: 6px 0; padding-left: 20px; }
+    li { margin-bottom: 5px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="card">
+      <p class="eyebrow">ETXEAK PRE-SELECTION REVIEW · ISSUES #114 &amp; #113</p>
+      <h1>UX Rework &amp; Basque Soundscape — Prototypes &amp; Evidence Hub</h1>
+      <div class="notice">
+        <strong>Method &amp; Device Scope (Explicit Separation):</strong>
+        All findings and benchmark metrics below come from an <strong>Expert Heuristic Walkthrough + Automated Real-Chrome Harness</strong> (<code>0</code> external unbriefed human participants in this pre-selection stage).
+        PC captures ran in real Google Chrome at <code>1440×900</code>. Mobile captures ran in <strong>Emulated Phone Portrait (<code>390×844</code>, touch enabled, 2× DPR)</strong> — <strong>Physical-phone verification: PENDING</strong>.
+        Production layout (<code>index.html</code>, <code>styles.css</code>, <code>src/*</code>) and existing saves (<code>etxeak-autosave-v1</code>) are untouched.
+      </div>
+    </header>
+
+    <section class="card" aria-label="Interactive prototypes">
+      <p class="eyebrow">INTERACTIVE CLICKABLE SLICES (REAL SIMULATION + SAVES)</p>
+      <h2>Launch Prototypes &amp; Audio Lab</h2>
+      <div class="launch-grid">
+        <article class="launch-card is-rec">
+          <div>
+            <span class="pill">Direction A · Recommended (User Preference)</span>
+            <h3 style="margin-top:6px;">Map-First Rework</h3>
+            <p style="font-size:0.84rem;color:var(--muted);">Preserves the Basque valley &amp; solar heraldry centerpiece while fixing alert overlap, adding a collapsible phone urgent bar, labeled ≥44px dock actions (including persistent Voyages/Eras), contextual <code>ⓘ</code> help, searchable Guide, and QWERTY/QWERTZ shortcuts.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="./direction-a-map-first.html?save=early">Early (1102)</a>
+            <a class="btn" href="./direction-a-map-first.html?save=late">Late (1365)</a>
+            <a class="btn" href="./direction-a-map-first.html?save=crowded">Crisis (1366)</a>
+          </div>
+        </article>
+
+        <article class="launch-card">
+          <div>
+            <span class="pill warn">Direction B · Alternative</span>
+            <h3 style="margin-top:6px;">Household-First Decision Ledger</h3>
+            <p style="font-size:0.84rem;color:var(--muted);">Leads with a calm Household Decision Ledger (Urgent Priorities, Inline Inheritance, Auto-Jobs, Era/Voyage Roadmap) paired with a 50% PC map split and a 1-tap <code>House Ledger | Valley Map</code> switcher on phone with automatic map handoff on placement.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn accent" href="./direction-b-household-first.html?save=early">Early (1102)</a>
+            <a class="btn" href="./direction-b-household-first.html?save=late">Late (1365)</a>
+            <a class="btn" href="./direction-b-household-first.html?save=crowded">Crisis (1366)</a>
+          </div>
+        </article>
+
+        <article class="launch-card">
+          <div>
+            <span class="pill">#113 Soundscape Vertical Slice</span>
+            <h3 style="margin-top:6px;">Basque A/B Music &amp; Ambience Lab</h3>
+            <p style="font-size:0.84rem;color:var(--muted);">Compare two original procedural acoustic pieces (<em>Urumea Dawn</em> vs <em>Kosta eta Sua</em>) with deliberate 3–4s silence, seasonal/coastal ambience, coalesced event cues, persistent mixer, and background/fast-forward safety.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="./audio-lab.html">Open Audio Lab</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Prioritized findings">
+      <p class="eyebrow">EXPERT WALKTHROUGH AUDIT · PRIORITIZED FINDINGS</p>
+      <h2>What Broke in Baseline &amp; What Each Prototype Solves</h2>
+      <ul>
+        <li><strong>P0 · Crowded HUD Overlap (Observed &amp; Verified in Chrome):</strong> On Era 4 saves (<code>1366</code>), the 10-resource grid wraps to two rows at <code>top: 100px</code> and physically covers <code>#heir-warning-banner</code> (intercepting PC pointer events in Playwright!) and clips <code>#invasion-banner</code> on <code>390×844</code>. Both Direction A and B eliminate HUD overlap completely (<code>0</code> intercepted clicks).</li>
+        <li><strong>P0 · Visual Hierarchy Inversion &amp; Stale Onboarding:</strong> Baseline applies the red invasion tint to <code>#resource-bar</code> and <code>#season-feedback</code> and still greets new players with <code>MVP-0 · ONE HOUSE</code> despite shipping 4 Historical Eras (1100–1600+). Both prototypes separate urgent alerts from neutral stores and update onboarding to the 4-Era campaign.</li>
+        <li><strong>P1 · Touch Targets &amp; Icon-Only Discoverability:</strong> Baseline has <strong>8–12 targets &lt;44px</strong> (34px Next arrow, 38px dock buttons, icon-only Commerce <code>⇄</code>, phone Chronicle icon with hidden label, hidden pre-Era-4 Voyages, unpreviewed Autumn Slaughter). Both prototypes enforce <strong>0 small-target violations</strong>, label all dock actions, keep Voyages/Eras discoverable from Year 1100, and add touch <code>Chain</code> toggles for roads.</li>
+        <li><strong>P1 · Disconnected Succession &amp; Zero Keyboard Map:</strong> Baseline splits succession across 4 paths and only binds <code>Shift</code> and <code>Escape</code>. Both prototypes surface 1-click <code>Arrange Heir</code> from urgent alerts, add 3-part contextual <code>ⓘ</code> help (550ms desktop hover delay + non-destructive touch tap) + 9-topic searchable Guide, and support remappable QWERTY/QWERTZ shortcuts (<code>.</code> blocks <code>event.repeat</code> &amp; typing).</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-label="Benchmark comparison">
+      <p class="eyebrow">REPRODUCIBLE HARNESS COMPARISON (PC 1440×900 &amp; EMULATED PHONE 390×844)</p>
+      <h2>Baseline vs. Direction A vs. Direction B</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Metric / Task</th>
+              <th>Baseline (<code>main</code>)</th>
+              <th>Direction A: Map-First (Rec.)</th>
+              <th>Direction B: Household-First</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>T1: Load &amp; Advance Season</strong></td>
+              <td>PC Pass (1.43s) · Phone Pass (1.39s) · small 34px arrow</td>
+              <td>PC Pass (0.92s) · Phone Pass (1.01s) · labeled <code>Next ›</code></td>
+              <td>PC Pass (0.96s) · Phone Pass (0.96s)</td>
+            </tr>
+            <tr>
+              <td><strong>T2: Identify Urgent Crisis &amp; Act</strong></td>
+              <td><strong>PC Fail</strong> (2.92s, 1 blocked click — banner occluded!) · Phone Pass (1.30s, banner clipped)</td>
+              <td><strong>PC Pass (1.00s) · Phone Pass (1.27s)</strong> · 0 wrong taps</td>
+              <td><strong>PC Pass (0.74s) · Phone Pass (0.81s)</strong> · inline defense/food</td>
+            </tr>
+            <tr>
+              <td><strong>T3: 2-Point Road + Invalid Start Recovery</strong></td>
+              <td>PC Pass (2.18s) · Phone Pass (2.04s) · Shift-only chain</td>
+              <td>PC Pass (1.37s) · Phone Pass (1.31s) · touch <code>Chain</code> toggle</td>
+              <td>PC Pass (1.51s) · Phone Pass (1.24s) · auto-switches to Map</td>
+            </tr>
+            <tr>
+              <td><strong>T4: Resolve Etxe Inheritance</strong></td>
+              <td>PC Pass (2.97s) · Phone Pass (2.81s) · 4 steps deep</td>
+              <td>PC Pass (1.43s) · Phone Pass (1.25s) · 1-tap from alert</td>
+              <td>PC Pass (1.29s) · Phone Pass (1.14s) · inline card</td>
+            </tr>
+            <tr>
+              <td><strong>T5: Find Next Era Unlock / Voyage</strong></td>
+              <td><strong>Partial</strong> (hidden pre-1350; Era info only in hover <code>title</code>)</td>
+              <td><strong>PC Pass (1.77s) · Phone Pass (1.84s)</strong> · persistent Roadmap</td>
+              <td><strong>PC Pass (0.92s) · Phone Pass (0.94s)</strong> · Ledger Roadmap</td>
+            </tr>
+            <tr>
+              <td><strong>T6: Keyboard-Only &amp; QWERTZ/QWERTY</strong></td>
+              <td><strong>Fail</strong> (no season/panel/help shortcuts)</td>
+              <td><strong>Pass (1.16s / 1.19s)</strong> · <code>.</code> repeat-safe, typing-safe, <code>?</code>/<code>F1</code></td>
+              <td><strong>Pass (0.91s / 0.79s)</strong> · same shortcut + <code>L</code> view toggle</td>
+            </tr>
+            <tr>
+              <td><strong>Map Visibility % (Early / Late / Crisis)</strong><br><span style="font-size:0.74rem;color:var(--muted);">(Prototypes include ~36px review bar)</span></td>
+              <td>PC: 90.0% / 86.4% / 85.7%<br>Phone: 82.3% / 74.9% / 67.6%</td>
+              <td>PC: 75.5% / 68.4% / 41.0%<br>Phone: <strong>59.8% / 50.7% / 54.3%</strong> (collapsed tray)</td>
+              <td>PC split: 42.7% steady (~85% Full Map)<br>Phone: 0% in Ledger / ~80% 1-tap Map</td>
+            </tr>
+            <tr>
+              <td><strong>Touch Targets &lt;44px &amp; Console Errors</strong></td>
+              <td><strong>8–12 violations</strong> · 0 console errors</td>
+              <td><strong>0 violations</strong> · 0 console errors</td>
+              <td><strong>0 violations</strong> · 0 console errors</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.82rem;color:var(--muted);margin-top:8px;">
+        <strong>Audio (#113) Harness Verification (PC &amp; Phone):</strong> Pre-gesture <code>unlocked=false</code> → Post-gesture <code>unlocked=true</code> · Mute &amp; track choice persisted across reload · 5× Fast-Forward Burst: <code>coalescedCues=4</code>, <code>stackedVoices=0</code>, <code>trackRestartsOnSeason=0</code> · Background/Foreground: <code>bgPauses=1</code>, <code>fgResumes=1</code>, <code>replayedCuesOnResume=0</code>.
+      </p>
+    </section>
+
+    <section class="card" aria-label="Side by side PC screenshots">
+      <p class="eyebrow">VISUAL EVIDENCE · PC DESKTOP (1440×900 · REAL GOOGLE CHROME)</p>
+      <h2>Side-by-Side PC Captures (Early, Late &amp; Crowded Crisis)</h2>
+      <div class="shots-3">
+        <figure><img src="./screenshots/baseline-pc-early.png" alt="Baseline PC Early" loading="lazy"><figcaption>Baseline (main) · PC 1440×900 · Early 1102</figcaption></figure>
+        <figure><img src="./screenshots/dir-a-pc-early.png" alt="Direction A PC Early" loading="lazy"><figcaption>Direction A (Map-First) · PC 1440×900 · Early 1102</figcaption></figure>
+        <figure><img src="./screenshots/dir-b-pc-early.png" alt="Direction B PC Early" loading="lazy"><figcaption>Direction B (Household-First) · PC 1440×900 · Early 1102</figcaption></figure>
+
+        <figure><img src="./screenshots/baseline-pc-late.png" alt="Baseline PC Late" loading="lazy"><figcaption>Baseline (main) · PC 1440×900 · Late 1365</figcaption></figure>
+        <figure><img src="./screenshots/dir-a-pc-late.png" alt="Direction A PC Late" loading="lazy"><figcaption>Direction A (Map-First) · PC 1440×900 · Late 1365</figcaption></figure>
+        <figure><img src="./screenshots/dir-b-pc-late.png" alt="Direction B PC Late" loading="lazy"><figcaption>Direction B (Household-First) · PC 1440×900 · Late 1365</figcaption></figure>
+
+        <figure><img src="./screenshots/baseline-pc-crowded.png" alt="Baseline PC Crowded" loading="lazy"><figcaption>Baseline (main) · PC 1440×900 · Crisis 1366 (resource bar hides banners!)</figcaption></figure>
+        <figure><img src="./screenshots/dir-a-pc-crowded.png" alt="Direction A PC Crowded" loading="lazy"><figcaption>Direction A (Map-First) · PC 1440×900 · Crisis 1366 (clear stacked alerts)</figcaption></figure>
+        <figure><img src="./screenshots/dir-b-pc-crowded.png" alt="Direction B PC Crowded" loading="lazy"><figcaption>Direction B (Household-First) · PC 1440×900 · Crisis 1366</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Side by side mobile screenshots">
+      <p class="eyebrow">VISUAL EVIDENCE · EMULATED PHONE PORTRAIT (390×844 · PHYSICAL PHONE PENDING)</p>
+      <h2>Side-by-Side Emulated Phone Captures</h2>
+      <div class="shots-3">
+        <figure class="phone-fig"><img src="./screenshots/baseline-phone-early.png" alt="Baseline Phone Early" loading="lazy"><figcaption>Baseline · Emulated Phone 390×844 · Early 1102</figcaption></figure>
+        <figure class="phone-fig"><img src="./screenshots/dir-a-phone-early.png" alt="Direction A Phone Early" loading="lazy"><figcaption>Direction A · Emulated Phone 390×844 · Early 1102</figcaption></figure>
+        <figure class="phone-fig"><img src="./screenshots/dir-b-phone-early.png" alt="Direction B Phone Early" loading="lazy"><figcaption>Direction B · Emulated Phone 390×844 · Early 1102</figcaption></figure>
+
+        <figure class="phone-fig"><img src="./screenshots/baseline-phone-crowded.png" alt="Baseline Phone Crowded" loading="lazy"><figcaption>Baseline · Emulated Phone 390×844 · Crisis 1366 (invasion banner clipped!)</figcaption></figure>
+        <figure class="phone-fig"><img src="./screenshots/dir-a-phone-crowded.png" alt="Direction A Phone Crowded" loading="lazy"><figcaption>Direction A · Emulated Phone 390×844 · Crisis 1366 (collapsed 5-alert bar)</figcaption></figure>
+        <figure class="phone-fig"><img src="./screenshots/dir-b-phone-crowded.png" alt="Direction B Phone Crowded" loading="lazy"><figcaption>Direction B · Emulated Phone 390×844 · Crisis 1366 (Ledger + 1-tap Map)</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Help, shortcuts and audio screenshots">
+      <p class="eyebrow">LEARNABILITY, KEYBOARD ACCESSIBILITY &amp; AUDIO (#114 / #113)</p>
+      <h2>Contextual Help, Searchable Guide, Shortcuts &amp; Audio Lab Captures</h2>
+      <div class="shots-2">
+        <figure><img src="./screenshots/dir-a-pc-help.png" alt="Dir A PC Contextual Help" loading="lazy"><figcaption>Direction A · PC · 550ms Delayed Contextual Hover Help Card</figcaption></figure>
+        <figure class="phone-fig"><img src="./screenshots/dir-a-phone-help.png" alt="Dir A Phone Touch Help" loading="lazy"><figcaption>Direction A · Emulated Phone · Non-Destructive Touch ⓘ Card</figcaption></figure>
+        <figure><img src="./screenshots/dir-b-pc-help.png" alt="Dir B PC Searchable Guide" loading="lazy"><figcaption>Direction B · PC · Searchable In-Game Guide (filtered "road")</figcaption></figure>
+        <figure><img src="./screenshots/dir-a-pc-shortcuts.png" alt="Dir A PC Shortcuts" loading="lazy"><figcaption>Direction A · PC · Remappable Shortcuts &amp; QWERTY/QWERTZ Verifier</figcaption></figure>
+        <figure><img src="./screenshots/audio-pc-lab.png" alt="Audio Lab PC" loading="lazy"><figcaption>Audio Lab (#113) · PC 1440×900 · Basque A/B Mixer &amp; Fast-Forward Log</figcaption></figure>
+        <figure class="phone-fig"><img src="./screenshots/audio-phone-lab.png" alt="Audio Lab Phone" loading="lazy"><figcaption>Audio Lab (#113) · Emulated Phone 390×844 · Full Controls &amp; Log</figcaption></figure>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

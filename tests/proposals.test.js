@@ -15,21 +15,26 @@ import {
   syncHouseholdProposals
 } from "../src/proposals.js";
 
-test("proposals are opt-in (default OFF) and inheritances default to animals (livestock) without silently switching", () => {
+test("proposals are enabled by default (toggleable OFF) and inheritances default to animals (livestock) without silently switching", () => {
   const state = createGame(STARTING_SCENARIOS[0]);
   const partners = STARTING_SCENARIOS;
+  assert.equal(state.proposals.enabled, true);
 
   // Turn off heads so etxe-1 needs inheritance
   state.residences[0].headPersonIds = [];
   state.animals = [];
   state.stores.livestock = 0;
 
-  // While disabled, seasonal advance must NOT create proposals
+  // Turning proposals OFF prevents seasonal advance from creating proposals and persists across save/load
+  setProposalsEnabled(state, false, partners);
   advanceSeason(state, { advanceNeighbors: false, scenarios: partners });
   assert.equal(state.proposals.enabled, false);
   assert.equal(state.proposals.items.length, 0);
+  const offLoaded = parseAndValidateSave(exportSavePayload(state, partners, {}), partners);
+  assert.equal(offLoaded.ok, true);
+  assert.equal(offLoaded.state.proposals.enabled, false);
 
-  // Turning opt-in proposals ON prepares editable proposal defaulting to livestock & showing shortfall explicitly
+  // Turning proposals ON prepares editable proposal defaulting to livestock & showing shortfall explicitly
   setProposalsEnabled(state, true, partners);
   assert.equal(state.proposals.enabled, true);
   const inheritProp = state.proposals.items.find((entry) => entry.kind === "inheritance");

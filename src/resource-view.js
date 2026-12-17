@@ -210,7 +210,7 @@ export function buildResourceBreakdown(state, resourceKey, seasonSummary = null)
       ],
       sites: [],
       workers: [],
-      projects
+      projects: (state.projects ?? []).filter((project) => project.type === "monument")
     };
   }
 
