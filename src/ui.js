@@ -77,8 +77,13 @@ import {
 import { buildResourceBreakdown, getPeopleOccupancy } from "./resource-view.js";
 import { formatFullName, formatShortName, getPersonSurnames } from "./names.js";
 import { inspectBuildingDemolition, inspectRoadRemoval } from "./demolition.js";
-import { createFoundingHeraldry, formatHeraldrySummary } from "./heraldry.js";
+import { createFoundingHeraldry, formatHeraldrySummary, resolvePartnerHeraldry } from "./heraldry.js";
 import { renderShieldSvg } from "./heraldry-svg.js";
+import {
+  computeMinimapBounds,
+  renderMinimapSvg,
+  unprojectMinimapPoint
+} from "./minimap.js";
 
 const els = {
   title: document.querySelector("#game-title"),
@@ -121,6 +126,12 @@ const els = {
   setupLoadSaveButton: document.querySelector("#setup-load-save-button"),
   setupAutosaveNote: document.querySelector("#setup-autosave-note"),
   loadSaveInput: document.querySelector("#load-save-input"),
+  minimapWidget: document.querySelector("#minimap-widget"),
+  minimapToggle: document.querySelector("#minimap-toggle"),
+  minimapBody: document.querySelector("#minimap-body"),
+  minimapCaption: document.querySelector("#minimap-caption"),
+  minimapCollapse: document.querySelector("#minimap-collapse"),
+  minimapCanvas: document.querySelector("#minimap-canvas"),
   slaughterButton: document.querySelector("#slaughter-button"),
   nextSeasonButton: document.querySelector("#next-season-button"),
   chronicleOverlay: document.querySelector("#chronicle-overlay"),
@@ -393,6 +404,7 @@ export function exitToMenuUI(autosaveInfo = {}) {
   els.actionDock.classList.add("is-hidden");
   els.timeBlock?.classList.add("is-hidden");
   els.resourceBar.classList.add("is-hidden");
+  els.minimapWidget?.classList.add("is-hidden");
   els.urgentRail?.classList.add("is-hidden");
   els.heirWarningBanner?.classList.add("is-hidden");
   els.foodWarningBanner?.classList.add("is-hidden");
@@ -412,6 +424,7 @@ export function startGameUI(state) {
   els.actionDock.classList.remove("is-hidden");
   els.timeBlock?.classList.remove("is-hidden");
   els.resourceBar.classList.remove("is-hidden");
+  els.minimapWidget?.classList.remove("is-hidden");
   els.seasonDialWrap?.classList.remove("is-hidden");
   els.seasonClock.classList.remove("is-hidden");
   renderHud(state);
@@ -1097,7 +1110,17 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
   els.panelContent.innerHTML = `
     <section class="panel-section">
       <div class="trade-summary">
-        <strong>${partnerScenario.placeName}</strong>
+        <div class="partner-crest-header">
+          ${renderShieldSvg(resolvePartnerHeraldry(partnerScenario), {
+            width: 44,
+            height: 52,
+            className: "partner-crest-svg"
+          })}
+          <div class="partner-crest-meta">
+            <strong>${escapeSvgText(partnerScenario.familyName)} · ${escapeSvgText(partnerScenario.placeName)}</strong>
+            <small class="etxe-heraldry-summary">${escapeSvgText(formatHeraldrySummary(resolvePartnerHeraldry(partnerScenario)))}</small>
+          </div>
+        </div>
         <span>${distanceKm.toFixed(1)} km from your nearest etxe</span>
         <span>Produces: ${produced.map((resource) => resourceEmoji(resource)).join(" ")}</span>
         ${partnerScenario.stores?.gold != null ? `<span>Gold reserve: 💰${partnerScenario.stores.gold}</span>` : ""}
@@ -1376,14 +1399,37 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   els.panelTitle.textContent = residence.name;
 
   if (!residence.opened || isInheritFlow) {
+    const targetShieldSvg = renderShieldSvg(residence.heraldry, {
+      width: 46,
+      height: 55,
+      unopened: !residence.opened,
+      className: "etxe-roster-crest"
+    });
+    const inlineMapSvg = renderMinimapSvg(state, {
+      width: 280,
+      height: 112,
+      scope: "family",
+      focusResidenceId: residence.id,
+      focusLabel: residence.name,
+      partnerScenarios: options.partnerScenarios ?? [],
+      showBuildRadii: !residence.opened,
+      ariaLabel: `Location of ${residence.name}`
+    });
     const eligible = isInheritFlow ? getEligibleEtxeHeirs(state, residence.id) : getEligibleEtxeFounders(state);
     if (!eligible.length) {
       els.panelContent.innerHTML = `
         <section class="panel-section">
-          <div class="etxe-capacity-card is-stacked">
-            <strong>${isInheritFlow ? `${residence.name} · needs heir` : "Built · not yet opened"}</strong>
-            <span>${isInheritFlow ? "Choose an heir and wife so the household can continue." : "Choose a founding couple so people can move in."}</span>
-            <small>Capacity: ${capacity} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+          <div class="etxe-heraldry-card">
+            ${targetShieldSvg}
+            <div class="etxe-capacity-card is-stacked">
+              <strong>${isInheritFlow ? `${residence.name} · needs heir` : "Built · not yet opened"}</strong>
+              <span>${isInheritFlow ? "Choose an heir and wife so the household can continue." : "Choose a founding couple so people can move in."}</span>
+              <small>Capacity: ${capacity} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+            </div>
+          </div>
+          <div class="inline-minimap-box" data-focus-minimap="true" role="button" tabindex="0" title="Click to center camera on ${escapeSvgText(residence.name)}">
+            ${inlineMapSvg}
+            <span class="inline-minimap-hint">${isInheritFlow ? `Camera & minimap centered on ${escapeSvgText(residence.name)}` : `Showing site of ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
           </div>
         </section>
         <section class="panel-section">
@@ -1391,6 +1437,9 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
           ${isInheritFlow ? `<button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to etxe</button>` : ""}
         </section>
       `;
+      els.panelContent.querySelector("[data-focus-minimap]")?.addEventListener("click", () => {
+        handlers.onFocusCoords?.(residence.coords);
+      });
       els.panelContent.querySelector("[data-cancel-inheritance]")?.addEventListener("click", () => {
         handlers.onCancelInheritance?.(residence.id);
       });
@@ -1430,13 +1479,22 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
         const previewLine = isInheritFlow
           ? `Inherits <strong>${residence.name}</strong> (Gen ${nextGen}) · ${discountText}${affordable ? "" : " · Need more stores"}`
           : `New etxe: <strong>${newEtxeName}</strong> · ${discountText}${affordable ? "" : " · Need more stores"}`;
-        return `<button type="button" class="wife-option-card${affordable ? "" : " is-unaffordable"}" data-wife-partner="${partner.id}">
-          <div class="wife-option-top">
-            <div><strong>${candidate.givenName} ${candidate.surname}</strong> <span class="wife-age">${candidate.age} yrs</span></div>
-            <span class="marriage-value-badge${tradeYears > 0 ? " is-discounted" : ""}">Value ${requiredValue}</span>
+        const partnerShieldHtml = renderShieldSvg(resolvePartnerHeraldry(partner), {
+          width: 32,
+          height: 38,
+          compact: true,
+          className: "wife-partner-shield"
+        });
+        return `<button type="button" class="wife-option-card wife-option-with-shield${affordable ? "" : " is-unaffordable"}" data-wife-partner="${partner.id}">
+          ${partnerShieldHtml}
+          <div class="wife-option-body">
+            <div class="wife-option-top">
+              <div><strong>${candidate.givenName} ${candidate.surname}</strong> <span class="wife-age">${candidate.age} yrs</span></div>
+              <span class="marriage-value-badge${tradeYears > 0 ? " is-discounted" : ""}">Value ${requiredValue}</span>
+            </div>
+            <span class="wife-family-meta">${partner.familyName} · ${partner.placeName} · ${distanceKm.toFixed(1)} km</span>
+            <span class="wife-etxe-preview">${previewLine}</span>
           </div>
-          <span class="wife-family-meta">${partner.familyName} · ${partner.placeName} · ${distanceKm.toFixed(1)} km</span>
-          <span class="wife-etxe-preview">${previewLine}</span>
         </button>`;
       })
       .join("");
@@ -1444,10 +1502,17 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     els.panelContent.innerHTML = `
       ${isInheritFlow ? `<div class="marriage-back-row"><button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to etxe</button><span class="muted">Gen ${nextGen} succession</span></div>` : ""}
       <section class="panel-section">
-        <div class="etxe-capacity-card is-stacked">
-          <strong>${isInheritFlow ? `${residence.name} · Needs heir` : "Built · not yet opened"}</strong>
-          <span>${isInheritFlow ? "Select an inheriting man and a wife to continue this etxe." : "Choose a founding couple so people can move in."}</span>
-          <small>Capacity: ${sortedResidentsForCap(residents.length, capacity)} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+        <div class="etxe-heraldry-card">
+          ${targetShieldSvg}
+          <div class="etxe-capacity-card is-stacked">
+            <strong>${isInheritFlow ? `${residence.name} · Needs heir` : "Built · not yet opened"}</strong>
+            <span>${isInheritFlow ? "Select an inheriting man and a wife to continue this etxe." : "Choose a founding couple so people can move in."}</span>
+            <small>Capacity: ${sortedResidentsForCap(residents.length, capacity)} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+          </div>
+        </div>
+        <div class="inline-minimap-box" data-focus-minimap="true" role="button" tabindex="0" title="Click to center camera on ${escapeSvgText(residence.name)}">
+          ${inlineMapSvg}
+          <span class="inline-minimap-hint">${isInheritFlow ? `House location: ${escapeSvgText(residence.name)}` : `New house location: ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
         </div>
       </section>
       <section class="panel-section">
@@ -1461,6 +1526,9 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       </section>
     `;
 
+    els.panelContent.querySelector("[data-focus-minimap]")?.addEventListener("click", () => {
+      handlers.onFocusCoords?.(residence.coords);
+    });
     els.panelContent.querySelector("[data-cancel-inheritance]")?.addEventListener("click", () => {
       handlers.onCancelInheritance?.(residence.id);
     });
@@ -2143,6 +2211,29 @@ export function openMarriagePanel(
     })
     .join("");
 
+  const targetShieldHtml = renderShieldSvg(residence.heraldry, {
+    width: 42,
+    height: 50,
+    unopened: !residence.opened,
+    className: "partner-crest-svg"
+  });
+  const partnerHeraldry = resolvePartnerHeraldry(partnerScenario);
+  const partnerShieldHtml = renderShieldSvg(partnerHeraldry, {
+    width: 42,
+    height: 50,
+    className: "partner-crest-svg"
+  });
+  const inlineMapSvg = renderMinimapSvg(state, {
+    width: 280,
+    height: 112,
+    scope: "family",
+    focusResidenceId: residence.id,
+    focusLabel: residence.name,
+    selectedPartnerId: partnerScenario.id,
+    partnerScenarios: options.partnerScenarios ?? [partnerScenario],
+    ariaLabel: `${residence.name} and ${partnerScenario.familyName} minimap`
+  });
+
   els.panelContent.innerHTML = `
     <div class="marriage-back-row">
       <button id="marriage-back" class="ghost-btn" type="button">← All wives</button>
@@ -2150,11 +2241,20 @@ export function openMarriagePanel(
     </div>
     <section class="panel-section">
       <div class="marriage-couple-card">
+        <div class="marriage-shields-row">
+          <div class="shield-chip-item">${targetShieldHtml}<span>${escapeSvgText(residence.name)}</span></div>
+          <span class="shield-plus" aria-hidden="true">+</span>
+          <div class="shield-chip-item">${partnerShieldHtml}<span>${escapeSvgText(partnerScenario.familyName)}</span></div>
+        </div>
         <span class="marriage-etxe-kicker">${isInheritMode ? `INHERITING ETXE (GEN ${nextGen})` : "NEW ETXE NAME"}</span>
         <strong>${isInheritMode ? residence.name : newEtxeName}</strong>
         <span class="marriage-couple-pair">${man.givenName} ${man.surname} (${man.age} · ${man.occupation}) + ${candidate.givenName} ${candidate.surname} (${candidate.age})</span>
         <span class="marriage-couple-origin">From ${partnerScenario.familyName} · ${partnerScenario.placeName} · ${distanceKm.toFixed(1)} km</span>
         <span class="marriage-discount-line">Required value ${requiredValue} · Base 10 − ${tradeYears} trade yr${tradeYears === 1 ? "" : "s"} (min 3)</span>
+      </div>
+      <div class="inline-minimap-box" data-focus-marriage-minimap="true" role="button" tabindex="0" title="Click to recenter camera on ${escapeSvgText(residence.name)}">
+        ${inlineMapSvg}
+        <span class="inline-minimap-hint">${isInheritMode ? `Inheriting ${escapeSvgText(residence.name)}` : `Opening ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
       </div>
     </section>
     ${relocationHtml}
@@ -2190,6 +2290,9 @@ export function openMarriagePanel(
   };
 
   backButton?.addEventListener("click", () => handlers.onBackToWives?.());
+  els.panelContent.querySelector("[data-focus-marriage-minimap]")?.addEventListener("click", () => {
+    handlers.onFocusCoords?.(residence.coords);
+  });
   paymentButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const resource = button.dataset.paymentResource;
@@ -2768,6 +2871,34 @@ export function openProposalsPanel(state, partnerScenarios = [], handlers = {}) 
             ? `Found & open ${item.residenceName}`
             : `Found new etxe (${item.proposedEtxeName ?? "choose site"})`;
 
+      const selectedPartner = validPartners.find((p) => p.id === item.partnerId) ?? validPartners[0] ?? null;
+      const targetResidence = item.residenceId
+        ? (state.residences ?? []).find((r) => r.id === item.residenceId)
+        : null;
+      const fallbackFounderResId =
+        candidates.find((c) => c.id === item.manId)?.residenceId ??
+        candidates[0]?.residenceId ??
+        state.residences?.[0]?.id ??
+        null;
+      const houseShield = renderShieldSvg(
+        targetResidence?.heraldry ?? state.residences?.[0]?.heraldry ?? createFoundingHeraldry({ id: state.scenarioId }),
+        { width: 32, height: 38, compact: true, unopened: targetResidence ? !targetResidence.opened : false }
+      );
+      const partnerShield = selectedPartner
+        ? renderShieldSvg(resolvePartnerHeraldry(selectedPartner), { width: 32, height: 38, compact: true })
+        : "";
+      const proposalMapSvg = renderMinimapSvg(state, {
+        width: 260,
+        height: 100,
+        scope: "family",
+        focusResidenceId: targetResidence?.id ?? fallbackFounderResId,
+        focusLabel: targetResidence ? targetResidence.name : "New etxe zone",
+        selectedPartnerId: selectedPartner?.id ?? null,
+        partnerScenarios: validPartners,
+        showBuildRadii: !targetResidence || !targetResidence.opened,
+        ariaLabel: `Map context for ${heading}`
+      });
+
       return `
         <article class="proposal-card" data-proposal-card="${item.id}">
           <div class="proposal-badges">
@@ -2775,9 +2906,19 @@ export function openProposalsPanel(state, partnerScenarios = [], handlers = {}) 
               ${item.kind === "founding" ? "FOUNDING PROPOSAL" : "INHERITANCE PROPOSAL"}
             </span>
             ${item.proactive ? '<span class="proposal-badge is-proactive">PROACTIVE OUTLOOK</span>' : ""}
+            <button type="button" class="ghost-btn proposal-locate-btn" data-locate-proposal="${item.id}" title="Center camera on house location">Locate</button>
           </div>
-          <strong>${heading}</strong>
-          <small class="muted">${item.triggerReason}</small>
+          <div class="proposal-shields-row">
+            ${houseShield}
+            ${partnerShield ? `<span class="shield-plus" aria-hidden="true">+</span>${partnerShield}` : ""}
+            <div>
+              <strong>${heading}</strong>
+              <small class="muted" style="display:block;">${item.triggerReason}</small>
+            </div>
+          </div>
+          <div class="inline-minimap-box" data-locate-proposal="${item.id}" role="button" tabindex="0" title="Click to focus camera on house">
+            ${proposalMapSvg}
+          </div>
           <div class="proposal-fields">
             <label>${item.kind === "inheritance" ? "Heir" : "Founder"}
               <select data-proposal-man="${item.id}">${manOptions}</select>
@@ -2832,6 +2973,11 @@ export function openProposalsPanel(state, partnerScenarios = [], handlers = {}) 
   els.panelContent.querySelectorAll("[data-decline-proposal]").forEach((button) => {
     button.addEventListener("click", () =>
       handlers.onDeclineProposal?.(button.dataset.declineProposal)
+    );
+  });
+  els.panelContent.querySelectorAll("[data-locate-proposal]").forEach((node) => {
+    node.addEventListener("click", () =>
+      handlers.onLocateProposal?.(node.dataset.locateProposal)
     );
   });
 
@@ -3268,5 +3414,98 @@ export function renderAudioPopover(snapshot, handlers = {}, { open = false } = {
   });
   els.audioPopover.querySelector("#audio-clicks-toggle")?.addEventListener("change", (event) => {
     handlers.onUpdatePrefs?.({ uiClicks: event.target.checked });
+  });
+}
+
+let hudMinimapExpanded = typeof window !== "undefined" ? window.innerWidth > 760 : true;
+let hudMinimapBounds = null;
+let hudMinimapDimensions = { width: 184, height: 116 };
+
+function applyHudMinimapExpandedUi() {
+  if (!els.minimapWidget || !els.minimapToggle || !els.minimapBody) return;
+  els.minimapWidget.classList.toggle("is-collapsed", !hudMinimapExpanded);
+  els.minimapToggle.setAttribute("aria-expanded", hudMinimapExpanded ? "true" : "false");
+  els.minimapBody.classList.toggle("is-hidden", !hudMinimapExpanded);
+}
+
+export function initHudMinimap(handlers = {}) {
+  hudMinimapExpanded = typeof window !== "undefined" ? window.innerWidth > 760 : true;
+  applyHudMinimapExpandedUi();
+
+  els.minimapToggle?.addEventListener("click", () => {
+    hudMinimapExpanded = !hudMinimapExpanded;
+    applyHudMinimapExpandedUi();
+    handlers.onToggle?.(hudMinimapExpanded);
+  });
+
+  els.minimapCollapse?.addEventListener("click", () => {
+    hudMinimapExpanded = false;
+    applyHudMinimapExpandedUi();
+    handlers.onToggle?.(false);
+  });
+
+  els.minimapCanvas?.addEventListener("click", (event) => {
+    if (!hudMinimapBounds) return;
+    const rect = els.minimapCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((event.clientX - rect.left) / rect.width) * hudMinimapDimensions.width;
+    const y = ((event.clientY - rect.top) / rect.height) * hudMinimapDimensions.height;
+    const coords = unprojectMinimapPoint(
+      x,
+      y,
+      hudMinimapBounds,
+      hudMinimapDimensions.width,
+      hudMinimapDimensions.height
+    );
+    handlers.onPanTo?.(coords);
+  });
+}
+
+export function renderHudMinimap(state, options = {}) {
+  if (!state || !els.minimapWidget || !els.minimapCanvas) return;
+  els.minimapWidget.classList.remove("is-hidden");
+  applyHudMinimapExpandedUi();
+
+  const focusRes = options.focusResidenceId
+    ? (state.residences ?? []).find((r) => r.id === options.focusResidenceId)
+    : null;
+  const focusCoords = options.focusCoords ?? focusRes?.coords ?? null;
+  const partnerCoords = options.selectedPartnerId
+    ? (options.partnerScenarios ?? []).find((p) => p.id === options.selectedPartnerId)?.center ?? null
+    : null;
+
+  hudMinimapBounds = computeMinimapBounds(state, {
+    scope: options.scope ?? "family",
+    focusCoords,
+    partnerCoords,
+    placementHoverCoords: options.placementHoverCoords
+  });
+  hudMinimapCanvasRender(state, options, focusRes, focusCoords);
+}
+
+function hudMinimapCanvasRender(state, options, focusRes, focusCoords) {
+  if (els.minimapCaption) {
+    if (options.placementMode === "etxe") {
+      els.minimapCaption.textContent = "New etxe range (1.5 km)";
+    } else if (focusRes) {
+      els.minimapCaption.textContent = focusRes.name;
+    } else {
+      els.minimapCaption.textContent = `${state.familyName} region`;
+    }
+  }
+  els.minimapCanvas.innerHTML = renderMinimapSvg(state, {
+    width: hudMinimapDimensions.width,
+    height: hudMinimapDimensions.height,
+    bounds: hudMinimapBounds,
+    focusResidenceId: options.focusResidenceId ?? null,
+    focusCoords,
+    focusLabel: options.focusLabel ?? focusRes?.name ?? "",
+    selectedPartnerId: options.selectedPartnerId ?? null,
+    partnerScenarios: options.partnerScenarios ?? [],
+    placementMode: options.placementMode ?? null,
+    placementHoverCoords: options.placementHoverCoords ?? null,
+    showBuildRadii: Boolean(options.showBuildRadii || options.placementMode === "etxe"),
+    viewportBounds: options.viewportBounds ?? null,
+    ariaLabel: options.placementMode === "etxe" ? "Minimap showing buildable 1.5 km zones for a new etxe" : "Etxeak live minimap"
   });
 }

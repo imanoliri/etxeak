@@ -6,6 +6,7 @@ import { computeMarkerScaleForZoom, getMapPeoplePlacements } from "./map-people.
 import { getEtxeWarningState, isEtxeInheritable } from "./households.js";
 import { getBuildAnchors } from "./roads.js";
 import { FIND_TYPES, evaluateResourceFinds } from "./finds.js";
+import { resolvePartnerHeraldry } from "./heraldry.js";
 import { renderShieldSvg } from "./heraldry-svg.js";
 
 const PLAYABLE_BOUNDS = window.L.latLngBounds(
@@ -639,14 +640,25 @@ export function showCommercePartners(mapContext, scenarios, activeScenarioId, st
     if (Array.isArray(scenario.center)) frameCoords.push(scenario.center);
     const produced = getScenarioProducedResources(scenario);
     const distanceKm = getTradeDistanceKm(state, scenario);
+    const shieldHtml = renderShieldSvg(resolvePartnerHeraldry(scenario), {
+      width: 22,
+      height: 26,
+      compact: true
+    });
+    const icon = window.L.divIcon({
+      className: "",
+      html: `<div class="game-marker commerce commerce-shield-marker" data-kind="trade" title="${escapeHtml(scenario.familyName)}">${shieldHtml}<span class="marker-role-pip" aria-hidden="true">${markerSvg("trade")}</span></div>`,
+      iconSize: [38, 38],
+      iconAnchor: [19, 19]
+    });
     const marker = window.L.marker(scenario.center, {
-      icon: divIcon("trade", "commerce"),
+      icon,
       zIndexOffset: 1000
     });
 
     const producedText = produced.map((resource) => RESOURCE_EMOJI[resource] ?? getResourceLabel(resource)).join(" ");
     marker.bindPopup(
-      `<strong>${scenario.familyName}</strong><br><span>${scenario.placeName}</span><br><span>${distanceKm.toFixed(1)} km away</span><br><span>Produces: ${producedText || "none"}</span>`
+      `<div class="popup-shield-row">${shieldHtml}<div><strong>${escapeHtml(scenario.familyName)}</strong><br><span>${escapeHtml(scenario.placeName)}</span></div></div><span>${distanceKm.toFixed(1)} km away</span><br><span>Produces: ${producedText || "none"}</span>`
     );
     marker.bindTooltip(`${scenario.familyName} · trade`, { direction: "top" });
     marker.on("click", () => onChoose?.(scenario.id));
@@ -676,9 +688,19 @@ export function showMarriagePartners(
     const { partner, candidate, requiredValue } = option;
     if (Array.isArray(partner?.center)) frameCoords.push(partner.center);
     const isSelected = partner.id === selectedScenarioId;
+    const shieldHtml = renderShieldSvg(resolvePartnerHeraldry(partner), {
+      width: 20,
+      height: 24,
+      compact: true
+    });
 
     const marker = window.L.marker(partner.center, {
-      icon: divIcon("marriage", isSelected ? "marriage is-selected" : "marriage"),
+      icon: window.L.divIcon({
+        className: "",
+        html: `<div class="game-marker marriage commerce-shield-marker${isSelected ? " is-selected" : ""}" data-kind="marriage">${shieldHtml}<span class="marker-role-pip" aria-hidden="true">${markerSvg("marriage")}</span></div>`,
+        iconSize: [38, 38],
+        iconAnchor: [19, 19]
+      }),
       zIndexOffset: isSelected ? 1200 : 1000
     });
     marker.bindTooltip(
@@ -691,7 +713,7 @@ export function showMarriagePartners(
     const pillMarker = window.L.marker(partner.center, {
       icon: window.L.divIcon({
         className: "map-pill-anchor",
-        html: `<div class="marriage-map-pill${isSelected ? " is-selected" : ""}"><strong>${candidate.givenName} ${candidate.surname}</strong> · <span>Val ${requiredValue}</span></div>`,
+        html: `<div class="marriage-map-pill${isSelected ? " is-selected" : ""}"><span class="marriage-pill-crest">${shieldHtml}</span><strong>${candidate.givenName} ${candidate.surname}</strong> · <span>Val ${requiredValue}</span></div>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0]
       }),
@@ -1064,4 +1086,51 @@ export function renderGameState(mapContext, state, handlers = {}) {
 
 export function focusOn(mapContext, coords, zoom = 13) {
   mapContext.map.flyTo(coords, zoom, { duration: 0.6 });
+}
+
+export function focusResidenceWithPanelOffset(
+  mapContext,
+  coords,
+  { zoom = 14, sidePanelOpen = true } = {}
+) {
+  if (!mapContext?.map || !Array.isArray(coords)) return;
+  const map = mapContext.map;
+  if (!sidePanelOpen || typeof map.project !== "function" || typeof map.unproject !== "function") {
+    map.flyTo(coords, zoom, { duration: 0.55 });
+    return;
+  }
+  const isWide = typeof window !== "undefined" && window.innerWidth > 700;
+  const point = map.project(coords, zoom);
+  const shifted = window.L.point(
+    point.x + (isWide ? 190 : 0),
+    point.y + (isWide ? 0 : 90)
+  );
+  const targetCenter = map.unproject(shifted, zoom);
+  map.flyTo(targetCenter, zoom, { duration: 0.55 });
+}
+
+export function highlightFocusTarget(mapContext, coords) {
+  if (!mapContext?.previewLayer) return;
+  mapContext.previewLayer.clearLayers();
+  if (!Array.isArray(coords)) return;
+  window.L.circleMarker(coords, {
+    radius: 28,
+    color: "#c83b2b",
+    weight: 3,
+    dashArray: "6 4",
+    fillColor: "#e6aa3a",
+    fillOpacity: 0.18,
+    interactive: false
+  }).addTo(mapContext.previewLayer);
+}
+
+export function getMapViewportBounds(mapContext) {
+  const bounds = mapContext?.map?.getBounds?.();
+  if (!bounds) return null;
+  return {
+    south: bounds.getSouth(),
+    west: bounds.getWest(),
+    north: bounds.getNorth(),
+    east: bounds.getEast()
+  };
 }

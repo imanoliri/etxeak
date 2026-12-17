@@ -16,6 +16,19 @@
   <main class="game-shell">
     <section class="map-stage" aria-label="Etxeak topographic map">
       <div id="map" tabindex="0" aria-label="Basque valley topographic map (Arrow keys pan, +/- zoom)"></div>
+      <aside id="minimap-widget" class="minimap-widget is-hidden" aria-label="Region minimap">
+        <button id="minimap-toggle" class="minimap-toggle" type="button" aria-expanded="true" title="Toggle minimap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Zm6-2.5v13.5m6-11V20"/></svg>
+          <span>Map</span>
+        </button>
+        <div id="minimap-body" class="minimap-body">
+          <div class="minimap-head">
+            <span id="minimap-caption" class="minimap-caption">Valley overview</span>
+            <button id="minimap-collapse" class="minimap-collapse-btn" type="button" aria-label="Collapse minimap" title="Collapse minimap">−</button>
+          </div>
+          <div id="minimap-canvas" class="minimap-canvas" role="button" tabindex="0" aria-label="Click minimap to pan camera"></div>
+        </div>
+      </aside>
     </section>
 
     <div class="top-hud-stack">

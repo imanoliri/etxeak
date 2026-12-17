@@ -55,6 +55,9 @@ import {
   closeMapPopups,
   createMap,
   focusOn,
+  focusResidenceWithPanelOffset,
+  getMapViewportBounds,
+  highlightFocusTarget,
   highlightRemovalTarget,
   renderGameState,
   renderMineralDeposits,
@@ -73,6 +76,7 @@ import {
   closePanel,
   exitToMenuUI,
   hidePlacement,
+  initHudMinimap,
   openAssetPanel,
   openChronicleModal,
   openCommercePanel,
@@ -92,6 +96,7 @@ import {
   openVoyagesPanel,
   renderAudioPopover,
   renderHud,
+  renderHudMinimap,
   renderScenarioSelection,
   renderSeasonTimer,
   setActiveDockAction,
@@ -150,6 +155,10 @@ let mobileUrgentExpanded = false;
 let chainPlacementActive = false;
 let buildPanelOpen = false;
 let savePanelOpen = false;
+let activeTradePartnerId = null;
+let focusedProposalId = null;
+let etxePlacementHoverCoords = null;
+let lastMinimapHoverAt = 0;
 
 const soundscape = new EtxeakSoundscape({ baseUrl: "." });
 const helpController = createHelpController();
@@ -205,9 +214,29 @@ function triggerBuildingClickSound(kind) {
 }
 
 const mapContext = createMap(handleMapClick);
+initHudMinimap({
+  onPanTo: (coords) => {
+    if (!state || !Array.isArray(coords)) return;
+    focusOn(mapContext, coords, Math.max(mapContext.map.getZoom(), 12.5));
+  }
+});
+mapContext.map.on("moveend zoomend", () => {
+  if (state) syncHudMinimap();
+});
 mapContext.map.on("mousemove", (event) => {
-  if (!state || placementType !== "road" || !roadPlacementStart) return;
-  updateRoadHoverPreview(mapContext, roadPlacementStart.coords, [event.latlng.lat, event.latlng.lng], state);
+  if (!state) return;
+  if (placementType === "road" && roadPlacementStart) {
+    updateRoadHoverPreview(mapContext, roadPlacementStart.coords, [event.latlng.lat, event.latlng.lng], state);
+    return;
+  }
+  if (placementType === "etxe") {
+    etxePlacementHoverCoords = [event.latlng.lat, event.latlng.lng];
+    const now = Date.now();
+    if (now - lastMinimapHoverAt >= 85) {
+      lastMinimapHoverAt = now;
+      syncHudMinimap();
+    }
+  }
 });
 
 window.addEventListener("keydown", (event) => {
@@ -235,8 +264,81 @@ function clearOpenPanelFlags() {
   heirPanelOpen = false;
   voyagesPanelOpen = false;
   defensePanelOpen = false;
+  focusedProposalId = null;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
+}
+
+function getProposalFocusTarget(proposalId = null) {
+  if (!state?.proposals?.items?.length) return null;
+  const item =
+    (proposalId && state.proposals.items.find((entry) => entry.id === proposalId)) ??
+    state.proposals.items[0];
+  if (!item) return null;
+  const explicitRes = item.residenceId
+    ? (state.residences ?? []).find((entry) => entry.id === item.residenceId)
+    : null;
+  const founder = item.manId ? (state.people ?? []).find((entry) => entry.id === item.manId) : null;
+  const founderRes = founder?.residenceId
+    ? (state.residences ?? []).find((entry) => entry.id === founder.residenceId)
+    : null;
+  const targetRes = explicitRes ?? founderRes ?? state.residences?.[0] ?? null;
+  return { item, targetRes, isNewEtxe: !explicitRes };
+}
+
+function focusCameraOnProposal(proposalId = null) {
+  const target = getProposalFocusTarget(proposalId);
+  if (!target?.targetRes?.coords) return;
+  focusedProposalId = target.item.id;
+  focusResidenceWithPanelOffset(mapContext, target.targetRes.coords, {
+    zoom: target.isNewEtxe ? 13 : 14,
+    sidePanelOpen: true
+  });
+  highlightFocusTarget(mapContext, target.targetRes.coords);
+}
+
+function syncHudMinimap() {
+  if (!state) return;
+  let focusResidenceId = null;
+  let focusCoords = null;
+  let focusLabel = "";
+  let selectedPartnerId = null;
+  let showBuildRadii = false;
+
+  if (placementType === "etxe") {
+    showBuildRadii = true;
+    focusResidenceId = selectedFamilyEtxeId ?? state.residences?.[0]?.id ?? null;
+    focusLabel = "New etxe range";
+  } else if (pendingEtxeOpening) {
+    focusResidenceId = pendingEtxeOpening.residenceId;
+    selectedPartnerId = pendingEtxeOpening.partnerId;
+    showBuildRadii = pendingEtxeOpening.mode !== "inherit";
+  } else if (proposalsPanelOpen) {
+    const target = getProposalFocusTarget(focusedProposalId);
+    if (target?.targetRes) {
+      focusResidenceId = target.targetRes.id;
+      focusLabel = target.isNewEtxe ? "New etxe zone" : target.targetRes.name;
+      selectedPartnerId = target.item.partnerId ?? null;
+      showBuildRadii = target.isNewEtxe || target.targetRes.opened === false;
+    }
+  } else if (openResidencePanelId) {
+    focusResidenceId = openResidencePanelId;
+  } else if (commerceMode && activeTradePartnerId) {
+    selectedPartnerId = activeTradePartnerId;
+  }
+
+  renderHudMinimap(state, {
+    scope: "family",
+    focusResidenceId,
+    focusCoords,
+    focusLabel,
+    selectedPartnerId,
+    partnerScenarios: getPartnerFamilies(),
+    placementMode: placementType,
+    placementHoverCoords: placementType === "etxe" ? etxePlacementHoverCoords : null,
+    showBuildRadii,
+    viewportBounds: getMapViewportBounds(mapContext)
+  });
 }
 
 function syncDockHighlight() {
@@ -280,6 +382,7 @@ function renderHudState() {
     }
   });
   syncDockHighlight();
+  syncHudMinimap();
 }
 
 function openFamilyView() {
@@ -511,6 +614,9 @@ bindStaticActions({
     clearOpenPanelFlags();
     if (pendingEtxeOpening) {
       clearExternalFamilyMode();
+    } else if (commerceMode) {
+      activeTradePartnerId = null;
+      clearRemovalHighlight(mapContext);
     }
     renderHudState();
   }
@@ -993,14 +1099,22 @@ const proposalHandlers = {
     clearRemovalHighlight(mapContext);
     proposalsPanelOpen = true;
     openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
+    focusCameraOnProposal(focusedProposalId);
     renderHudState();
+  },
+  onLocateProposal(proposalId) {
+    if (!state) return;
+    focusCameraOnProposal(proposalId);
+    syncHudMinimap();
   },
   onEditProposal(proposalId, patch) {
     if (!state) return;
+    focusedProposalId = proposalId;
     editProposal(state, proposalId, patch, getPartnerFamilies());
     hasUnsavedChanges = true;
     persistAutosave();
     openProposalsPanel(state, getPartnerFamilies(), proposalHandlers);
+    focusCameraOnProposal(proposalId);
     renderHudState();
   },
   onAcceptProposal(proposalId) {
@@ -1094,6 +1208,12 @@ const residenceHandlers = {
   },
   onStartInheritance(residenceId) {
     openCoupleSelectionFlow(residenceId, { mode: "inherit" });
+  },
+  onFocusCoords(coords) {
+    if (!Array.isArray(coords)) return;
+    focusResidenceWithPanelOffset(mapContext, coords, { zoom: 14, sidePanelOpen: true });
+    highlightFocusTarget(mapContext, coords);
+    syncHudMinimap();
   },
   onCancelInheritance(residenceId) {
     clearExternalFamilyMode();
@@ -1265,8 +1385,12 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
   clearOtherFamilies(mapContext);
   showMarriagePartners(mapContext, marriageOptions, state, handleSelectMarriagePartner, {
     selectedScenarioId: pendingEtxeOpening.partnerId,
-    fitView: !preserveSelection
+    fitView: false
   });
+  if (Array.isArray(residence.coords)) {
+    focusResidenceWithPanelOffset(mapContext, residence.coords, { zoom: 14, sidePanelOpen: true });
+    highlightFocusTarget(mapContext, residence.coords);
+  }
 
   if (pendingEtxeOpening.partnerId) {
     const partner = getPartnerFamily(state, pendingEtxeOpening.partnerId, STARTING_SCENARIOS);
@@ -1278,13 +1402,23 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
         partner,
         {
           onBackToWives: handleBackToWives,
+          onFocusCoords: (coords) => {
+            focusResidenceWithPanelOffset(mapContext, coords, { zoom: 14, sidePanelOpen: true });
+            highlightFocusTarget(mapContext, coords);
+            syncHudMinimap();
+          },
           onSelectPayment: (resource) => {
             if (pendingEtxeOpening) pendingEtxeOpening.paymentResource = resource;
           },
           onConfirmMarriage: handleConfirmMarriage
         },
-        { mode, paymentResource: pendingEtxeOpening.paymentResource }
+        {
+          mode,
+          paymentResource: pendingEtxeOpening.paymentResource,
+          partnerScenarios: partnerFamilies
+        }
       );
+      syncHudMinimap();
       return;
     }
     pendingEtxeOpening.partnerId = null;
@@ -1295,6 +1429,7 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
     selectedManId: pendingEtxeOpening.manId,
     partnerScenarios: partnerFamilies
   });
+  syncHudMinimap();
 }
 
 function openUnopenedEtxeFlow(residenceId, options = {}) {
@@ -1327,10 +1462,16 @@ function handleSelectMarriagePartner(scenarioId) {
   pendingEtxeOpening.partnerId = scenarioId;
   pendingEtxeOpening.paymentResource = null;
 
-  const marriageOptions = getMarriageOptions(state, getPartnerFamilies());
+  const partnerFamilies = getPartnerFamilies();
+  const marriageOptions = getMarriageOptions(state, partnerFamilies);
   showMarriagePartners(mapContext, marriageOptions, state, handleSelectMarriagePartner, {
     selectedScenarioId: scenarioId
   });
+  const targetRes = state.residences.find((entry) => entry.id === pendingEtxeOpening.residenceId);
+  if (targetRes?.coords) {
+    focusResidenceWithPanelOffset(mapContext, targetRes.coords, { zoom: 14, sidePanelOpen: true });
+    highlightFocusTarget(mapContext, targetRes.coords);
+  }
 
   openMarriagePanel(
     state,
@@ -1339,13 +1480,22 @@ function handleSelectMarriagePartner(scenarioId) {
     partner,
     {
       onBackToWives: handleBackToWives,
+      onFocusCoords: (coords) => {
+        focusResidenceWithPanelOffset(mapContext, coords, { zoom: 14, sidePanelOpen: true });
+        highlightFocusTarget(mapContext, coords);
+        syncHudMinimap();
+      },
       onSelectPayment: (resource) => {
         if (pendingEtxeOpening) pendingEtxeOpening.paymentResource = resource;
       },
       onConfirmMarriage: handleConfirmMarriage
     },
-    { mode: pendingEtxeOpening.mode ?? "open" }
+    {
+      mode: pendingEtxeOpening.mode ?? "open",
+      partnerScenarios: partnerFamilies
+    }
   );
+  syncHudMinimap();
 }
 
 function handleBackToWives() {
@@ -1394,10 +1544,12 @@ function beginPlacement(type) {
   buildPanelOpen = false;
   placementType = type;
   roadPlacementStart = null;
+  etxePlacementHoverCoords = null;
   setChainPlacementActive(chainPlacementActive);
   showPlacementTerrain(mapContext, type, state, { roadStart: null });
   showPlacement(type, state, { roadStart: null });
   syncDockHighlight();
+  syncHudMinimap();
 }
 
 function reselectRoadStart() {
@@ -1411,9 +1563,11 @@ function reselectRoadStart() {
 function cancelPlacement() {
   placementType = null;
   roadPlacementStart = null;
+  etxePlacementHoverCoords = null;
   clearPlacementTerrain(mapContext, state);
   hidePlacement();
   syncDockHighlight();
+  syncHudMinimap();
 }
 
 function handleMapClick(coords, options = {}) {
@@ -1504,16 +1658,27 @@ function toggleCommerce() {
 
 function clearExternalFamilyMode() {
   commerceMode = false;
+  activeTradePartnerId = null;
   pendingEtxeOpening = null;
   setCommerceActive(false);
   clearCommercePartners(mapContext);
+  clearRemovalHighlight(mapContext);
   refreshMap();
+  syncHudMinimap();
 }
 
 function openTradePartner(scenarioId) {
   if (!state || !commerceMode) return;
   const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
   if (!partner || partner.id === state.scenarioId) return;
+  activeTradePartnerId = partner.id;
+  if (Array.isArray(partner.center)) {
+    focusResidenceWithPanelOffset(mapContext, partner.center, {
+      zoom: Math.max(mapContext.map.getZoom(), 11.5),
+      sidePanelOpen: true
+    });
+    highlightFocusTarget(mapContext, partner.center);
+  }
   openCommercePanel(
     state,
     partner,
@@ -1524,6 +1689,7 @@ function openTradePartner(scenarioId) {
     },
     commerceSelection
   );
+  syncHudMinimap();
 }
 
 function handleCommerceSelectionChange(giveResource, receiveResource, amount = 1) {

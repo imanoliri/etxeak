@@ -4420,3 +4420,382 @@ iframe[title="Powered by Netlify"] {
     padding: 6px 9px !important;
   }
 }
+
+
+/* --- Partner Heraldry in Trade / Marriage / Proposals & Live/Contextual Minimap --- */
+
+.partner-crest-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(23, 38, 31, 0.1);
+}
+
+.partner-crest-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.partner-crest-meta strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.94rem;
+}
+
+.partner-crest-svg {
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(17, 27, 22, 0.22));
+}
+
+.wife-option-card.wife-option-with-shield {
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.wife-option-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wife-partner-shield {
+  display: block;
+  margin-top: 2px;
+  filter: drop-shadow(0 1px 3px rgba(17, 27, 22, 0.2));
+}
+
+.marriage-shields-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(139, 63, 79, 0.16);
+}
+
+.shield-chip-item {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.shield-chip-item span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.shield-plus {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #8b3f4f;
+}
+
+.proposal-shields-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.proposal-shields-row .shield-plus {
+  font-size: 0.85rem;
+}
+
+.proposal-locate-btn {
+  margin-left: auto;
+  min-height: 28px !important;
+  padding: 3px 9px !important;
+  font-size: 0.71rem !important;
+}
+
+.inline-minimap-box {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 5px;
+  border: 1px solid rgba(23, 38, 31, 0.16);
+  border-radius: 10px;
+  background: rgba(248, 246, 239, 0.9);
+  cursor: pointer;
+}
+
+.inline-minimap-box:hover {
+  border-color: rgba(23, 38, 31, 0.36);
+}
+
+.inline-minimap-hint {
+  font-size: 0.68rem;
+  font-weight: 650;
+  text-align: center;
+  opacity: 0.76;
+}
+
+.commerce-shield-marker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(248, 246, 239, 0.96) !important;
+  border: 2px solid #17261f !important;
+  padding: 2px;
+}
+
+.commerce-shield-marker.is-selected {
+  border-color: #c83b2b !important;
+  box-shadow: 0 0 0 3px rgba(200, 59, 43, 0.32), 0 4px 12px rgba(17, 27, 22, 0.36);
+}
+
+.marker-role-pip {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #17261f;
+  color: #f8f6ef;
+  border: 1.5px solid #f8f6ef;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.marker-role-pip svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+
+.popup-shield-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.marriage-pill-crest {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* HUD Minimap Widget */
+.minimap-widget {
+  position: absolute;
+  z-index: 950;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 74px));
+  pointer-events: auto;
+}
+
+.minimap-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid rgba(23, 38, 31, 0.22);
+  border-radius: 12px;
+  background: rgba(248, 246, 239, 0.94);
+  color: #17261f;
+  font-size: 0.74rem;
+  font-weight: 750;
+  box-shadow: 0 8px 20px rgba(17, 27, 22, 0.22);
+  backdrop-filter: blur(8px);
+}
+
+.minimap-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.minimap-widget.is-collapsed .minimap-toggle {
+  display: inline-flex;
+}
+
+.minimap-body {
+  width: 192px;
+  border: 1px solid rgba(23, 38, 31, 0.2);
+  border-radius: 12px;
+  padding: 6px;
+  background: rgba(248, 246, 239, 0.95);
+  box-shadow: 0 10px 24px rgba(17, 27, 22, 0.24);
+  backdrop-filter: blur(8px);
+}
+
+.minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.minimap-caption {
+  font-size: 0.67rem;
+  font-weight: 750;
+  color: #17261f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.minimap-collapse-btn {
+  min-width: 24px;
+  min-height: 24px;
+  border: 1px solid rgba(23, 38, 31, 0.16);
+  border-radius: 6px;
+  background: rgba(23, 38, 31, 0.06);
+  color: #17261f;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  padding: 0;
+}
+
+.minimap-canvas {
+  cursor: crosshair;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(23, 38, 31, 0.16);
+}
+
+.etxeak-minimap-svg {
+  display: block;
+}
+
+.minimap-land {
+  fill: #e8e2ce;
+}
+
+.minimap-sea {
+  fill: #9dc2cf;
+  opacity: 0.9;
+}
+
+.minimap-road {
+  stroke: #8f472d;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.minimap-build-ring {
+  fill: rgba(75, 155, 93, 0.14);
+  stroke: #2f7441;
+  stroke-width: 1.1;
+  stroke-dasharray: 3 2;
+}
+
+.minimap-partner {
+  fill: #5a6660;
+  stroke: #f8f6ef;
+  stroke-width: 1;
+  opacity: 0.78;
+}
+
+.minimap-partner.is-selected {
+  fill: #8b3f4f;
+  stroke: #f7c95c;
+  stroke-width: 1.8;
+  opacity: 1;
+}
+
+.minimap-etxe.is-opened {
+  fill: #1f5c39;
+  stroke: #f8f6ef;
+  stroke-width: 1.2;
+}
+
+.minimap-etxe.is-unopened {
+  fill: #e8dfc8;
+  stroke: #a16f22;
+  stroke-width: 1.4;
+  stroke-dasharray: 2 1.5;
+}
+
+.minimap-etxe.is-alert {
+  stroke: #c83b2b;
+  stroke-width: 1.7;
+}
+
+.minimap-viewport {
+  fill: rgba(255, 255, 255, 0.12);
+  stroke: #17261f;
+  stroke-width: 1.1;
+  stroke-dasharray: 3 2;
+}
+
+.minimap-crosshair {
+  stroke: rgba(200, 59, 43, 0.45);
+  stroke-width: 0.9;
+  stroke-dasharray: 2 2;
+}
+
+.minimap-focus-halo {
+  fill: rgba(200, 59, 43, 0.16);
+  stroke: #c83b2b;
+  stroke-width: 1.4;
+}
+
+.minimap-focus-dot {
+  fill: #c83b2b;
+  stroke: #fff7e8;
+  stroke-width: 1.4;
+}
+
+.minimap-focus-label {
+  font-size: 9px;
+  font-weight: 800;
+  fill: #17261f;
+  paint-order: stroke;
+  stroke: rgba(248, 246, 239, 0.94);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.minimap-candidate-ring {
+  fill: rgba(47, 116, 65, 0.22);
+  stroke: #2f7441;
+  stroke-width: 1.3;
+}
+
+.minimap-candidate-dot {
+  fill: #2f7441;
+  stroke: #f8f6ef;
+  stroke-width: 1;
+}
+
+@media (max-width: 760px) {
+  .minimap-widget {
+    left: 10px;
+    bottom: max(70px, calc(env(safe-area-inset-bottom) + 66px));
+  }
+
+  .minimap-toggle {
+    display: inline-flex;
+  }
+
+  .minimap-widget:not(.is-collapsed) .minimap-toggle {
+    margin-bottom: 4px;
+  }
+
+  .minimap-collapse-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
