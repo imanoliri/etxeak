@@ -22,6 +22,9 @@ body {
   overflow: hidden;
   background: #17261f;
   color: #17261f;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 button,
@@ -37,6 +40,26 @@ button {
 button:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+button,
+img,
+svg {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="number"],
+input[type="url"],
+textarea,
+[contenteditable="true"],
+.is-selectable-text {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .game-shell,

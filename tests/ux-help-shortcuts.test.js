@@ -85,4 +85,6 @@ test("Map-First production index.html and styles.css wire audio, help, shortcuts
   assert.match(html, /id="toggle-chain-placement"/);
   assert.match(css, /\.top-hud-stack \.resource-bar[\s\S]*?background:\s*rgba\(248,\s*246,\s*239/);
   assert.match(css, /\.bottom-hud-area \.season-feedback/);
+  assert.match(css, /body\s*\{[\s\S]*?user-select:\s*none;/);
+  assert.match(css, /input\[type="text"\][\s\S]*?user-select:\s*text;/);
 });
