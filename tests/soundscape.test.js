@@ -9,7 +9,9 @@ import {
   DEFAULT_AUDIO_PREFS,
   EtxeakSoundscape,
   classifySeasonSummaryCues,
+  extractWorkedBuildingKinds,
   loadAudioPrefs,
+  normalizeBuildingKind,
   resolvePlaceType,
   saveAudioPrefs
 } from "../src/audio.js";
@@ -217,4 +219,78 @@ test("resolvePlaceType and classifySeasonSummaryCues identify coast vs valley an
     "construction_complete",
     "household_event"
   ]);
+});
+
+test("extractWorkedBuildingKinds prioritizes and deduplicates worked assets and construction projects", () => {
+  assert.equal(normalizeBuildingKind("smithy"), "smithy");
+  assert.equal(normalizeBuildingKind("unknown_type"), "etxe");
+
+  const worked = extractWorkedBuildingKinds(
+    {
+      activities: [
+        { targetType: "asset", targetId: "a-field" },
+        { targetType: "asset", targetId: "a-field-2" },
+        { targetType: "project", targetId: "p-1" },
+        { targetType: "asset", targetId: "a-smithy" },
+        { targetType: "asset", targetId: "a-mine" }
+      ]
+    },
+    {
+      assets: [
+        { id: "a-field", type: "field" },
+        { id: "a-field-2", type: "field" },
+        { id: "a-smithy", type: "smithy" },
+        { id: "a-mine", type: "ironMine" }
+      ]
+    }
+  );
+  assert.deepEqual(worked, ["smithy", "ironMine", "project", "field"]);
+});
+
+test("building click & worked-building foley debounce rapidly, cap voices, suppress under priority cues, and cancel on background", async () => {
+  const storage = createMemoryStorage();
+  let fakeNow = 50000;
+  const sound = new EtxeakSoundscape({
+    storage,
+    nowFn: () => fakeNow,
+    audioContextFactory: () => createFakeAudioContext(),
+    audioElementFactory: (src) => createFakeAudioElement(src)
+  });
+
+  // Pre-gesture blocked
+  assert.equal(sound.playBuildingClick("etxe").reason, "locked_awaiting_gesture");
+  assert.equal(sound.playWorkedBuildings(["field"]).reason, "locked_awaiting_gesture");
+
+  await sound.unlockFromGesture();
+
+  // Click plays for etxe and debounces rapid clicks within 220ms
+  const c1 = sound.playBuildingClick("hiri");
+  assert.equal(c1.played, true);
+  assert.equal(c1.kind, "hiri");
+  fakeNow += 80;
+  assert.equal(sound.playBuildingClick("smithy").reason, "coalesced_anti_stack");
+  fakeNow += 300;
+  assert.equal(sound.playBuildingClick("smithy").played, true);
+  assert.equal(sound.stats.buildingClicksPlayed, 2);
+
+  // Worked buildings: suppressed when priority cue present
+  assert.equal(sound.playWorkedBuildings(["smithy", "field"], { hasPriorityCue: true }).reason, "suppressed_by_priority_cue");
+
+  // Plays max 2 deduplicated kinds per turn & debounces rapid fast-forward within 2400ms
+  const w1 = sound.playWorkedBuildings(["smithy", "field", "forest", "smithy"]);
+  assert.equal(w1.played, true);
+  assert.deepEqual(w1.kinds, ["smithy", "field"]);
+  assert.equal(sound.workStaggerTimers.length, 1);
+
+  fakeNow += 400;
+  assert.equal(sound.playWorkedBuildings(["forest"]).reason, "coalesced_anti_stack");
+  assert.equal(sound.stats.buildingWorkPlayed, 1);
+  assert.equal(sound.stats.stackedVoices, 0);
+
+  // Backgrounding cancels pending stagger timer immediately
+  sound.enterBackground();
+  assert.equal(sound.workStaggerTimers.length, 0);
+  assert.equal(sound.playBuildingClick("mine").reason, "background");
+
+  sound.destroy();
 });

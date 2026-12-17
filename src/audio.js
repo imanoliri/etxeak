@@ -9,6 +9,8 @@
 
 export const AUDIO_STORAGE_KEY = "etxeak-audio-prefs-v1";
 export const CUE_COOLDOWN_MS = 2200;
+export const BUILDING_CLICK_COOLDOWN_MS = 220;
+export const BUILDING_WORK_COOLDOWN_MS = 2400;
 
 export const AUDIO_TRACKS = Object.freeze([
   {
@@ -145,6 +147,69 @@ export function classifySeasonSummaryCues(summary, state) {
   return cues;
 }
 
+const KNOWN_BUILDING_KINDS = new Set([
+  "etxe",
+  "herri",
+  "hiri",
+  "field",
+  "fishery",
+  "pasture",
+  "forest",
+  "mine",
+  "ironMine",
+  "smithy",
+  "port",
+  "monument",
+  "road",
+  "project"
+]);
+
+const WORK_KIND_PRIORITY = new Map([
+  ["smithy", 0],
+  ["ironMine", 1],
+  ["mine", 2],
+  ["project", 3],
+  ["forest", 4],
+  ["pasture", 5],
+  ["fishery", 6],
+  ["port", 7],
+  ["field", 8],
+  ["monument", 9],
+  ["etxe", 10],
+  ["herri", 11],
+  ["hiri", 12],
+  ["road", 13]
+]);
+
+export function normalizeBuildingKind(rawKind) {
+  const key = String(rawKind ?? "").trim();
+  if (KNOWN_BUILDING_KINDS.has(key)) return key;
+  return "etxe";
+}
+
+export function extractWorkedBuildingKinds(summary, state) {
+  const activities = summary?.activities ?? [];
+  if (!Array.isArray(activities) || activities.length === 0) return [];
+  const assetById = new Map((state?.assets ?? []).map((asset) => [asset.id, asset]));
+  const found = new Set();
+
+  for (const activity of activities) {
+    if (!activity) continue;
+    if (activity.targetType === "project") {
+      found.add("project");
+    } else if (activity.targetType === "asset" && activity.targetId) {
+      const asset = assetById.get(activity.targetId);
+      if (asset?.type) {
+        found.add(normalizeBuildingKind(asset.type));
+      }
+    }
+  }
+
+  return Array.from(found).sort(
+    (a, b) => (WORK_KIND_PRIORITY.get(a) ?? 99) - (WORK_KIND_PRIORITY.get(b) ?? 99)
+  );
+}
+
 export class EtxeakSoundscape {
   constructor(options = {}) {
     this.baseUrl = options.baseUrl ?? ".";
@@ -163,8 +228,11 @@ export class EtxeakSoundscape {
 
     this.season = "Spring";
     this.place = "valley";
+    this.activeWorkKinds = [];
+    this.simulationPaused = true;
     this.ambienceNodes = null;
     this.ambienceTimers = [];
+    this.workStaggerTimers = [];
 
     this.musicEl = null;
     this.musicSource = null;
@@ -172,6 +240,9 @@ export class EtxeakSoundscape {
 
     this.activeCueVoices = new Map();
     this.lastCueAt = new Map();
+    this.lastBuildingClickAt = 0;
+    this.lastBuildingWorkAt = 0;
+    this.workDetailToggle = false;
     this.listeners = new Set();
 
     this.stats = {
@@ -180,6 +251,8 @@ export class EtxeakSoundscape {
       trackStarts: 0,
       trackRestartsOnSeason: 0,
       cuesPlayed: 0,
+      buildingClicksPlayed: 0,
+      buildingWorkPlayed: 0,
       coalescedCues: 0,
       stackedVoices: 0,
       backgroundPauses: 0,
@@ -329,12 +402,18 @@ export class EtxeakSoundscape {
     return this.prefs.muted;
   }
 
-  setScene({ season, place } = {}) {
+  setScene({ season, place, activeWorkKinds, paused } = {}) {
     const nextSeason = season || this.season;
     const nextPlace = place || this.place;
     const changed = nextSeason !== this.season || nextPlace !== this.place;
     this.season = nextSeason;
     this.place = nextPlace;
+    if (Array.isArray(activeWorkKinds)) {
+      this.activeWorkKinds = activeWorkKinds.map(normalizeBuildingKind);
+    }
+    if (typeof paused === "boolean") {
+      this.simulationPaused = paused;
+    }
     this.stats.lastSeason = this.season;
     this.stats.lastPlace = this.place;
     if (changed && this.unlocked && this.ambienceNodes) {
@@ -343,10 +422,16 @@ export class EtxeakSoundscape {
     this._emit();
   }
 
+  _clearWorkStaggerTimers() {
+    for (const id of this.workStaggerTimers) clearTimeout(id);
+    this.workStaggerTimers = [];
+  }
+
   enterBackground() {
     if (this.inBackground) return;
     this.inBackground = true;
     this.stats.backgroundPauses += 1;
+    this._clearWorkStaggerTimers();
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
@@ -521,6 +606,14 @@ export class EtxeakSoundscape {
 
   _playSubtlePlaceDetail() {
     if (!this.ctx || this.ctx.state !== "running" || this.prefs.ambience <= 0.02) return;
+    if (!this.simulationPaused && this.activeWorkKinds.length > 0) {
+      this.workDetailToggle = !this.workDetailToggle;
+      if (this.workDetailToggle) {
+        const kind = this.activeWorkKinds[0];
+        this._synthesizeBuildingWork(kind, 0, this.ambienceGain, 0.52);
+        return;
+      }
+    }
     const now = this.ctx.currentTime;
     if (this.season === "Spring" || this.season === "Summer") {
       const osc = this.ctx.createOscillator();
@@ -550,6 +643,209 @@ export class EtxeakSoundscape {
       osc.start(now);
       osc.stop(now + 0.08);
     }
+  }
+
+  playBuildingClick(kind) {
+    if (this.inBackground || this.prefs.muted) {
+      return { played: false, reason: this.inBackground ? "background" : "muted" };
+    }
+    if (!this.ctx || !this.unlocked || this.ctx.state !== "running") {
+      return { played: false, reason: "locked_awaiting_gesture" };
+    }
+    if (this.prefs.sfx <= 0.01) {
+      return { played: false, reason: "sfx_muted" };
+    }
+
+    const nowMs = this.nowFn();
+    if (nowMs - this.lastBuildingClickAt < BUILDING_CLICK_COOLDOWN_MS) {
+      this.stats.coalescedCues += 1;
+      this._emit();
+      return { played: false, reason: "coalesced_anti_stack" };
+    }
+
+    const normalized = normalizeBuildingKind(kind);
+    this.lastBuildingClickAt = nowMs;
+    this.stats.buildingClicksPlayed += 1;
+    this._synthesizeBuildingClick(normalized);
+    this._emit();
+    return { played: true, kind: normalized };
+  }
+
+  playWorkedBuildings(kinds = [], { hasPriorityCue = false } = {}) {
+    if (hasPriorityCue) {
+      return { played: false, reason: "suppressed_by_priority_cue" };
+    }
+    if (this.inBackground || this.prefs.muted) {
+      return { played: false, reason: this.inBackground ? "background" : "muted" };
+    }
+    if (!this.ctx || !this.unlocked || this.ctx.state !== "running") {
+      return { played: false, reason: "locked_awaiting_gesture" };
+    }
+    if (this.prefs.sfx <= 0.01) {
+      return { played: false, reason: "sfx_muted" };
+    }
+    const list = Array.isArray(kinds) ? kinds.map(normalizeBuildingKind) : [];
+    const unique = Array.from(new Set(list)).slice(0, 2);
+    if (unique.length === 0) {
+      return { played: false, reason: "no_worked_buildings" };
+    }
+
+    const nowMs = this.nowFn();
+    if (nowMs - this.lastBuildingWorkAt < BUILDING_WORK_COOLDOWN_MS) {
+      this.stats.coalescedCues += 1;
+      this._emit();
+      return { played: false, reason: "coalesced_anti_stack" };
+    }
+
+    this.lastBuildingWorkAt = nowMs;
+    this.stats.buildingWorkPlayed += 1;
+    this._synthesizeBuildingWork(unique[0], 0, this.sfxGain, 1.0);
+
+    if (unique[1]) {
+      const tid = setTimeout(() => {
+        if (!this.ctx || this.inBackground || this.prefs.muted || this.ctx.state !== "running") return;
+        this._synthesizeBuildingWork(unique[1], 0, this.sfxGain, 0.78);
+      }, 220);
+      this.workStaggerTimers.push(tid);
+    }
+
+    this._emit();
+    return { played: true, kinds: unique };
+  }
+
+  _playFilteredBrush(startOffset, duration, centerFreq, qVal, peakGain, destNode) {
+    const sampleRate = this.ctx.sampleRate || 22050;
+    const len = Math.max(256, Math.floor(sampleRate * duration));
+    const buf = this.ctx.createBuffer(1, len, sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = centerFreq;
+    filter.Q.value = qVal;
+
+    const g = this.ctx.createGain();
+    const t0 = this.ctx.currentTime + startOffset;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peakGain, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(destNode);
+    src.start(t0);
+    src.stop(t0 + duration + 0.02);
+  }
+
+  _playSoftTone(freqStart, freqEnd, startOffset, dur, gainPeak, wave = "triangle", destNode = this.sfxGain) {
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freqStart, now + startOffset);
+    if (freqEnd && freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, now + startOffset + dur);
+    }
+    g.gain.setValueAtTime(0.0001, now + startOffset);
+    g.gain.linearRampToValueAtTime(gainPeak, now + startOffset + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+    osc.connect(g);
+    g.connect(destNode);
+    osc.start(now + startOffset);
+    osc.stop(now + startOffset + dur + 0.03);
+  }
+
+  _synthesizeBuildingClick(kind) {
+    if (kind === "smithy") {
+      this._playSoftTone(880, 870, 0, 0.13, 0.036, "triangle");
+      this._playSoftTone(1320, 1300, 0.01, 0.09, 0.022, "sine");
+      return;
+    }
+    if (kind === "mine" || kind === "ironMine") {
+      this._playSoftTone(1180, 960, 0, 0.07, 0.032, "triangle");
+      this._playSoftTone(1720, 1520, 0.01, 0.05, 0.018, "sine");
+      return;
+    }
+    if (kind === "pasture") {
+      this._playSoftTone(660, 654, 0, 0.18, 0.032, "sine");
+      this._playSoftTone(990, 982, 0.015, 0.12, 0.018, "sine");
+      return;
+    }
+    if (kind === "field") {
+      this._playFilteredBrush(0, 0.09, 950, 1.3, 0.042, this.sfxGain);
+      return;
+    }
+    if (kind === "forest") {
+      this._playSoftTone(210, 108, 0, 0.085, 0.044, "triangle");
+      return;
+    }
+    if (kind === "fishery" || kind === "port") {
+      this._playSoftTone(250, 205, 0, 0.11, 0.03, "sine");
+      this._playFilteredBrush(0.01, 0.11, 520, 0.9, 0.028, this.sfxGain);
+      return;
+    }
+    if (kind === "road") {
+      this._playSoftTone(320, 190, 0, 0.06, 0.036, "triangle");
+      return;
+    }
+    if (kind === "project") {
+      this._playSoftTone(280, 155, 0, 0.08, 0.04, "triangle");
+      return;
+    }
+    if (kind === "monument") {
+      this._playSoftTone(523.25, 520, 0, 0.2, 0.032, "sine");
+      return;
+    }
+    // etxe / herri / hiri: warm wood door knock (+ subtle bell on towns)
+    this._playSoftTone(185, 125, 0, 0.08, 0.046, "triangle");
+    if (kind === "herri" || kind === "hiri") {
+      this._playSoftTone(784, 780, 0.02, 0.14, 0.022, "sine");
+    }
+  }
+
+  _synthesizeBuildingWork(kind, offset = 0, destNode = this.sfxGain, scale = 1.0) {
+    const g = (val) => val * scale;
+    if (kind === "smithy") {
+      this._playSoftTone(860, 852, offset, 0.1, g(0.026), "triangle", destNode);
+      this._playSoftTone(860, 852, offset + 0.14, 0.12, g(0.022), "triangle", destNode);
+      return;
+    }
+    if (kind === "mine" || kind === "ironMine") {
+      this._playSoftTone(1140, 940, offset, 0.065, g(0.024), "triangle", destNode);
+      this._playSoftTone(1210, 990, offset + 0.15, 0.065, g(0.02), "triangle", destNode);
+      return;
+    }
+    if (kind === "project") {
+      this._playSoftTone(270, 150, offset, 0.075, g(0.03), "triangle", destNode);
+      this._playSoftTone(295, 165, offset + 0.14, 0.075, g(0.025), "triangle", destNode);
+      return;
+    }
+    if (kind === "forest") {
+      this._playSoftTone(195, 102, offset, 0.08, g(0.03), "triangle", destNode);
+      this._playSoftTone(215, 112, offset + 0.16, 0.08, g(0.024), "triangle", destNode);
+      return;
+    }
+    if (kind === "pasture") {
+      this._playSoftTone(640, 635, offset, 0.17, g(0.024), "sine", destNode);
+      this._playSoftTone(760, 755, offset + 0.14, 0.15, g(0.018), "sine", destNode);
+      return;
+    }
+    if (kind === "fishery" || kind === "port") {
+      this._playFilteredBrush(offset, 0.13, 480, 0.85, g(0.024), destNode);
+      this._playSoftTone(240, 198, offset + 0.04, 0.1, g(0.02), "sine", destNode);
+      return;
+    }
+    if (kind === "monument") {
+      this._playSoftTone(523.25, 520, offset, 0.22, g(0.024), "sine", destNode);
+      return;
+    }
+    // field / default gentle scythe sweep
+    this._playFilteredBrush(offset, 0.11, 920, 1.2, g(0.028), destNode);
   }
 
   playCue(type, { force = false } = {}) {
@@ -637,6 +933,7 @@ export class EtxeakSoundscape {
   destroy() {
     for (const id of this.ambienceTimers) clearInterval(id);
     this.ambienceTimers = [];
+    this._clearWorkStaggerTimers();
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this._onVisibilityChange);
     }

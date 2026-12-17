@@ -1,7 +1,7 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
-import { toggleHiriPolicy } from "./settlements.js";
+import { getResidenceTier, toggleHiriPolicy } from "./settlements.js";
 import { buildShip, continueAfterVictory, launchExpedition } from "./maritime.js";
 import { sendGiftToFamily } from "./renown.js";
 import { mobilizeMilitia, requestNeighborDefenseAid } from "./invasions.js";
@@ -36,7 +36,12 @@ import {
   startProject,
   startRoadProject
 } from "./simulation.js";
-import { EtxeakSoundscape, classifySeasonSummaryCues, resolvePlaceType } from "./audio.js";
+import {
+  EtxeakSoundscape,
+  classifySeasonSummaryCues,
+  extractWorkedBuildingKinds,
+  resolvePlaceType
+} from "./audio.js";
 import { createHelpController } from "./help-ui.js";
 import { createShortcutManager } from "./shortcuts.js";
 import { resolveRoadStart } from "./roads.js";
@@ -188,6 +193,16 @@ const unlockAudioOnce = () => {
 };
 window.addEventListener("pointerdown", unlockAudioOnce, { once: true, passive: true });
 window.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true });
+
+function triggerBuildingClickSound(kind) {
+  if (soundscape.unlocked) {
+    soundscape.playBuildingClick(kind);
+    return;
+  }
+  soundscape.unlockFromGesture().then((ok) => {
+    if (ok) soundscape.playBuildingClick(kind);
+  });
+}
 
 const mapContext = createMap(handleMapClick);
 mapContext.map.on("mousemove", (event) => {
@@ -548,7 +563,12 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
     remainingMs = autoplaySeconds * 1000;
   }
   startGameUI(state);
-  soundscape.setScene({ season: getCurrentSeason(state), place: resolvePlaceType(state) });
+  soundscape.setScene({
+    season: getCurrentSeason(state),
+    place: resolvePlaceType(state),
+    activeWorkKinds: [],
+    paused: autoplayPaused
+  });
   if (state.residences?.[0]?.coords) {
     focusOn(mapContext, state.residences[0].coords, 13);
   }
@@ -639,7 +659,12 @@ function startScenario(scenarioId) {
   clearCommercePartners(mapContext);
   clearScenarioPreviews(mapContext);
   startGameUI(state);
-  soundscape.setScene({ season: getCurrentSeason(state), place: resolvePlaceType(state) });
+  soundscape.setScene({
+    season: getCurrentSeason(state),
+    place: resolvePlaceType(state),
+    activeWorkKinds: [],
+    paused: autoplayPaused
+  });
   updateShortcutHints(shortcuts.getPrefs());
   updateAudioButtonState(soundscape.getSnapshot(), audioPopoverOpen);
   focusOn(mapContext, scenario.center, 13);
@@ -783,6 +808,7 @@ function refreshMap() {
       clearRemovalHighlight(mapContext);
       const residence = state.residences.find((entry) => entry.id === residenceId);
       if (!residence) return;
+      triggerBuildingClickSound(getResidenceTier(residence));
       if (!residence.opened) {
         openUnopenedEtxeFlow(residence.id);
         renderHudState();
@@ -811,6 +837,8 @@ function refreshMap() {
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
+      const clickedAsset = state.assets.find((entry) => entry.id === assetId);
+      triggerBuildingClickSound(clickedAsset?.type ?? "field");
       openAssetPanelId = assetId;
       openAssetPanel(state, assetId, demolitionHandlers, { confirming: false });
       renderHudState();
@@ -831,6 +859,7 @@ function refreshMap() {
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
+      triggerBuildingClickSound("road");
       openRoadPanelId = roadId;
       openRoadPanel(state, roadId, demolitionHandlers, { confirming: false });
       renderHudState();
@@ -851,6 +880,7 @@ function refreshMap() {
       if (pendingEtxeOpening) {
         clearExternalFamilyMode();
       }
+      triggerBuildingClickSound("project");
       openProjectPanelId = projectId;
       openProjectPanel(state, projectId, demolitionHandlers, { confirming: false });
       renderHudState();
@@ -889,6 +919,7 @@ const familyHandlers = {
   onOpenResidence(residenceId) {
     const residence = state?.residences?.find((entry) => entry.id === residenceId);
     if (!residence) return;
+    triggerBuildingClickSound(getResidenceTier(residence));
     familyPanelOpen = false;
     openPersonPanelId = null;
     openResourcePanelKey = null;
@@ -1778,10 +1809,19 @@ function resolveSeason() {
   lastSeasonSummary = advanceSeason(state);
   hasUnsavedChanges = true;
   persistAutosave();
-  soundscape.setScene({ season: getCurrentSeason(state), place: resolvePlaceType(state) });
-  for (const cueType of classifySeasonSummaryCues(lastSeasonSummary, state)) {
+  const cues = classifySeasonSummaryCues(lastSeasonSummary, state);
+  const workedKinds = extractWorkedBuildingKinds(lastSeasonSummary, state);
+  soundscape.setScene({
+    season: getCurrentSeason(state),
+    place: resolvePlaceType(state),
+    activeWorkKinds: workedKinds,
+    paused: autoplayPaused
+  });
+  for (const cueType of cues) {
     soundscape.playCue(cueType);
   }
+  const hasPriorityCue = cues.includes("urgent_warning") || cues.includes("construction_complete");
+  soundscape.playWorkedBuildings(workedKinds, { hasPriorityCue });
   refresh();
   if (lastSeasonSummary?.victoryTriggered) {
     pauseAutoplay();
@@ -1804,6 +1844,7 @@ function toggleAutoplay() {
 
   if (autoplayPaused) {
     autoplayPaused = false;
+    soundscape.setScene({ paused: false });
     startAutoplayTimer(false);
   } else {
     pauseAutoplay();
@@ -1878,6 +1919,7 @@ function pauseAutoplay() {
   }
 
   autoplayPaused = true;
+  soundscape.setScene({ paused: true });
   clearTimer();
   deadlineMs = null;
   renderTimer();
