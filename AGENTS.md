@@ -94,7 +94,7 @@ Keep campaign-specific data outside generic simulation modules wherever practica
 
 For every simulation system, add deterministic tests for both normal and edge cases.
 
-The repository uses Node's built-in test runner through `npm test`. Netlify runs the test suite before publishing a Deploy Preview, so a simulation-test failure must block the preview.
+The repository uses Node's built-in test runner through `npm test` (full 38-file suite) and `npm run test:smoke` (fast everyday 6-file smoke loop). Netlify runs `npm test` before publishing a Deploy Preview, so a simulation-test failure must block the preview.
 
 High-value scenario tests include:
 

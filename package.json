@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:smoke": "node --test tests/simulation.test.js tests/geography.test.js tests/households.test.js tests/commerce.test.js tests/save.test.js tests/auto-occupation.test.js"
   }
 }

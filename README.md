@@ -176,6 +176,11 @@ Later systems can include social obligations, tithes and rents, reputation and s
 
 Later campaigns can move to other Basque regions and periods while keeping the etxe, kinship, land, and generational legacy at the centre of play.
 
+## Tests
+
+- Fast everyday smoke loop (6 core test files): `npm run test:smoke`
+- Full deterministic regression suite (all 38 test files, also run by Netlify Deploy Previews): `npm test`
+
 ## Deployment
 
 The repository is configured as a static Netlify site. Pull requests should receive a Netlify Deploy Preview when the GitHub repository is connected to the Netlify project and Deploy Previews are enabled.
