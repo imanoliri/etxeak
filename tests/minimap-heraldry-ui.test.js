@@ -81,6 +81,7 @@ test("commerce, marriage, proposals, camera offset, and HUD minimap are wired ac
   const mapJs = fs.readFileSync(path.join(repoRoot, "src/map.js"), "utf8");
   const mainJs = fs.readFileSync(path.join(repoRoot, "src/main.js"), "utf8");
   const html = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(repoRoot, "styles.css"), "utf8");
 
   assert.match(uiJs, /partner-crest-header/);
   assert.match(uiJs, /wife-option-with-shield/);
@@ -97,4 +98,6 @@ test("commerce, marriage, proposals, camera offset, and HUD minimap are wired ac
   assert.match(mainJs, /syncHudMinimap/);
   assert.match(html, /id="minimap-widget"/);
   assert.match(html, /id="minimap-canvas"/);
+  assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.minimap-widget[\s\S]*?bottom:\s*max\(126px/);
+  assert.match(css, /\.side-panel[\s\S]*?max-height:\s*45dvh;/);
 });
