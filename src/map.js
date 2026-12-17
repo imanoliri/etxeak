@@ -1103,7 +1103,7 @@ export function focusResidenceWithPanelOffset(
   const point = map.project(coords, zoom);
   const shifted = window.L.point(
     point.x + (isWide ? 190 : 0),
-    point.y + (isWide ? 0 : 90)
+    point.y + (isWide ? 0 : 55)
   );
   const targetCenter = map.unproject(shifted, zoom);
   map.flyTo(targetCenter, zoom, { duration: 0.55 });
