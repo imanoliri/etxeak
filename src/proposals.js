@@ -35,14 +35,15 @@ export function ensureProposalState(state) {
   if (!state) return null;
   if (!state.proposals || typeof state.proposals !== "object") {
     state.proposals = {
-      enabled: false,
+      enabled: true,
       nextId: 1,
       items: [],
       dismissedKeys: [],
       lastOutlookByResidence: {}
     };
   }
-  state.proposals.enabled = Boolean(state.proposals.enabled);
+  state.proposals.enabled =
+    state.proposals.enabled === undefined ? true : Boolean(state.proposals.enabled);
   state.proposals.nextId = Math.max(1, Math.trunc(state.proposals.nextId ?? 1));
   state.proposals.items = Array.isArray(state.proposals.items) ? state.proposals.items : [];
   state.proposals.dismissedKeys = Array.isArray(state.proposals.dismissedKeys)

@@ -130,8 +130,10 @@ function settlePartnerInventory(
 }
 
 export function getTradeYearsWithFamily(state, partnerScenarioId) {
-  const years = state?.commerce?.tradeYearsByPartner?.[partnerScenarioId] ?? [];
-  return new Set(years).size;
+  const years = state?.commerce?.tradeYearsByPartner?.[partnerScenarioId];
+  if (Array.isArray(years)) return new Set(years).size;
+  if (typeof years === "number" && Number.isFinite(years)) return Math.max(0, Math.trunc(years));
+  return 0;
 }
 
 export function getTradeQuote(

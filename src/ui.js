@@ -751,7 +751,7 @@ export function openFamilyPanel(state, handlers, options = {}) {
   const genealogy = genealogyHtml(state);
   const etxeSummaries = getFamilyEtxeSummaries(state);
   const outlooks = evaluateSuccessionOutlooks(state);
-  const proposalsState = state?.proposals ?? { enabled: false, items: [] };
+  const proposalsState = state?.proposals ?? { enabled: true, items: [] };
   const selectedId = etxeSummaries.some((entry) => entry.residence.id === options.selectedResidenceId)
     ? options.selectedResidenceId
     : etxeSummaries[0]?.residence.id;
@@ -2679,7 +2679,7 @@ export function openProposalsPanel(state, partnerScenarios = [], handlers = {}) 
   els.panelKicker.textContent = "PROPOSALS";
   els.panelTitle.textContent = "Household Proposals";
 
-  const pState = state?.proposals ?? { enabled: false, items: [] };
+  const pState = state?.proposals ?? { enabled: true, items: [] };
   const items = pState.enabled ? pState.items ?? [] : [];
   const validPartners = (partnerScenarios ?? []).filter(
     (entry) => entry && entry.id !== state?.scenarioId
@@ -3012,7 +3012,7 @@ export function openDefensePanel(state, partners = [], handlers = {}) {
     ? (partners ?? [])
         .filter((partner) => partner && partner.id !== state.scenarioId)
         .map((partner) => {
-          const tradeYears = state.commerce?.tradeYearsByPartner?.[partner.id] ?? 0;
+          const tradeYears = getTradeYearsWithFamily(state, partner.id);
           const pledged = active.neighborAidFamilies.includes(partner.id);
           return `<button type="button" class="wife-option-card${pledged || tradeYears < 1 ? " is-unaffordable" : ""}" data-aid-partner="${partner.id}" ${pledged || tradeYears < 1 ? "disabled" : ""}>
             <div class="wife-option-top"><strong>${escapeSvgText(partner.familyName)}</strong><span class="marriage-value-badge">${pledged ? "Pledged" : "+2 aid"}</span></div>
