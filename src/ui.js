@@ -13,7 +13,8 @@ import {
   previewAutoOccupations
 } from "./simulation.js";
 import { OCCUPATIONS } from "./scenarios.js";
-import { getEraInfo, getOccupationMinEra, isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
+import { ERAS, getEraInfo, getOccupationMinEra, isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
+import { AUDIO_TRACKS } from "./audio.js";
 import {
   getHerriSummary,
   getHiriPoliciesCatalog,
@@ -81,6 +82,8 @@ import { renderShieldSvg } from "./heraldry-svg.js";
 
 const els = {
   title: document.querySelector("#game-title"),
+  hudHeaderBar: document.querySelector("#hud-header-bar"),
+  hudCrest: document.querySelector("#hud-crest"),
   timeBlock: document.querySelector("#time-block"),
   seasonDialWrap: document.querySelector("#season-dial-wrap"),
   seasonDial: document.querySelector("#season-dial"),
@@ -91,15 +94,29 @@ const els = {
   timerSeconds: document.querySelector("#timer-seconds"),
   timerCountdown: document.querySelector("#timer-countdown"),
   resourceBar: document.querySelector("#resource-bar"),
+  urgentRail: document.querySelector("#urgent-rail"),
+  urgentSummaryToggle: document.querySelector("#urgent-summary-toggle"),
+  urgentCards: document.querySelector("#urgent-cards"),
+  foodWarningBanner: document.querySelector("#food-warning-banner"),
+  successionWarningBanner: document.querySelector("#succession-warning-banner"),
   heirWarningBanner: document.querySelector("#heir-warning-banner"),
   seasonFeedback: document.querySelector("#season-feedback"),
   actionDock: document.querySelector("#action-dock"),
   familyButton: document.querySelector("#family-button"),
+  familyAlertPip: document.querySelector("#family-alert-pip"),
   buildButton: document.querySelector("#build-button"),
+  roadButton: document.querySelector("#road-button"),
   voyagesButton: document.querySelector("#voyages-button"),
+  voyagesDockLabel: document.querySelector("#voyages-dock-label"),
   commerceButton: document.querySelector("#commerce-button"),
   chronicleButton: document.querySelector("#chronicle-button"),
   saveButton: document.querySelector("#save-button"),
+  audioButton: document.querySelector("#audio-button"),
+  audioPopover: document.querySelector("#audio-popover"),
+  guideButton: document.querySelector("#guide-button"),
+  shortcutsButton: document.querySelector("#shortcuts-button"),
+  setupGuideButton: document.querySelector("#setup-guide-button"),
+  setupAudioButton: document.querySelector("#setup-audio-button"),
   setupResumeButton: document.querySelector("#setup-resume-button"),
   setupLoadSaveButton: document.querySelector("#setup-load-save-button"),
   setupAutosaveNote: document.querySelector("#setup-autosave-note"),
@@ -112,6 +129,7 @@ const els = {
   sidePanel: document.querySelector("#side-panel"),
   panelKicker: document.querySelector("#panel-kicker"),
   panelTitle: document.querySelector("#panel-title"),
+  panelHelpButton: document.querySelector("#panel-help-button"),
   panelContent: document.querySelector("#panel-content"),
   closePanel: document.querySelector("#close-panel"),
   setupOverlay: document.querySelector("#setup-overlay"),
@@ -128,12 +146,50 @@ const els = {
   invasionBanner: document.querySelector("#invasion-banner"),
   placementBanner: document.querySelector("#placement-banner"),
   placementText: document.querySelector("#placement-text"),
+  toggleChainPlacement: document.querySelector("#toggle-chain-placement"),
   reselectRoadStart: document.querySelector("#reselect-road-start"),
   cancelPlacement: document.querySelector("#cancel-placement"),
   toast: document.querySelector("#toast")
 };
 
 let toastTimer = null;
+let onHelpDomUpdated = null;
+
+function setPanelHelpTopic(topicId) {
+  if (!els.panelHelpButton || !topicId) return;
+  els.panelHelpButton.dataset.helpTopic = topicId;
+}
+
+function notifyUiUpdated() {
+  onHelpDomUpdated?.();
+}
+
+export function setChainPlacementActive(active) {
+  if (!els.toggleChainPlacement) return;
+  els.toggleChainPlacement.setAttribute("aria-pressed", active ? "true" : "false");
+  els.toggleChainPlacement.classList.toggle("is-on", Boolean(active));
+  els.toggleChainPlacement.textContent = active ? "Chain: ON" : "Chain: OFF";
+}
+
+export function updateShortcutHints(prefs) {
+  if (!prefs) return;
+  const enabled = prefs.singleKeyEnabled !== false;
+  document.querySelectorAll("[data-kbd-for]").forEach((badge) => {
+    const actionId = badge.dataset.kbdFor;
+    const key = prefs.bindings?.[actionId] ?? "";
+    badge.textContent = enabled && key ? key.toUpperCase() : "";
+    badge.style.display = enabled && key ? "" : "none";
+  });
+}
+
+export function setActiveDockAction(activeKey = null) {
+  els.familyButton?.classList.toggle("is-active", activeKey === "family");
+  els.buildButton?.classList.toggle("is-active", activeKey === "build");
+  els.roadButton?.classList.toggle("is-active", activeKey === "road");
+  els.voyagesButton?.classList.toggle("is-active", activeKey === "voyages");
+  els.chronicleButton?.classList.toggle("is-active", activeKey === "chronicle");
+  els.saveButton?.classList.toggle("is-active", activeKey === "save");
+}
 
 const RESOURCE_EMOJI = {
   food: "🌾",
@@ -143,6 +199,7 @@ const RESOURCE_EMOJI = {
   iron: "⚒️",
   tools: "🛠️",
   gold: "💰",
+  renown: "⭐",
   people: "👥",
   etxeak: "🏠"
 };
@@ -203,12 +260,22 @@ function buildIconSvg(type) {
 }
 
 export function bindStaticActions(handlers) {
+  onHelpDomUpdated = handlers.onHelpDomUpdated ?? null;
   els.familyButton.addEventListener("click", handlers.onFamily);
   els.buildButton.addEventListener("click", handlers.onBuild);
+  els.roadButton?.addEventListener("click", () => handlers.onStartRoad?.());
   els.voyagesButton?.addEventListener("click", handlers.onVoyages);
+  els.dateChip?.addEventListener("click", () => handlers.onVoyages?.());
   els.commerceButton.addEventListener("click", handlers.onCommerce);
   els.chronicleButton?.addEventListener("click", handlers.onOpenChronicle);
   els.saveButton?.addEventListener("click", handlers.onOpenSave);
+  els.audioButton?.addEventListener("click", (e) => handlers.onToggleAudioPopover?.(e.currentTarget));
+  els.setupAudioButton?.addEventListener("click", (e) => handlers.onToggleAudioPopover?.(e.currentTarget));
+  els.guideButton?.addEventListener("click", (e) => handlers.onOpenGuide?.(e.currentTarget));
+  els.setupGuideButton?.addEventListener("click", (e) => handlers.onOpenGuide?.(e.currentTarget));
+  els.shortcutsButton?.addEventListener("click", (e) => handlers.onOpenShortcuts?.(e.currentTarget));
+  els.urgentSummaryToggle?.addEventListener("click", () => handlers.onToggleUrgentTray?.());
+  els.toggleChainPlacement?.addEventListener("click", () => handlers.onToggleChainPlacement?.());
   els.closeChronicle?.addEventListener("click", () => {
     closeChronicleModal();
     handlers.onCloseChronicle?.();
@@ -322,20 +389,26 @@ export function exitToMenuUI(autosaveInfo = {}) {
   closePanel();
   closeChronicleModal();
   hidePlacement();
+  els.hudHeaderBar?.classList.add("is-hidden");
   els.actionDock.classList.add("is-hidden");
   els.timeBlock?.classList.add("is-hidden");
   els.resourceBar.classList.add("is-hidden");
+  els.urgentRail?.classList.add("is-hidden");
   els.heirWarningBanner?.classList.add("is-hidden");
+  els.foodWarningBanner?.classList.add("is-hidden");
+  els.successionWarningBanner?.classList.add("is-hidden");
   els.seasonFeedback?.classList.add("is-hidden");
   els.proposalBanner?.classList.add("is-hidden");
   els.seasonDialWrap?.classList.add("is-hidden");
   els.seasonClock.classList.add("is-hidden");
   els.setupOverlay.classList.remove("is-hidden");
   updateSetupAutosaveUI(autosaveInfo);
+  notifyUiUpdated();
 }
 
 export function startGameUI(state) {
   els.setupOverlay.classList.add("is-hidden");
+  els.hudHeaderBar?.classList.remove("is-hidden");
   els.actionDock.classList.remove("is-hidden");
   els.timeBlock?.classList.remove("is-hidden");
   els.resourceBar.classList.remove("is-hidden");
@@ -369,10 +442,16 @@ export function renderSeasonTimer({ paused, seconds, remainingSeconds, seasonInd
 export function renderHud(state, seasonSummary = null, options = {}) {
   els.title.textContent = state.familyName;
   const era = getEraInfo(state);
-  els.dateChip.textContent = `${getCurrentSeason(state)} · ${state.date.year} · ${era.shortLabel}`;
-  els.dateChip.title = `${era.shortLabel}: ${era.name} — ${era.summary}`;
+  if (els.hudCrest) {
+    const foundingHeraldry = state.residences?.[0]?.heraldry ?? createFoundingHeraldry({ id: state.scenarioId });
+    els.hudCrest.innerHTML = renderShieldSvg(foundingHeraldry, { width: 28, height: 34, compact: true });
+  }
+  els.dateChip.textContent = `${getCurrentSeason(state)} · ${state.date.year} · ${era.shortLabel} ▾`;
+  els.dateChip.title = `${era.shortLabel}: ${era.name} — ${era.summary} (Click for Era 0-4 Roadmap)`;
 
   const occupancy = getPeopleOccupancy(state);
+  const livingCount = getLivingPeople(state).length;
+  const foodSafeTarget = Math.max(8, livingCount * 2);
   const activeKey = options.activeResourceKey ?? null;
   const resources = [
     {
@@ -380,6 +459,7 @@ export function renderHud(state, seasonSummary = null, options = {}) {
       icon: "🌾",
       label: "Food",
       value: state.stores.food,
+      isLow: (state.stores?.food ?? 0) < foodSafeTarget,
       title: (state.seedReserve ?? 0) > 0 ? `Plus ${state.seedReserve} reserved seed for spring sowing` : ""
     },
     { key: "wood", icon: "🌲", label: "Wood", value: state.stores.wood },
@@ -401,28 +481,126 @@ export function renderHud(state, seasonSummary = null, options = {}) {
     { key: "etxeak", icon: "🏠", label: "Etxeak", value: state.residences.length }
   ];
 
-  els.resourceBar.innerHTML = resources
-    .map(({ key, icon, label, value, title = "" }) => {
-      const delta = seasonSummary?.resourceDeltas?.[key] ?? 0;
-      const deltaText = delta === 0 ? "" : `${delta > 0 ? "+" : ""}${delta}`;
-      const deltaClass = delta > 0 ? "is-positive" : delta < 0 ? "is-negative" : "";
-      const isActive = activeKey === key;
-      return `
-        <button type="button" class="resource-item${isActive ? " is-active" : ""}" data-resource-key="${key}" aria-label="Inspect ${label}"${title ? ` title="${title}"` : ""}>
-          <span class="resource-label"><span class="resource-emoji" aria-hidden="true">${icon}</span>${label}</span>
-          <span class="resource-value">${value}</span>
-          <span class="resource-delta ${deltaClass}">${deltaText}</span>
-        </button>
-      `;
-    })
-    .join("");
+  els.resourceBar.innerHTML =
+    resources
+      .map(({ key, icon, label, value, isLow = false, title = "" }) => {
+        const delta = seasonSummary?.resourceDeltas?.[key] ?? 0;
+        const deltaText = delta === 0 ? "" : `${delta > 0 ? "+" : ""}${delta}`;
+        const deltaClass = delta > 0 ? "is-positive" : delta < 0 ? "is-negative" : "";
+        const isActive = activeKey === key;
+        return `
+          <button type="button" class="resource-item${isActive ? " is-active" : ""}${isLow ? " is-low" : ""}" data-resource-key="${key}" aria-label="Inspect ${label}"${title ? ` title="${title}"` : ""}>
+            <span class="resource-label"><span class="resource-emoji" aria-hidden="true">${icon}</span>${label}</span>
+            <span class="resource-value">${value}</span>
+            <span class="resource-delta ${deltaClass}">${deltaText}</span>
+          </button>
+        `;
+      })
+      .join("") +
+    '<button type="button" class="help-info-btn" data-help-topic="food-seed" aria-label="Help: Food, Seed &amp; Resources">ⓘ</button>';
 
-  renderHeirWarningBanner(state);
-  renderSeasonFeedback(seasonSummary);
-  renderProposalBanner(state, options.proposalHandlers);
   renderInvasionBanner(state, options.invasionHandlers);
+  renderFoodWarningBanner(state, options.foodHandlers);
+  renderSuccessionWarningBanner(state, options.successionHandlers);
+  renderHeirWarningBanner(state);
+  renderProposalBanner(state, options.proposalHandlers);
+  renderSeasonFeedback(seasonSummary);
+
+  const urgentElements = [
+    els.invasionBanner,
+    els.foodWarningBanner,
+    els.successionWarningBanner,
+    els.heirWarningBanner,
+    els.proposalBanner
+  ].filter((el) => el && !el.classList.contains("is-hidden"));
+
+  const urgentCount = urgentElements.length;
+  if (els.urgentRail) {
+    els.urgentRail.classList.toggle("is-hidden", urgentCount === 0);
+  }
+  if (els.urgentSummaryToggle && els.urgentCards) {
+    const hasMultiple = urgentCount > 1;
+    const expanded = Boolean(options.mobileUrgentExpanded);
+    els.urgentSummaryToggle.classList.toggle("is-hidden", !hasMultiple);
+    els.urgentSummaryToggle.classList.toggle("has-multiple", hasMultiple);
+    els.urgentSummaryToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    els.urgentSummaryToggle.innerHTML = hasMultiple
+      ? `<span>⚠ ${urgentCount} Urgent Alerts</span><span>${expanded ? "Hide ▴" : "Inspect ▾"}</span>`
+      : "";
+    els.urgentCards.classList.toggle("is-collapsed-mobile", hasMultiple && !expanded);
+  }
+
+  const inheritableCount = (state.residences ?? []).filter((r) => r.opened && isEtxeInheritable(state, r)).length;
+  const heirMissing = getFamilyHeirWarningState(state).hasWarning ? 1 : 0;
+  const proposalsCount = state?.proposals?.enabled ? (state.proposals.items ?? []).length : 0;
+  const familyAlerts = inheritableCount + heirMissing + (proposalsCount > 0 ? 1 : 0);
+  if (els.familyAlertPip) {
+    els.familyAlertPip.textContent = String(familyAlerts);
+    els.familyAlertPip.classList.toggle("is-hidden", familyAlerts === 0);
+  }
+
   els.slaughterButton.classList.toggle("is-hidden", getCurrentSeason(state) !== "Autumn");
-  els.voyagesButton?.classList.toggle("is-hidden", !isFeatureUnlocked(state, "ships"));
+  const shipsUnlocked = isFeatureUnlocked(state, "ships");
+  els.voyagesButton?.classList.remove("is-hidden");
+  els.voyagesButton?.classList.toggle("is-locked-era", !shipsUnlocked);
+  if (els.voyagesDockLabel) {
+    els.voyagesDockLabel.textContent = shipsUnlocked ? "Voyages" : "Eras · Sea";
+  }
+  notifyUiUpdated();
+}
+
+export function renderFoodWarningBanner(state, handlers = {}) {
+  if (!els.foodWarningBanner) return;
+  const livingCount = getLivingPeople(state).length;
+  const foodSafe = Math.max(8, livingCount * 2);
+  const currentFood = state?.stores?.food ?? 0;
+  if (currentFood >= foodSafe) {
+    els.foodWarningBanner.classList.add("is-hidden");
+    els.foodWarningBanner.innerHTML = "";
+    return;
+  }
+  els.foodWarningBanner.innerHTML = `
+    <div>
+      <strong>🌾 Low Food Reserve (${currentFood} / ${foodSafe} safe)</strong>
+      <div class="muted">Seed reserve: ${state?.seedReserve ?? 0} · Add fields/fisheries or slaughter sheep in Autumn.</div>
+    </div>
+    <div class="urgent-card-actions">
+      <button type="button" class="help-info-btn" data-help-topic="food-seed" aria-label="Help: Food &amp; Seed Reserve">ⓘ</button>
+      <button id="food-plan-button" class="urgent-cta" type="button">Food Plan</button>
+    </div>
+  `;
+  els.foodWarningBanner.querySelector("#food-plan-button")?.addEventListener("click", () => {
+    handlers.onOpenFood?.();
+  });
+  els.foodWarningBanner.classList.remove("is-hidden");
+}
+
+export function renderSuccessionWarningBanner(state, handlers = {}) {
+  if (!els.successionWarningBanner) return;
+  const inheritable = (state?.residences ?? []).filter((r) => r.opened && isEtxeInheritable(state, r));
+  if (inheritable.length === 0) {
+    els.successionWarningBanner.classList.add("is-hidden");
+    els.successionWarningBanner.innerHTML = "";
+    return;
+  }
+  const first = inheritable[0];
+  const heirs = getEligibleEtxeHeirs(state, first.id);
+  const moreLabel = inheritable.length > 1 ? ` (+${inheritable.length - 1} more)` : "";
+  els.successionWarningBanner.innerHTML = `
+    <div>
+      <strong>🏛️ ${escapeSvgText(first.name)} needs succession${moreLabel}</strong>
+      <div class="muted">${heirs.length > 0 ? `${heirs.length} eligible heir(s) ready` : "No adult heir ready yet"}</div>
+    </div>
+    <div class="urgent-card-actions">
+      <button type="button" class="help-info-btn" data-help-topic="succession-heir" aria-label="Help: Succession &amp; Heir Risk">ⓘ</button>
+      <button id="urgent-inherit-button" class="urgent-cta" type="button">${heirs.length > 0 ? "Arrange Heir" : "Inspect"}</button>
+    </div>
+  `;
+  els.successionWarningBanner.querySelector("#urgent-inherit-button")?.addEventListener("click", () => {
+    if (heirs.length > 0) handlers.onArrangeInheritance?.(first.id);
+    else handlers.onOpenFamily?.(first.id);
+  });
+  els.successionWarningBanner.classList.remove("is-hidden");
 }
 
 export function renderHeirWarningBanner(state) {
@@ -447,6 +625,7 @@ export function renderHeirWarningBanner(state) {
 
 export function openHeirStatusPanel(state, handlers = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("succession-heir");
   const heirWarning = getFamilyHeirWarningState(state);
   els.panelKicker.textContent = "SUCCESSION";
   els.panelTitle.textContent = "Upcoming heirs";
@@ -512,7 +691,10 @@ export function renderProposalBanner(state, handlers = {}) {
 
   els.proposalBanner.innerHTML = `
     <span><strong>${kindLabel}:</strong> ${targetLabel}${moreLabel} — ${first.triggerReason}</span>
-    <button id="review-proposals-button" class="primary" type="button">Review (${items.length})</button>
+    <div class="urgent-card-actions">
+      <button type="button" class="help-info-btn" data-help-topic="succession-heir" aria-label="Help: Proposals &amp; Succession">ⓘ</button>
+      <button id="review-proposals-button" class="primary" type="button">Review (${items.length})</button>
+    </div>
   `;
   els.proposalBanner.querySelector("#review-proposals-button")?.addEventListener("click", () => {
     handlers.onOpenProposals?.();
@@ -562,6 +744,7 @@ function isRoutineEconomicMessage(message) {
 
 export function openFamilyPanel(state, handlers, options = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("auto-jobs");
   els.panelKicker.textContent = "FAMILY";
   els.panelTitle.textContent = state.familyName;
 
@@ -859,6 +1042,7 @@ function personRow(state, person, autoDetails = null) {
 
 export function openCommercePanel(state, partnerScenario, handlers, selection = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("commerce-trade");
   const produced = getScenarioProducedResources(partnerScenario);
   const distanceKm = getTradeDistanceKm(state, partnerScenario);
   const transportFoodCost = getTransportFoodCost(distanceKm);
@@ -1035,6 +1219,7 @@ export function openCommercePanel(state, partnerScenario, handlers, selection = 
 
 export function openBuildPanel(state, onStartPlacement) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("two-point-roads");
   els.panelKicker.textContent = "BUILD";
   els.panelTitle.textContent = "Develop the family";
 
@@ -1055,6 +1240,10 @@ export function openBuildPanel(state, onStartPlacement) {
 
   els.panelContent.innerHTML = `
     <section class="panel-section">
+      <div class="build-panel-head-note muted">
+        <span>Roads extend reach; later buildings unlock by calendar Era.</span>
+        <button type="button" class="help-info-btn" data-help-topic="eras-settlements" aria-label="Help: Era Unlocks &amp; Settlements">ⓘ</button>
+      </div>
       <div class="build-grid">
         ${buildTile("etxe", state)}
         ${buildTile("road", state)}
@@ -1082,14 +1271,16 @@ export function openBuildPanel(state, onStartPlacement) {
   });
 
   els.sidePanel.classList.remove("is-hidden");
+  notifyUiUpdated();
 }
 
 function buildTile(type, state) {
   const definition = BUILD_TYPES[type];
   const shortTitle = BUILD_SHORT_TITLES[type] ?? definition.label;
   const eraLocked = Boolean(definition.minEra && getEraInfo(state).id < definition.minEra);
+  const unlockEraInfo = definition.minEra ? ERAS.find((e) => e.id === definition.minEra) : null;
   const costEmojis = eraLocked
-    ? `Era ${definition.minEra}`
+    ? `Era ${definition.minEra}${unlockEraInfo ? ` · ${unlockEraInfo.minYear}` : ""}`
     : formatCostEmojis(definition.cost, {
         minLivestock: definition.minLivestock
       });
@@ -1165,6 +1356,7 @@ function buildTile(type, state) {
 export function openResidencePanel(state, residenceId, handlers = {}, options = {}) {
   const residence = state.residences.find((entry) => entry.id === residenceId);
   if (!residence) return;
+  setPanelHelpTopic(residence.opened ? "eras-settlements" : "succession-heir");
 
   const residents = getLivingPeople(state).filter(
     (person) => person.residenceId === residence.id
@@ -1472,6 +1664,7 @@ export function openPersonPanel(state, personId, handlers = {}, seasonSummary = 
   const kind = placement?.kind ?? (person.age < 3 ? "baby" : person.age < WORK_AGE ? "child" : "idle");
   const statusText = placement?.statusText ?? (residence ? `At ${residence.name}` : "In household");
 
+  setPanelHelpTopic("auto-jobs");
   els.panelKicker.textContent = kind === "baby" ? "BABY" : kind === "child" ? "CHILD" : "PERSON";
   els.panelTitle.textContent = formatShortName(person);
 
@@ -1875,6 +2068,7 @@ export function openMarriagePanel(
   handlers = {},
   options = {}
 ) {
+  setPanelHelpTopic("succession-heir");
   const residence = state.residences.find((entry) => entry.id === residenceId);
   const man = getLivingPeople(state).find((person) => person.id === manId);
   const founderCheck = validateEtxeFounder(man);
@@ -2023,6 +2217,7 @@ export function triggerLoadSavePicker() {
 
 export function openSavePanel(state, handlers = {}, options = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("season-clock");
   els.panelKicker.textContent = "SAVE GAME";
   els.panelTitle.textContent = "Save & session";
 
@@ -2139,6 +2334,7 @@ function wireDemolitionActions(handlers, onRequest, onCancel, onConfirm) {
 
 export function openRoadPanel(state, roadId, handlers = {}, options = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("two-point-roads");
   const road = (state.roads ?? []).find((entry) => entry.id === roadId);
   if (!road) return false;
   const inspection = inspectRoadRemoval(state, roadId);
@@ -2165,6 +2361,7 @@ export function openRoadPanel(state, roadId, handlers = {}, options = {}) {
 
 export function openProjectPanel(state, projectId, handlers = {}, options = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("two-point-roads");
   const project = (state.projects ?? []).find((entry) => entry.id === projectId);
   if (!project) return false;
   const inspection = inspectBuildingDemolition(state, "project", project.id);
@@ -2191,6 +2388,7 @@ export function openProjectPanel(state, projectId, handlers = {}, options = {}) 
 
 export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("auto-jobs");
   const asset = state.assets.find((entry) => entry.id === assetId);
   if (!asset) return false;
 
@@ -2235,6 +2433,13 @@ export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
 
 export function openResourcePanel(state, resourceKey, handlers = {}, seasonSummary = null) {
   setMarriagePanelMode(false);
+  const topic =
+    resourceKey === "food"
+      ? "food-seed"
+      : ["iron", "tools", "gold", "renown", "etxeak"].includes(resourceKey)
+        ? "eras-settlements"
+        : "auto-jobs";
+  setPanelHelpTopic(topic);
   const breakdown = buildResourceBreakdown(state, resourceKey, seasonSummary);
   if (!breakdown) return false;
 
@@ -2470,6 +2675,7 @@ export function openResourcePanel(state, resourceKey, handlers = {}, seasonSumma
 
 export function openProposalsPanel(state, partnerScenarios = [], handlers = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("succession-heir");
   els.panelKicker.textContent = "PROPOSALS";
   els.panelTitle.textContent = "Household Proposals";
 
@@ -2779,7 +2985,10 @@ export function renderInvasionBanner(state, handlers = {}) {
   const readiness = getDefenseReadiness(state);
   els.invasionBanner.innerHTML = `
     <span><strong>⚔️ ${escapeSvgText(active.label)}:</strong> ${active.attackerCount} attackers vs ${readiness.totalDefenders} defenders (${active.targetName}) · <strong>${active.seasonsRemaining} season${active.seasonsRemaining === 1 ? "" : "s"} left</strong></span>
-    <button id="open-defense-button" class="primary" type="button">Prepare Defense</button>
+    <div class="urgent-card-actions">
+      <button type="button" class="help-info-btn" data-help-topic="voyages-defense" aria-label="Help: Defense &amp; Militia">ⓘ</button>
+      <button id="open-defense-button" class="primary" type="button">Prepare Defense</button>
+    </div>
   `;
   els.invasionBanner.querySelector("#open-defense-button")?.addEventListener("click", () => {
     handlers.onOpenDefense?.();
@@ -2789,6 +2998,7 @@ export function renderInvasionBanner(state, handlers = {}) {
 
 export function openDefensePanel(state, partners = [], handlers = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("voyages-defense");
   const readiness = getDefenseReadiness(state);
   const active = readiness.active;
   els.panelKicker.textContent = "ERA 3-4 · DEFENSE";
@@ -2839,14 +3049,50 @@ export function openDefensePanel(state, partners = [], handlers = {}) {
 
 export function openVoyagesPanel(state, handlers = {}) {
   setMarriagePanelMode(false);
+  setPanelHelpTopic("eras-settlements");
   ensureMaritimeState(state);
-  els.panelKicker.textContent = "ERA 4 · SEAFARING";
-  els.panelTitle.textContent = "Shipyard & Voyages";
+  const era = getEraInfo(state);
+  const shipsUnlocked = isFeatureUnlocked(state, "ships");
+  els.panelKicker.textContent = shipsUnlocked ? "ERA 4 · SEAFARING" : `${era.shortLabel.toUpperCase()} · ROADMAP`;
+  els.panelTitle.textContent = shipsUnlocked ? "Shipyard & Voyages" : "Eras & Path to Sea";
 
   const charteredPorts = getCharteredPorts(state);
   const dockedShips = state.maritime.ships.filter((ship) => ship.status === "docked");
   const atSea = state.maritime.expeditions;
   const americasDone = hasUnlockedAmericas(state);
+  const hasPort = (state.assets ?? []).some((a) => a.type === "port");
+  const hasHerri = (state.residences ?? []).some((r) => getResidenceTier(r) === "herri");
+  const hasHiri = (state.residences ?? []).some((r) => getResidenceTier(r) === "hiri");
+  const hasPortCharter = (state.residences ?? []).some(
+    (r) => getResidenceTier(r) === "hiri" && (r.policies ?? []).includes("port-charter")
+  );
+
+  const eraStepsHtml = ERAS.map((entry) => {
+    const unlocked = era.id >= entry.id;
+    const isCurrent = era.id === entry.id;
+    const yearsLeft = Math.max(0, entry.minYear - (state.date?.year ?? 1100));
+    const status = isCurrent ? "Current Era" : unlocked ? "Unlocked" : `In ${yearsLeft}y (${entry.minYear})`;
+    return `
+      <div class="era-roadmap-step${isCurrent ? " is-current" : unlocked ? "" : " is-locked"}">
+        <div class="era-step-head">
+          <strong>${entry.shortLabel} (${entry.minYear}): ${escapeSvgText(entry.name)}</strong>
+          <span>${status}</span>
+        </div>
+        <span class="muted">${escapeSvgText(entry.summary)}</span>
+      </div>
+    `;
+  }).join("");
+
+  const checklist = [
+    { label: "Era 2 (1200+): Build coastal Port on predefined open-sea site", done: hasPort },
+    { label: "Era 2 (1200+): Found Herri village (3.0 km unified reach)", done: hasHerri || hasHiri },
+    { label: "Era 3 (1260+): Charter Hiri town & enact Port Charter policy", done: hasHiri && hasPortCharter },
+    { label: "Era 4 (1350+): Build Txalupa / Nao / Galeon at Chartered Port", done: state.maritime.ships.length > 0 },
+    { label: "Era 4 (1350+): Complete Voyage to the Americas (Victory)", done: americasDone }
+  ];
+  const checklistHtml = checklist
+    .map((step) => `<div class="asset-row"><span>${step.done ? "✓" : "○"} ${escapeSvgText(step.label)}</span></div>`)
+    .join("");
 
   const shipsHtml = state.maritime.ships.length
     ? state.maritime.ships
@@ -2860,7 +3106,7 @@ export function openVoyagesPanel(state, handlers = {}) {
   const buildCardsHtml = Object.values(SHIP_CLASSES)
     .map((shipDef) => {
       const costText = formatCostEmojis(shipDef.cost);
-      const canBuild = charteredPorts.length > 0 && canAfford(state, shipDef.cost);
+      const canBuild = shipsUnlocked && charteredPorts.length > 0 && canAfford(state, shipDef.cost);
       return `<button type="button" class="wife-option-card${canBuild ? "" : " is-unaffordable"}" data-build-ship="${shipDef.id}">
         <div class="wife-option-top"><strong>${escapeSvgText(shipDef.label)}</strong><span class="marriage-value-badge">${costText}</span></div>
         <span class="wife-family-meta">${escapeSvgText(shipDef.summary)}</span>
@@ -2871,12 +3117,16 @@ export function openVoyagesPanel(state, handlers = {}) {
   const routesHtml = Object.values(EXPEDITION_ROUTES)
     .map((route) => {
       const lockedByAmericas = route.hardRequiresAmericas && !americasDone;
-      const compatibleShip = dockedShips.find((ship) => canLaunchExpedition(state, route.id, ship.id).ok) ?? null;
-      const statusHint = lockedByAmericas
-        ? "Locked · Complete Americas first"
-        : compatibleShip
-          ? `Launch with ${compatibleShip.label}`
-          : "Need eligible docked ship & gold";
+      const compatibleShip = shipsUnlocked
+        ? dockedShips.find((ship) => canLaunchExpedition(state, route.id, ship.id).ok) ?? null
+        : null;
+      const statusHint = !shipsUnlocked
+        ? "Unlocks in Era 4 (1350)"
+        : lockedByAmericas
+          ? "Locked · Complete Americas first"
+          : compatibleShip
+            ? `Launch with ${compatibleShip.label}`
+            : "Need eligible docked ship & gold";
       return `<button type="button" class="wife-option-card${compatibleShip ? "" : " is-unaffordable"}" data-launch-route="${route.id}" data-launch-ship="${compatibleShip?.id ?? ""}">
         <div class="wife-option-top"><strong>${escapeSvgText(route.label)}</strong><span class="marriage-value-badge">💰${route.supplyCostGold} · ⭐+${route.rewardRenown}</span></div>
         <span class="wife-family-meta">${escapeSvgText(route.summary)}</span>
@@ -2886,6 +3136,14 @@ export function openVoyagesPanel(state, handlers = {}) {
     .join("");
 
   els.panelContent.innerHTML = `
+    <section class="panel-section">
+      <h3>Historical Calendar Eras (No Tech Tree)</h3>
+      <div class="era-roadmap-list">${eraStepsHtml}</div>
+    </section>
+    <section class="panel-section">
+      <h3>5-Step Path to Oceanic Voyages</h3>
+      ${checklistHtml}
+    </section>
     <section class="panel-section">
       <p class="muted">Chartered Ports: <strong>${charteredPorts.length}</strong>${charteredPorts.length ? ` (${escapeSvgText(charteredPorts.map((p) => p.name).join(", "))})` : " — charter a Hiri with Port Charter first"} · Renown: <strong>⭐ ${state.stores?.renown ?? 0}</strong></p>
     </section>
@@ -2917,4 +3175,98 @@ export function openVoyagesPanel(state, handlers = {}) {
   });
 
   els.sidePanel.classList.remove("is-hidden");
+  notifyUiUpdated();
+}
+
+export function updateAudioButtonState(snapshot, open = false) {
+  const muted = Boolean(snapshot?.prefs?.muted);
+  if (els.audioButton) {
+    els.audioButton.textContent = muted ? "🔇" : "🔊";
+    els.audioButton.classList.toggle("is-active", open);
+    els.audioButton.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (els.setupAudioButton) {
+    els.setupAudioButton.textContent = muted ? "Soundscape 🔇" : "Soundscape 🔊";
+  }
+}
+
+export function renderAudioPopover(snapshot, handlers = {}, { open = false } = {}) {
+  updateAudioButtonState(snapshot, open);
+  if (!els.audioPopover) return;
+  els.audioPopover.classList.toggle("is-hidden", !open);
+  if (!open) return;
+
+  const p = snapshot?.prefs ?? {
+    master: 0.72,
+    music: 0.55,
+    ambience: 0.48,
+    sfx: 0.7,
+    muted: false,
+    uiClicks: false,
+    selectedTrack: "a",
+    musicPaused: false
+  };
+
+  const trackButtonsHtml = AUDIO_TRACKS.map((track) => {
+    const active = p.selectedTrack === track.id;
+    return `
+      <button type="button" class="audio-track-btn${active ? " is-active" : ""}" data-audio-track="${track.id}" aria-pressed="${active ? "true" : "false"}">
+        <span>
+          <strong>${escapeSvgText(track.label)}</strong><br/>
+          <small>${escapeSvgText(track.subtitle)}</small>
+        </span>
+        <span>${active ? "Active" : "Select"}</span>
+      </button>
+    `;
+  }).join("");
+
+  els.audioPopover.innerHTML = `
+    <div class="audio-popover-head">
+      <div>
+        <div class="help-kicker">BASQUE SOUNDSCAPE (#113)</div>
+        <strong>Music, Ambience &amp; Cues</strong>
+      </div>
+      <button id="audio-popover-close" type="button" class="help-close-btn" aria-label="Close audio settings">×</button>
+    </div>
+    <div class="audio-track-grid" role="group" aria-label="Music track selection">
+      ${trackButtonsHtml}
+    </div>
+    <label class="audio-slider-label">Master (${Math.round(p.master * 100)}%)<input id="audio-master" type="range" min="0" max="100" value="${Math.round(p.master * 100)}"></label>
+    <label class="audio-slider-label">Music (${Math.round(p.music * 100)}%)<input id="audio-music" type="range" min="0" max="100" value="${Math.round(p.music * 100)}"></label>
+    <label class="audio-slider-label">Seasonal Ambience (${Math.round(p.ambience * 100)}%)<input id="audio-ambience" type="range" min="0" max="100" value="${Math.round(p.ambience * 100)}"></label>
+    <label class="audio-slider-label">Event Cues (${Math.round(p.sfx * 100)}%)<input id="audio-sfx" type="range" min="0" max="100" value="${Math.round(p.sfx * 100)}"></label>
+    <div class="audio-controls-row">
+      <button id="audio-mute-btn" type="button" class="${p.muted ? "is-active" : ""}" aria-pressed="${p.muted ? "true" : "false"}">${p.muted ? "Unmute All (M)" : "Mute All (M)"}</button>
+      <button id="audio-music-pause-btn" type="button" aria-pressed="${p.musicPaused ? "true" : "false"}">${p.musicPaused ? "Resume Music" : "Pause Music"}</button>
+    </div>
+    <label class="audio-clicks-toggle"><input id="audio-clicks-toggle" type="checkbox" ${p.uiClicks ? "checked" : ""}> Optional subtle UI clicks (default OFF)</label>
+  `;
+
+  els.audioPopover.querySelector("#audio-popover-close")?.addEventListener("click", () => {
+    handlers.onClose?.();
+  });
+  els.audioPopover.querySelectorAll("[data-audio-track]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      handlers.onSelectTrack?.(btn.dataset.audioTrack);
+    });
+  });
+  for (const [id, key] of [
+    ["audio-master", "master"],
+    ["audio-music", "music"],
+    ["audio-ambience", "ambience"],
+    ["audio-sfx", "sfx"]
+  ]) {
+    els.audioPopover.querySelector(`#${id}`)?.addEventListener("input", (event) => {
+      handlers.onUpdatePrefs?.({ [key]: Number(event.target.value) / 100 });
+    });
+  }
+  els.audioPopover.querySelector("#audio-mute-btn")?.addEventListener("click", () => {
+    handlers.onToggleMute?.();
+  });
+  els.audioPopover.querySelector("#audio-music-pause-btn")?.addEventListener("click", () => {
+    handlers.onToggleMusicPause?.();
+  });
+  els.audioPopover.querySelector("#audio-clicks-toggle")?.addEventListener("change", (event) => {
+    handlers.onUpdatePrefs?.({ uiClicks: event.target.checked });
+  });
 }

@@ -29,12 +29,16 @@ import {
 import {
   advanceSeason,
   createGame,
+  getCurrentSeason,
   movePerson,
   setOccupation,
   slaughterAnimal,
   startProject,
   startRoadProject
 } from "./simulation.js";
+import { EtxeakSoundscape, classifySeasonSummaryCues, resolvePlaceType } from "./audio.js";
+import { createHelpController } from "./help-ui.js";
+import { createShortcutManager } from "./shortcuts.js";
 import { resolveRoadStart } from "./roads.js";
 import {
   clearActiveGameLayers,
@@ -81,16 +85,21 @@ import {
   openRoadPanel,
   openSavePanel,
   openVoyagesPanel,
+  renderAudioPopover,
   renderHud,
   renderScenarioSelection,
   renderSeasonTimer,
+  setActiveDockAction,
+  setChainPlacementActive,
   setCommerceActive,
   showPlacement,
   showToast,
   showVictoryModal,
   startGameUI,
   triggerLoadSavePicker,
-  updateSetupAutosaveUI
+  updateAudioButtonState,
+  updateSetupAutosaveUI,
+  updateShortcutHints
 } from "./ui.js";
 import { demolishBuilding, removeRoad } from "./demolition.js";
 
@@ -131,6 +140,54 @@ let chronicleFilters = { personId: "all", categoryGroup: "all" };
 let hasUnsavedChanges = false;
 let autosaveStatus = { ok: null, message: "" };
 let autosaveFailureNotified = false;
+let audioPopoverOpen = false;
+let mobileUrgentExpanded = false;
+let chainPlacementActive = false;
+let buildPanelOpen = false;
+let savePanelOpen = false;
+
+const soundscape = new EtxeakSoundscape({ baseUrl: "." });
+const helpController = createHelpController();
+
+function renderAudioUi() {
+  renderAudioPopover(
+    soundscape.getSnapshot(),
+    {
+      onClose: () => {
+        audioPopoverOpen = false;
+        renderAudioUi();
+      },
+      onSelectTrack: async (trackId) => {
+        await soundscape.unlockFromGesture();
+        soundscape.updatePrefs({ selectedTrack: trackId, musicPaused: false });
+      },
+      onUpdatePrefs: async (patch) => {
+        await soundscape.unlockFromGesture();
+        soundscape.updatePrefs(patch);
+      },
+      onToggleMute: async () => {
+        await soundscape.unlockFromGesture();
+        soundscape.toggleMute();
+      },
+      onToggleMusicPause: async () => {
+        await soundscape.unlockFromGesture();
+        soundscape.updatePrefs({ musicPaused: !soundscape.prefs.musicPaused });
+      }
+    },
+    { open: audioPopoverOpen }
+  );
+}
+
+soundscape.subscribe(() => {
+  if (audioPopoverOpen) renderAudioUi();
+  else updateAudioButtonState(soundscape.getSnapshot(), false);
+});
+
+const unlockAudioOnce = () => {
+  soundscape.unlockFromGesture();
+};
+window.addEventListener("pointerdown", unlockAudioOnce, { once: true, passive: true });
+window.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true });
 
 const mapContext = createMap(handleMapClick);
 mapContext.map.on("mousemove", (event) => {
@@ -140,12 +197,6 @@ mapContext.map.on("mousemove", (event) => {
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Shift") shiftHeld = true;
-  if (event.key === "Escape" && chronicleOpen) {
-    chronicleOpen = false;
-    closeChronicleModal();
-    return;
-  }
-  if (event.key === "Escape" && placementType) cancelPlacement();
 });
 window.addEventListener("keyup", (event) => {
   if (event.key === "Shift") shiftHeld = false;
@@ -154,30 +205,71 @@ window.addEventListener("blur", () => {
   shiftHeld = false;
 });
 
-function renderHudState() {
-  if (!state) return;
-  renderHud(state, lastSeasonSummary, {
-    activeResourceKey: familyPanelOpen ? "people" : openResourcePanelKey,
-    proposalHandlers,
-    invasionHandlers
-  });
-}
-
-function openFamilyView() {
-  if (!state) return;
-  proposalsPanelOpen = false;
-  heirPanelOpen = false;
-  voyagesPanelOpen = false;
-  defensePanelOpen = false;
-  openFindPanelId = null;
+function clearOpenPanelFlags() {
+  familyPanelOpen = false;
+  buildPanelOpen = false;
+  savePanelOpen = false;
   openResidencePanelId = null;
   openPersonPanelId = null;
   openResourcePanelKey = null;
   openAssetPanelId = null;
   openRoadPanelId = null;
   openProjectPanelId = null;
+  openFindPanelId = null;
+  proposalsPanelOpen = false;
+  heirPanelOpen = false;
+  voyagesPanelOpen = false;
+  defensePanelOpen = false;
   pendingDemolitionTarget = null;
   clearRemovalHighlight(mapContext);
+}
+
+function syncDockHighlight() {
+  if (chronicleOpen) {
+    setActiveDockAction("chronicle");
+  } else if (placementType === "road") {
+    setActiveDockAction("road");
+  } else if (buildPanelOpen) {
+    setActiveDockAction("build");
+  } else if (familyPanelOpen || heirPanelOpen || proposalsPanelOpen) {
+    setActiveDockAction("family");
+  } else if (voyagesPanelOpen) {
+    setActiveDockAction("voyages");
+  } else if (savePanelOpen) {
+    setActiveDockAction("save");
+  } else {
+    setActiveDockAction(null);
+  }
+}
+
+function renderHudState() {
+  if (!state) return;
+  renderHud(state, lastSeasonSummary, {
+    activeResourceKey: familyPanelOpen ? "people" : openResourcePanelKey,
+    mobileUrgentExpanded,
+    proposalHandlers,
+    invasionHandlers,
+    foodHandlers: {
+      onOpenFood: () => openResourceView("food")
+    },
+    successionHandlers: {
+      onArrangeInheritance: (residenceId) => {
+        clearOpenPanelFlags();
+        openCoupleSelectionFlow(residenceId, { mode: "inherit" });
+        renderHudState();
+      },
+      onOpenFamily: (residenceId) => {
+        selectedFamilyEtxeId = residenceId;
+        openFamilyView();
+      }
+    }
+  });
+  syncDockHighlight();
+}
+
+function openFamilyView() {
+  if (!state) return;
+  clearOpenPanelFlags();
   clearExternalFamilyMode();
   if (!state.residences.some((entry) => entry.id === selectedFamilyEtxeId)) {
     selectedFamilyEtxeId = state.residences[0]?.id ?? null;
@@ -187,92 +279,180 @@ function openFamilyView() {
   renderHudState();
 }
 
-bindStaticActions({
-  onFamily: openFamilyView,
-  onSelectResource: (key) => {
-    if (!state) return;
-    if (key === "people") {
-      if (familyPanelOpen) {
-        familyPanelOpen = false;
-        closePanel();
-        renderHudState();
-      } else {
-        openFamilyView();
-      }
-      return;
-    }
-    if (openResourcePanelKey === key) {
-      openResourcePanelKey = null;
+function openResourceView(key) {
+  if (!state) return;
+  if (key === "people") {
+    if (familyPanelOpen) {
+      familyPanelOpen = false;
       closePanel();
       renderHudState();
+    } else {
+      openFamilyView();
+    }
+    return;
+  }
+  if (openResourcePanelKey === key) {
+    openResourcePanelKey = null;
+    closePanel();
+    renderHudState();
+    return;
+  }
+  clearOpenPanelFlags();
+  clearExternalFamilyMode();
+  openResourcePanelKey = key;
+  openResourcePanel(state, key, resourceHandlers, lastSeasonSummary);
+  renderHudState();
+}
+
+function openBuildView() {
+  if (!state) return;
+  if (buildPanelOpen) {
+    buildPanelOpen = false;
+    closePanel();
+    renderHudState();
+    return;
+  }
+  clearOpenPanelFlags();
+  clearExternalFamilyMode();
+  buildPanelOpen = true;
+  openBuildPanel(state, beginPlacement);
+  renderHudState();
+}
+
+function openVoyagesView() {
+  if (!state) return;
+  if (voyagesPanelOpen) {
+    voyagesPanelOpen = false;
+    closePanel();
+    renderHudState();
+    return;
+  }
+  clearOpenPanelFlags();
+  clearExternalFamilyMode();
+  voyagesPanelOpen = true;
+  openVoyagesPanel(state, voyageHandlers);
+  renderHudState();
+}
+
+function openChronicleView(personId = "all") {
+  if (!state) return;
+  chronicleFilters = { personId: personId ?? "all", categoryGroup: "all" };
+  chronicleOpen = true;
+  openChronicleModal(state, chronicleHandlers, chronicleFilters);
+  syncDockHighlight();
+}
+
+const shortcuts = createShortcutManager({
+  isModalOpen: () => helpController.isOpen() || chronicleOpen,
+  isMapFocused: () => document.activeElement?.id === "map",
+  onPanMap: (dx, dy) => mapContext?.map?.panBy([dx, dy]),
+  onZoomMap: (delta) => (delta > 0 ? mapContext?.map?.zoomIn() : mapContext?.map?.zoomOut()),
+  onEscape: () => {
+    if (helpController.handleEscape()) return true;
+    if (audioPopoverOpen) {
+      audioPopoverOpen = false;
+      renderAudioUi();
+      return true;
+    }
+    if (chronicleOpen) {
+      chronicleOpen = false;
+      closeChronicleModal();
+      syncDockHighlight();
+      return true;
+    }
+    if (placementType) {
+      cancelPlacement();
+      return true;
+    }
+    if (commerceMode) {
+      toggleCommerce();
+      return true;
+    }
+    if (
+      familyPanelOpen ||
+      buildPanelOpen ||
+      savePanelOpen ||
+      openResidencePanelId ||
+      openPersonPanelId ||
+      openResourcePanelKey ||
+      openAssetPanelId ||
+      openRoadPanelId ||
+      openProjectPanelId ||
+      openFindPanelId ||
+      proposalsPanelOpen ||
+      heirPanelOpen ||
+      voyagesPanelOpen ||
+      defensePanelOpen ||
+      pendingEtxeOpening
+    ) {
+      clearOpenPanelFlags();
+      closePanel();
+      if (pendingEtxeOpening) clearExternalFamilyMode();
+      renderHudState();
+      return true;
+    }
+    return false;
+  },
+  onChange: (prefs) => updateShortcutHints(prefs),
+  handlers: {
+    nextSeason: () => handleNextSeason(),
+    togglePause: () => toggleAutoplay(),
+    openFamily: () => openFamilyView(),
+    openBuild: () => openBuildView(),
+    startRoad: () => {
+      if (!state) return;
+      if (placementType === "road") cancelPlacement();
+      else {
+        clearOpenPanelFlags();
+        beginPlacement("road");
+        renderHudState();
+      }
+    },
+    toggleTrade: () => toggleCommerce(),
+    openVoyages: () => openVoyagesView(),
+    openChronicle: () => openChronicleView(),
+    openSave: () => handleOpenSave(),
+    openGuide: () => helpController.openGuide({ triggerEl: document.querySelector("#guide-button") }),
+    toggleMute: async () => {
+      await soundscape.unlockFromGesture();
+      const muted = soundscape.toggleMute();
+      showToast(muted ? "Audio muted." : "Audio unmuted.");
+    },
+    recenterHome: () => {
+      const coords = state?.residences?.[0]?.coords;
+      if (coords) focusOn(mapContext, coords, 13);
+    }
+  }
+});
+
+bindStaticActions({
+  onFamily: openFamilyView,
+  onSelectResource: openResourceView,
+  onBuild: openBuildView,
+  onStartRoad: () => {
+    if (!state) return;
+    if (placementType === "road") {
+      cancelPlacement();
       return;
     }
-    familyPanelOpen = false;
-    heirPanelOpen = false;
-    proposalsPanelOpen = false;
-    openFindPanelId = null;
-    openResidencePanelId = null;
-    openPersonPanelId = null;
-    clearExternalFamilyMode();
-    openResourcePanelKey = key;
-    openResourcePanel(state, key, resourceHandlers, lastSeasonSummary);
+    clearOpenPanelFlags();
+    beginPlacement("road");
     renderHudState();
   },
-  onBuild: () => {
-    if (!state) return;
-    familyPanelOpen = false;
-    heirPanelOpen = false;
-    proposalsPanelOpen = false;
-    voyagesPanelOpen = false;
-    openFindPanelId = null;
-    openResidencePanelId = null;
-    openPersonPanelId = null;
-    openResourcePanelKey = null;
-    clearExternalFamilyMode();
-    openBuildPanel(state, beginPlacement);
-    renderHudState();
-  },
-  onVoyages: () => {
-    if (!state) return;
-    familyPanelOpen = false;
-    heirPanelOpen = false;
-    proposalsPanelOpen = false;
-    openFindPanelId = null;
-    openResidencePanelId = null;
-    openPersonPanelId = null;
-    openResourcePanelKey = null;
-    clearExternalFamilyMode();
-    voyagesPanelOpen = true;
-    openVoyagesPanel(state, voyageHandlers);
-    renderHudState();
-  },
+  onVoyages: openVoyagesView,
   onCommerce: toggleCommerce,
   onOpenHeirStatus: () => {
     if (!state) return;
-    familyPanelOpen = false;
-    proposalsPanelOpen = false;
-    openResidencePanelId = null;
-    openPersonPanelId = null;
-    openResourcePanelKey = null;
-    openAssetPanelId = null;
-    openRoadPanelId = null;
-    openProjectPanelId = null;
-    openFindPanelId = null;
-    pendingDemolitionTarget = null;
-    clearRemovalHighlight(mapContext);
+    clearOpenPanelFlags();
     clearExternalFamilyMode();
     heirPanelOpen = true;
     openHeirStatusPanel(state, { onOpenPerson: resourceHandlers.onOpenPerson });
     renderHudState();
   },
-  onOpenChronicle: () => {
-    if (!state) return;
-    chronicleFilters = { personId: "all", categoryGroup: "all" };
-    chronicleOpen = true;
-    openChronicleModal(state, chronicleHandlers, chronicleFilters);
-  },
+  onOpenChronicle: () => openChronicleView(),
   onCloseChronicle: () => {
     chronicleOpen = false;
+    syncDockHighlight();
   },
   onOpenSave: handleOpenSave,
   onResumeAutosave: handleResumeAutosave,
@@ -282,6 +462,27 @@ bindStaticActions({
   onToggleAutoplay: toggleAutoplay,
   onTimerSeconds: setAutoplaySeconds,
   onReselectRoadStart: reselectRoadStart,
+  onToggleChainPlacement: () => {
+    chainPlacementActive = !chainPlacementActive;
+    setChainPlacementActive(chainPlacementActive);
+    showToast(chainPlacementActive ? "Chain placement ON." : "Chain placement OFF.");
+  },
+  onToggleUrgentTray: () => {
+    mobileUrgentExpanded = !mobileUrgentExpanded;
+    renderHudState();
+  },
+  onToggleAudioPopover: async () => {
+    await soundscape.unlockFromGesture();
+    audioPopoverOpen = !audioPopoverOpen;
+    renderAudioUi();
+  },
+  onOpenGuide: (triggerEl) => {
+    helpController.openGuide({ triggerEl });
+  },
+  onOpenShortcuts: (triggerEl) => {
+    shortcuts.openModal(triggerEl);
+  },
+  onHelpDomUpdated: () => helpController.bindInfoTriggers(document),
   onCancelPlacement: cancelPlacement,
   onKeepPlaying: () => {
     if (!state) return;
@@ -292,20 +493,7 @@ bindStaticActions({
     showToast("Terra Nova & Circumnavigation unlocked!");
   },
   onClosePanel: () => {
-    familyPanelOpen = false;
-    openResidencePanelId = null;
-    openPersonPanelId = null;
-    openResourcePanelKey = null;
-    openAssetPanelId = null;
-    openRoadPanelId = null;
-    openProjectPanelId = null;
-    openFindPanelId = null;
-    proposalsPanelOpen = false;
-    heirPanelOpen = false;
-    voyagesPanelOpen = false;
-    defensePanelOpen = false;
-    pendingDemolitionTarget = null;
-    clearRemovalHighlight(mapContext);
+    clearOpenPanelFlags();
     if (pendingEtxeOpening) {
       clearExternalFamilyMode();
     }
@@ -334,22 +522,13 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
   state = restoredState;
   lastSeasonSummary = null;
   placementType = null;
+  roadPlacementStart = null;
   commerceMode = false;
   pendingEtxeOpening = null;
-  familyPanelOpen = false;
-  openResidencePanelId = null;
-  openPersonPanelId = null;
-  openResourcePanelKey = null;
-  openAssetPanelId = null;
-  openRoadPanelId = null;
-  openProjectPanelId = null;
-  openFindPanelId = null;
-  proposalsPanelOpen = false;
-  heirPanelOpen = false;
-  voyagesPanelOpen = false;
-  defensePanelOpen = false;
-  pendingDemolitionTarget = null;
-  clearRemovalHighlight(mapContext);
+  clearOpenPanelFlags();
+  mobileUrgentExpanded = false;
+  chainPlacementActive = false;
+  setChainPlacementActive(false);
   chronicleOpen = false;
   chronicleFilters = { personId: "all", categoryGroup: "all" };
   closeChronicleModal();
@@ -369,6 +548,7 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
     remainingMs = autoplaySeconds * 1000;
   }
   startGameUI(state);
+  soundscape.setScene({ season: getCurrentSeason(state), place: resolvePlaceType(state) });
   if (state.residences?.[0]?.coords) {
     focusOn(mapContext, state.residences[0].coords, 13);
   }
@@ -378,6 +558,8 @@ function restoreGameState(restoredState, { pause = true, toastMessage = "", rese
   } else {
     renderTimer();
   }
+  updateShortcutHints(shortcuts.getPrefs());
+  updateAudioButtonState(soundscape.getSnapshot(), audioPopoverOpen);
   if (toastMessage) {
     showToast(toastMessage);
   }
@@ -399,6 +581,9 @@ function handleResumeAutosave() {
 }
 
 function initApp() {
+  helpController.bindInfoTriggers(document);
+  updateShortcutHints(shortcuts.getPrefs());
+  updateAudioButtonState(soundscape.getSnapshot(), audioPopoverOpen);
   renderScenarioSelection(STARTING_SCENARIOS, startScenario);
   const initialAutosave = loadAutosave();
   if (initialAutosave.ok) {
@@ -441,20 +626,10 @@ function startScenario(scenarioId) {
   commerceMode = false;
   pendingEtxeOpening = null;
   selectedFamilyEtxeId = state.residences[0]?.id ?? null;
-  familyPanelOpen = false;
-  openResidencePanelId = null;
-  openPersonPanelId = null;
-  openResourcePanelKey = null;
-  openAssetPanelId = null;
-  openRoadPanelId = null;
-  openProjectPanelId = null;
-  openFindPanelId = null;
-  proposalsPanelOpen = false;
-  heirPanelOpen = false;
-  voyagesPanelOpen = false;
-  defensePanelOpen = false;
-  pendingDemolitionTarget = null;
-  clearRemovalHighlight(mapContext);
+  clearOpenPanelFlags();
+  mobileUrgentExpanded = false;
+  chainPlacementActive = false;
+  setChainPlacementActive(false);
   chronicleOpen = false;
   chronicleFilters = { personId: "all", categoryGroup: "all" };
   closeChronicleModal();
@@ -464,6 +639,9 @@ function startScenario(scenarioId) {
   clearCommercePartners(mapContext);
   clearScenarioPreviews(mapContext);
   startGameUI(state);
+  soundscape.setScene({ season: getCurrentSeason(state), place: resolvePlaceType(state) });
+  updateShortcutHints(shortcuts.getPrefs());
+  updateAudioButtonState(soundscape.getSnapshot(), audioPopoverOpen);
   focusOn(mapContext, scenario.center, 13);
   refreshMap();
   resetAutoplayCountdown();
@@ -1176,15 +1354,19 @@ function handleConfirmMarriage(
   openResidencePanelId = residenceId;
   persistAutosave();
   refresh();
+  soundscape.playCue("household_event");
   openResidencePanel(state, residenceId, residenceHandlers);
 }
 
 function beginPlacement(type) {
   clearExternalFamilyMode();
+  buildPanelOpen = false;
   placementType = type;
   roadPlacementStart = null;
+  setChainPlacementActive(chainPlacementActive);
   showPlacementTerrain(mapContext, type, state, { roadStart: null });
   showPlacement(type, state, { roadStart: null });
+  syncDockHighlight();
 }
 
 function reselectRoadStart() {
@@ -1200,6 +1382,7 @@ function cancelPlacement() {
   roadPlacementStart = null;
   clearPlacementTerrain(mapContext, state);
   hidePlacement();
+  syncDockHighlight();
 }
 
 function handleMapClick(coords, options = {}) {
@@ -1228,7 +1411,7 @@ function handleMapClick(coords, options = {}) {
   }
 
   const label = result.project.name;
-  const keepPlacing = Boolean(options.shiftKey || shiftHeld);
+  const keepPlacing = Boolean(options.shiftKey || shiftHeld || chainPlacementActive);
   hasUnsavedChanges = true;
   persistAutosave();
   if (keepPlacing) {
@@ -1252,28 +1435,17 @@ function handleMapClick(coords, options = {}) {
   roadPlacementStart = null;
   clearPlacementTerrain(mapContext, state);
   hidePlacement();
+  buildPanelOpen = true;
   refresh();
   openBuildPanel(state, beginPlacement);
+  syncDockHighlight();
   showToast(`${label} project started.`);
 }
 
 
 function toggleCommerce() {
   if (!state) return;
-  familyPanelOpen = false;
-  openResidencePanelId = null;
-  openPersonPanelId = null;
-  openResourcePanelKey = null;
-  openAssetPanelId = null;
-  openRoadPanelId = null;
-  openProjectPanelId = null;
-  openFindPanelId = null;
-  proposalsPanelOpen = false;
-  heirPanelOpen = false;
-  voyagesPanelOpen = false;
-  defensePanelOpen = false;
-  pendingDemolitionTarget = null;
-  clearRemovalHighlight(mapContext);
+  clearOpenPanelFlags();
   if (commerceMode) {
     clearExternalFamilyMode();
     renderHudState();
@@ -1461,21 +1633,9 @@ function handleNewGameFromPanel() {
 
 function handleOpenSave() {
   if (!state) return;
-  familyPanelOpen = false;
-  openResidencePanelId = null;
-  openPersonPanelId = null;
-  openResourcePanelKey = null;
-  openAssetPanelId = null;
-  openRoadPanelId = null;
-  openProjectPanelId = null;
-  openFindPanelId = null;
-  proposalsPanelOpen = false;
-  heirPanelOpen = false;
-  voyagesPanelOpen = false;
-  defensePanelOpen = false;
-  pendingDemolitionTarget = null;
-  clearRemovalHighlight(mapContext);
+  clearOpenPanelFlags();
   clearExternalFamilyMode();
+  savePanelOpen = true;
   renderHudState();
   openSavePanel(
     state,
@@ -1618,6 +1778,10 @@ function resolveSeason() {
   lastSeasonSummary = advanceSeason(state);
   hasUnsavedChanges = true;
   persistAutosave();
+  soundscape.setScene({ season: getCurrentSeason(state), place: resolvePlaceType(state) });
+  for (const cueType of classifySeasonSummaryCues(lastSeasonSummary, state)) {
+    soundscape.playCue(cueType);
+  }
   refresh();
   if (lastSeasonSummary?.victoryTriggered) {
     pauseAutoplay();
