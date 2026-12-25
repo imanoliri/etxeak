@@ -9,6 +9,7 @@ import {
   chooseAutomaticOccupation,
   createGame,
   getLocalOccupationDemand,
+  previewAutoOccupationDetails,
   previewAutoOccupations,
   setOccupation
 } from "../src/simulation.js";
@@ -488,5 +489,156 @@ test("Auto workers wait without stealing fixed sites, build projects when starte
   advanceSeason(state);
   assert.equal(autoWorker.autoOccupation, "Miner");
   assert.equal(state.stores.stone, 12);
+});
+
+test("#115: two Auto workers staff both reachable stone and iron mines in the same season", () => {
+  const w1 = { ...makeYouth("auto-1", 22), occupation: "Auto" };
+  const w2 = { ...makeYouth("auto-2", 24), occupation: "Auto" };
+  const state = makeCustomSurroundingState({
+    date: { year: 1850, seasonIndex: 0 },
+    stores: { food: 100, wood: 0, stone: 20, iron: 0, livestock: 0 },
+    assets: [
+      { id: "mine-stone", type: "mine", name: "Harrobia", coords: [43.2665, -1.976] },
+      { id: "mine-iron", type: "ironMine", name: "Meategia", coords: [43.2668, -1.9758] }
+    ],
+    people: [w1, w2]
+  });
+
+  const preview = previewAutoOccupationDetails(state);
+  assert.equal(preview.effectiveOccupations.get(w1.id), "Miner");
+  assert.equal(preview.effectiveOccupations.get(w2.id), "Miner");
+  const previewTargets = new Set(
+    [w1.id, w2.id].map((id) => preview.siteAssignments.get(id)?.targetId)
+  );
+  assert.deepEqual(previewTargets, new Set(["mine-stone", "mine-iron"]));
+
+  const summary = advanceSeason(state);
+  assert.equal(state.stores.stone, 22);
+  assert.equal(state.stores.iron, 2);
+  const workedTargets = new Set(summary.activities.map((a) => a.targetId));
+  assert.deepEqual(workedTargets, new Set(["mine-stone", "mine-iron"]));
+  for (const id of [w1.id, w2.id]) {
+    const actual = summary.activities.find((a) => a.workerIds.includes(id));
+    assert.equal(actual?.targetId, preview.siteAssignments.get(id)?.targetId);
+  }
+});
+
+test("#115: mixed manual Miner + Auto worker both become Miners and work both mines", () => {
+  const manual = { ...makeYouth("manual-1", 26), occupation: "Miner" };
+  const auto = { ...makeYouth("auto-1", 22), occupation: "Auto" };
+  const state = makeCustomSurroundingState({
+    date: { year: 1850, seasonIndex: 0 },
+    stores: { food: 100, wood: 0, stone: 20, iron: 0, livestock: 0 },
+    assets: [
+      { id: "mine-stone", type: "mine", name: "Harrobia", coords: [43.2665, -1.976] },
+      { id: "mine-iron", type: "ironMine", name: "Meategia", coords: [43.2668, -1.9758] }
+    ],
+    people: [manual, auto]
+  });
+
+  const preview = previewAutoOccupationDetails(state);
+  assert.equal(preview.effectiveOccupations.get(manual.id), "Miner");
+  assert.equal(preview.effectiveOccupations.get(auto.id), "Miner");
+
+  const summary = advanceSeason(state);
+  assert.equal(state.stores.stone, 22);
+  assert.equal(state.stores.iron, 2);
+  assert.equal(summary.activities.length, 2);
+});
+
+test("#115: single miner picks by resource need deterministically regardless of asset order", () => {
+  for (const role of ["Auto", "Miner"]) {
+    // Case 1: stone abundant, iron zero -> ironMine regardless of order
+    for (const order of ["stone-first", "iron-first"]) {
+      const stoneMine = { id: "mine-stone", type: "mine", name: "Harrobia", coords: [43.2665, -1.976] };
+      const ironMine = { id: "mine-iron", type: "ironMine", name: "Meategia", coords: [43.2668, -1.9758] };
+      const worker = { ...makeYouth("solo-1", 23), occupation: role };
+      const state = makeCustomSurroundingState({
+        date: { year: 1850, seasonIndex: 0 },
+        stores: { food: 100, wood: 0, stone: 20, iron: 0, livestock: 0 },
+        assets: order === "stone-first" ? [stoneMine, ironMine] : [ironMine, stoneMine],
+        people: [worker]
+      });
+
+      const preview = previewAutoOccupationDetails(state);
+      assert.equal(preview.siteAssignments.get(worker.id)?.targetId, "mine-iron");
+
+      const summary = advanceSeason(state);
+      assert.equal(state.stores.stone, 20, `${role}/${order} should not mine stone`);
+      assert.equal(state.stores.iron, 2, `${role}/${order} should mine iron`);
+      assert.equal(summary.activities[0]?.targetId, "mine-iron");
+    }
+
+    // Case 2: stone shortage, iron plentiful -> mine (stone) regardless of order (not always iron!)
+    for (const order of ["stone-first", "iron-first"]) {
+      const stoneMine = { id: "mine-stone", type: "mine", name: "Harrobia", coords: [43.2665, -1.976] };
+      const ironMine = { id: "mine-iron", type: "ironMine", name: "Meategia", coords: [43.2668, -1.9758] };
+      const worker = { ...makeYouth("solo-2", 23), occupation: role };
+      const state = makeCustomSurroundingState({
+        date: { year: 1850, seasonIndex: 0 },
+        stores: { food: 100, wood: 0, stone: 0, iron: 6, livestock: 0 },
+        assets: order === "stone-first" ? [stoneMine, ironMine] : [ironMine, stoneMine],
+        people: [worker]
+      });
+
+      const preview = previewAutoOccupationDetails(state);
+      assert.equal(preview.siteAssignments.get(worker.id)?.targetId, "mine-stone");
+
+      const summary = advanceSeason(state);
+      assert.equal(state.stores.stone, 2, `${role}/${order} should mine stone on shortage`);
+      assert.equal(state.stores.iron, 6, `${role}/${order} should skip iron when stone scarce`);
+      assert.equal(summary.activities[0]?.targetId, "mine-stone");
+    }
+
+    // Case 3: low iron with an active smithy beats modest stone stores -> ironMine
+    {
+      const stoneMine = { id: "mine-stone", type: "mine", name: "Harrobia", coords: [43.2665, -1.976] };
+      const ironMine = { id: "mine-iron", type: "ironMine", name: "Meategia", coords: [43.2668, -1.9758] };
+      const smithy = { id: "smithy-1", type: "smithy", name: "Burdinola", coords: [43.2662, -1.9761] };
+      const worker = { ...makeYouth("solo-3", 23), occupation: role };
+      const state = makeCustomSurroundingState({
+        date: { year: 1850, seasonIndex: 0 },
+        stores: { food: 100, wood: 10, stone: 2, iron: 2, livestock: 0 },
+        assets: [stoneMine, ironMine, smithy],
+        people: [worker]
+      });
+
+      const preview = previewAutoOccupationDetails(state);
+      assert.equal(preview.siteAssignments.get(worker.id)?.targetId, "mine-iron");
+      advanceSeason(state);
+      assert.equal(state.stores.iron, 4);
+      assert.equal(state.stores.stone, 2);
+    }
+  }
+});
+
+test("#115: unreachable iron mine falls back cleanly to reachable stone mine, and stone-only stays unchanged", () => {
+  const worker = { ...makeYouth("solo-reach", 23), occupation: "Auto" };
+  const state = makeCustomSurroundingState({
+    date: { year: 1850, seasonIndex: 0 },
+    stores: { food: 100, wood: 0, stone: 20, iron: 0, livestock: 0 },
+    assets: [
+      { id: "mine-stone", type: "mine", name: "Harrobia", coords: [43.2665, -1.976] },
+      { id: "mine-iron-far", type: "ironMine", name: "Far Iron", coords: [43.35, -1.9] }
+    ],
+    people: [worker]
+  });
+
+  const preview = previewAutoOccupationDetails(state);
+  assert.equal(preview.siteAssignments.get(worker.id)?.targetId, "mine-stone");
+  advanceSeason(state);
+  assert.equal(state.stores.stone, 22);
+  assert.equal(state.stores.iron, 0);
+
+  // Stone-only setup
+  const stoneOnlyWorker = { ...makeYouth("solo-stone", 23), occupation: "Auto" };
+  const stoneOnlyState = makeCustomSurroundingState({
+    date: { year: 1850, seasonIndex: 0 },
+    stores: { food: 100, wood: 0, stone: 0, iron: 0, livestock: 0 },
+    assets: [{ id: "mine-stone", type: "mine", name: "Harrobia", coords: [43.2665, -1.976] }],
+    people: [stoneOnlyWorker]
+  });
+  advanceSeason(stoneOnlyState);
+  assert.equal(stoneOnlyState.stores.stone, 2);
 });
 
