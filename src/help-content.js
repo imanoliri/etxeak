@@ -16,7 +16,7 @@ export const HELP_TOPICS = Object.freeze([
     whyItMatters:
       "Seasonal windows govern sowing (Spring), grazing/tending (Summer), harvest and optional slaughter (Autumn), and annual aging, port/road gold income, and era transitions (Winter rollover).",
     nextStep:
-      "Pause the clock anytime (P) to plan calmly, adjust the 1-300s pace, or press Next Season (.) once to resolve a single season."
+      "Pause the clock anytime (P) to plan calmly, adjust the 1-300s pace, press Next Year (N or ») to resolve four ordinary seasons at once, or use +1 Season (.) for a single step."
   },
   {
     id: "food-seed",

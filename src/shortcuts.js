@@ -9,6 +9,7 @@
 export const SHORTCUTS_STORAGE_KEY = "etxeak-shortcuts-v1";
 
 export const SHORTCUT_ACTIONS = Object.freeze([
+  { id: "nextYear", label: "Next year (4 seasons, no hold-repeat)", defaultKey: "n", group: "Time", allowRepeat: false },
   { id: "nextSeason", label: "Next season (single step, no hold-repeat)", defaultKey: ".", group: "Time", allowRepeat: false },
   { id: "togglePause", label: "Pause / Play season timer", defaultKey: "p", group: "Time" },
   { id: "openFamily", label: "Family & Households", defaultKey: "f", group: "Panels" },
