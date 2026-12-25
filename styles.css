@@ -4800,3 +4800,73 @@ iframe[title="Powered by Netlify"] {
     min-height: 36px;
   }
 }
+
+/* Per-site work pause/resume controls (#116) */
+.work-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.work-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #e3f0e5;
+  color: #1f4d32;
+}
+
+.work-status-pill.is-paused {
+  background: #f9e6c9;
+  color: #7c4a08;
+  border: 1px solid #d4a359;
+}
+
+.work-pause-btn {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid #b9893d;
+  background: #fdf2dc;
+  color: #5f3a06;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.work-pause-btn.is-resuming {
+  border-color: #2f6b47;
+  background: #e2f2e6;
+  color: #173f28;
+}
+
+.work-pause-btn:hover,
+.work-pause-btn:focus-visible {
+  filter: brightness(0.96);
+}
+
+.paused-site-note {
+  display: block;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #fff6e6;
+  border: 1px solid rgba(185, 137, 61, 0.45);
+  color: #6b4308;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.game-marker.is-paused {
+  opacity: 0.62;
+  filter: saturate(0.25);
+  outline: 2px dashed #b9893d;
+  outline-offset: 2px;
+}

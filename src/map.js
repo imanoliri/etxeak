@@ -1,4 +1,4 @@
-import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation } from "./simulation.js";
+import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation, isSitePaused } from "./simulation.js";
 import { getHerriSummary, getHiriSummary, getResidenceTier, HERRI_RADIUS_KM, HIRI_RADIUS_KM } from "./settlements.js";
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
@@ -878,35 +878,40 @@ export function renderGameState(mapContext, state, handlers = {}) {
 
   for (const project of state.projects ?? []) {
     if (project.type !== "road" || !Array.isArray(project.fromCoords)) continue;
+    const paused = isSitePaused(project);
     const waitingOnStage = Boolean(
       project.dependsOnProjectId && activeProjectIds.has(project.dependsOnProjectId)
     );
     window.L.polyline([project.fromCoords, project.coords], {
       pane: "roadsPane",
-      color: "#17261f",
+      color: paused ? "#4a534f" : "#17261f",
       weight: 10,
-      opacity: waitingOnStage ? 0.65 : 0.82,
-      dashArray: waitingOnStage ? "4 9" : "10 8",
+      opacity: paused ? 0.5 : waitingOnStage ? 0.65 : 0.82,
+      dashArray: paused ? "3 10" : waitingOnStage ? "4 9" : "10 8",
       lineCap: "round",
       lineJoin: "round",
       interactive: false,
-      className: "road-project-casing"
+      className: paused ? "road-project-casing is-paused" : "road-project-casing"
     }).addTo(mapContext.gameLayer);
     const track = window.L.polyline([project.fromCoords, project.coords], {
       pane: "roadsPane",
-      color: waitingOnStage ? "#f08a5d" : "#e05a33",
+      color: paused ? "#9aa39e" : waitingOnStage ? "#f08a5d" : "#e05a33",
       weight: waitingOnStage ? 4.5 : 5.5,
-      opacity: 1,
-      dashArray: waitingOnStage ? "4 9" : "10 8",
+      opacity: paused ? 0.8 : 1,
+      dashArray: paused ? "3 10" : waitingOnStage ? "4 9" : "10 8",
       lineCap: "round",
       lineJoin: "round",
       interactive: true,
-      className: waitingOnStage ? "road-project-track is-queued" : "road-project-track"
+      className: [
+        "road-project-track",
+        waitingOnStage ? "is-queued" : "",
+        paused ? "is-paused" : ""
+      ].filter(Boolean).join(" ")
     });
     const statusText = waitingOnStage
       ? `queued behind previous road stage (${project.progress}/${project.workRequired} work)`
       : `${project.progress}/${project.workRequired} work`;
-    track.bindTooltip(`${project.name}: ${statusText}`, {
+    track.bindTooltip(`${project.name}: ${statusText}${paused ? " · Work paused" : ""}`, {
       sticky: true
     });
     if (handlers.onProject) {
@@ -922,10 +927,10 @@ export function renderGameState(mapContext, state, handlers = {}) {
       radius: 4.5,
       color: "#17261f",
       weight: 2,
-      fillColor: waitingOnStage ? "#f08a5d" : "#e05a33",
+      fillColor: paused ? "#9aa39e" : waitingOnStage ? "#f08a5d" : "#e05a33",
       fillOpacity: 1,
       interactive: false,
-      className: "road-project-node"
+      className: paused ? "road-project-node is-paused" : "road-project-node"
     }).addTo(mapContext.gameLayer);
   }
 
@@ -1014,16 +1019,20 @@ export function renderGameState(mapContext, state, handlers = {}) {
   });
 
   state.assets.forEach((asset) => {
+    const paused = isSitePaused(asset);
     const sowingFailed =
       asset.type === "field" &&
       asset.state?.sowingFailed === true &&
       asset.state?.sowingFailureReason === "no-seed";
-    const markerClass = sowingFailed ? "asset sowing-failed" : "asset";
+    const markerClass = ["asset", sowingFailed ? "sowing-failed" : "", paused ? "is-paused" : ""]
+      .filter(Boolean)
+      .join(" ");
     const marker = window.L.marker(asset.coords, {
-      icon: divIcon(markerKinds[asset.type] ?? "project", markerClass)
+      icon: divIcon(markerKinds[asset.type] ?? "project", markerClass, paused ? "⏸" : "")
     });
     const failureText = sowingFailed ? " · sowing failed: no seed" : "";
-    marker.bindTooltip(`${asset.name}${failureText}`, { direction: "top" });
+    const pausedText = paused ? " · Work paused" : "";
+    marker.bindTooltip(`${asset.name}${failureText}${pausedText}`, { direction: "top" });
     marker.on("click", () => {
       if (mapContext.isPlacing) return;
       handlers.onAsset?.(asset.id);
@@ -1032,14 +1041,17 @@ export function renderGameState(mapContext, state, handlers = {}) {
   });
 
   state.projects.forEach((project) => {
+    const paused = isSitePaused(project);
     const waitingOnStage = Boolean(
       project.dependsOnProjectId && activeProjectIds.has(project.dependsOnProjectId)
     );
+    const markerClass = paused ? "project is-paused" : "project";
     const marker = window.L.marker(project.coords, {
-      icon: divIcon("project", "project")
+      icon: divIcon("project", markerClass, paused ? "⏸" : "")
     });
+    const pausedText = paused ? " · Work paused" : "";
     marker.bindTooltip(
-      `${project.name}: ${project.progress}/${project.workRequired} work${waitingOnStage ? " · queued behind previous stage" : ""}`,
+      `${project.name}: ${project.progress}/${project.workRequired} work${waitingOnStage ? " · queued behind previous stage" : ""}${pausedText}`,
       { direction: "top" }
     );
     if (handlers.onProject) {

@@ -6,9 +6,12 @@ import {
   canAfford,
   getCurrentSeason,
   getLivingPeople,
+  getPausedSiteNoteForOccupation,
   getResidenceCapacity,
   getResidencePopulation,
   haversineKm,
+  isPausableAsset,
+  isSitePaused,
   previewAutoOccupationDetails,
   previewAutoOccupations
 } from "./simulation.js";
@@ -1004,6 +1007,12 @@ function personRow(state, person, autoDetails = null) {
   const autoReason = person.occupation === "Auto"
     ? (details.autoReasons.get(person.id) ?? person.autoReason ?? "Balanced local demand")
     : null;
+  const pausedSiteNote = child
+    ? null
+    : getPausedSiteNoteForOccupation(state, person.residenceId, person.occupation);
+  const pausedSiteHtml = pausedSiteNote
+    ? `<span class="paused-site-note">${escapeSvgText(pausedSiteNote)}</span>`
+    : "";
   const statusBadgeHtml = child
     ? ""
     : person.occupation === "Auto"
@@ -1034,6 +1043,7 @@ function personRow(state, person, autoDetails = null) {
       </div>
       <span class="person-meta">${person.headOfResidenceId ? "Head of " + (state.residences.find((residence) => residence.id === person.headOfResidenceId)?.name ?? "etxe") : child ? "Child" : "Family member"}</span>
       ${statusBadgeHtml}
+      ${pausedSiteHtml}
       <div class="person-controls">
         <label>
           Occupation
@@ -2467,18 +2477,29 @@ export function openProjectPanel(state, projectId, handlers = {}, options = {}) 
   setPanelHelpTopic("two-point-roads");
   const project = (state.projects ?? []).find((entry) => entry.id === projectId);
   if (!project) return false;
+  const paused = isSitePaused(project);
   const inspection = inspectBuildingDemolition(state, "project", project.id);
   els.panelKicker.textContent = "CONSTRUCTION";
   els.panelTitle.textContent = project.name;
   els.panelContent.innerHTML = `
     <section class="panel-section">
       <div class="asset-row">
-        <strong>${project.name}</strong>
+        <div class="work-status-row">
+          <strong>${project.name}</strong>
+          <span class="work-status-pill${paused ? " is-paused" : ""}">${paused ? "⏸ Work paused" : "In progress"}</span>
+        </div>
         <span class="muted">Progress: ${project.progress}/${project.workRequired} work</span>
+        ${paused ? `<span class="paused-site-note">Construction is paused without canceling or refunding materials. Resume work to let Builders continue.</span>` : ""}
+        <button type="button" class="work-pause-btn${paused ? " is-resuming" : ""}" data-toggle-pause-project="${project.id}">
+          ${paused ? "Resume work" : "Pause work"}
+        </button>
       </div>
     </section>
     ${renderDemolitionSection(inspection, "Cancel project", "Confirm cancel project", `project:${project.id}`, Boolean(options.confirming))}
   `;
+  els.panelContent.querySelector("[data-toggle-pause-project]")?.addEventListener("click", () => {
+    handlers.onTogglePauseProject?.(project.id);
+  });
   wireDemolitionActions(
     handlers,
     () => handlers.onRequestConfirm?.("project", project.id, inspection),
@@ -2501,9 +2522,14 @@ export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
     forest: "Woodland",
     pasture: "Pasture",
     mine: "Mine",
+    ironMine: "Iron Mine",
+    fishery: "Fishery",
+    smithy: "Smithy (Burdinola)",
     port: "Port"
   };
   const assetTypeLabel = assetTypeLabels[asset.type] ?? asset.type;
+  const pausable = isPausableAsset(asset);
+  const paused = isSitePaused(asset);
   els.panelKicker.textContent = assetTypeLabel.toUpperCase();
   els.panelTitle.textContent = asset.name;
 
@@ -2513,6 +2539,18 @@ export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
     detail = `Sown: ${asset.state.sown ? "yes" : "no"} · Tended: ${asset.state.tended ? "yes" : "no"} · Seed reserve: ${state.seedReserve ?? 0}/${fieldCount}`;
   }
   const inspection = inspectBuildingDemolition(state, "asset", asset.id);
+  const pauseSectionHtml = pausable
+    ? `
+        <div class="work-status-row">
+          <span class="muted">Work status</span>
+          <span class="work-status-pill${paused ? " is-paused" : ""}">${paused ? "⏸ Work paused" : "Active"}</span>
+        </div>
+        ${paused ? `<span class="paused-site-note">Work is paused here. Auto and manually assigned workers skip this site and can work other reachable sites until resumed.</span>` : ""}
+        <button type="button" class="work-pause-btn${paused ? " is-resuming" : ""}" data-toggle-pause-asset="${asset.id}">
+          ${paused ? "Resume work" : "Pause work"}
+        </button>
+      `
+    : "";
 
   els.panelContent.innerHTML = `
     <section class="panel-section">
@@ -2520,10 +2558,14 @@ export function openAssetPanel(state, assetId, handlers = {}, options = {}) {
         <strong>${assetTypeLabel}</strong>
         <span class="muted">Attached to ${residence?.name ?? "unknown etxe"}</span>
         ${detail ? `<span class="muted">${detail}</span>` : ""}
+        ${pauseSectionHtml}
       </div>
     </section>
     ${renderDemolitionSection(inspection, "Demolish building", "Confirm demolish", `asset:${asset.id}`, Boolean(options.confirming))}
   `;
+  els.panelContent.querySelector("[data-toggle-pause-asset]")?.addEventListener("click", () => {
+    handlers.onTogglePauseAsset?.(asset.id);
+  });
   wireDemolitionActions(
     handlers,
     () => handlers.onRequestConfirm?.("asset", asset.id, inspection),

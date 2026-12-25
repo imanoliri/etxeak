@@ -431,6 +431,107 @@ function buildDemandEntry(
   };
 }
 
+export const PAUSABLE_ASSET_TYPES = new Set([
+  "field",
+  "forest",
+  "pasture",
+  "mine",
+  "ironMine",
+  "fishery",
+  "smithy"
+]);
+
+export function isSitePaused(site) {
+  return Boolean(site?.paused);
+}
+
+export function isPausableAsset(asset) {
+  return Boolean(asset && PAUSABLE_ASSET_TYPES.has(asset.type));
+}
+
+export function getPausedSiteNoteForOccupation(state, residenceId, occupation) {
+  if (!state || !residenceId || !occupation || occupation === "Auto" || occupation === "Unassigned") {
+    return null;
+  }
+  const residence = (state.residences ?? []).find((entry) => entry.id === residenceId);
+  if (!residence) return null;
+
+  if (occupation === "Builder") {
+    const projects = state.projects ?? [];
+    const reachable = projects.filter(
+      (project) =>
+        !(
+          project.dependsOnProjectId &&
+          projects.some((other) => other.id === project.dependsOnProjectId)
+        ) &&
+        canResidenceWorkCoords(state, residence, project.coords, {
+          etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+          isRoadConnected: isResidenceConnectedToCoords
+        })
+    );
+    const active = reachable.filter((project) => !isSitePaused(project));
+    const paused = reachable.filter((project) => isSitePaused(project));
+    if (active.length === 0 && paused.length > 0) {
+      return `Work paused at ${paused.map((entry) => entry.name).join(", ")} — resume it or choose another job.`;
+    }
+    return null;
+  }
+
+  const entryDef = ASSET_DEMAND_OCCUPATIONS.find(([occ]) => occ === occupation);
+  if (!entryDef) return null;
+  const assetTypes = entryDef[1];
+  const reachable = (state.assets ?? []).filter(
+    (asset) =>
+      assetTypes.includes(asset.type) &&
+      canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
+  );
+  const active = reachable.filter((asset) => !isSitePaused(asset));
+  const paused = reachable.filter((asset) => isSitePaused(asset));
+  if (active.length === 0 && paused.length > 0) {
+    return `Work paused at ${paused.map((entry) => entry.name).join(", ")} — resume it or choose another job.`;
+  }
+  return null;
+}
+
+export function setAssetPaused(state, assetId, paused) {
+  const asset = (state?.assets ?? []).find((entry) => entry.id === assetId);
+  if (!asset) {
+    return { ok: false, message: "Building not found." };
+  }
+  if (!isPausableAsset(asset)) {
+    return { ok: false, message: `${asset.name} cannot be paused.` };
+  }
+  const nextPaused = Boolean(paused);
+  asset.paused = nextPaused;
+  syncWorkersAfterStructureChange(state);
+  return {
+    ok: true,
+    paused: nextPaused,
+    asset,
+    message: nextPaused
+      ? `${asset.name}: work paused. Workers will skip this site until resumed.`
+      : `${asset.name}: work resumed.`
+  };
+}
+
+export function setProjectPaused(state, projectId, paused) {
+  const project = (state?.projects ?? []).find((entry) => entry.id === projectId);
+  if (!project) {
+    return { ok: false, message: "Construction project not found." };
+  }
+  const nextPaused = Boolean(paused);
+  project.paused = nextPaused;
+  syncWorkersAfterStructureChange(state);
+  return {
+    ok: true,
+    paused: nextPaused,
+    project,
+    message: nextPaused
+      ? `${project.name}: construction paused without canceling or refunding.`
+      : `${project.name}: construction resumed.`
+  };
+}
+
 export function getLocalOccupationDemand(state, residenceId, options = {}) {
   const allowBuilder = options.allowBuilder !== false;
   const excludePersonId = options.excludePersonId ?? null;
@@ -450,6 +551,7 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
     const matchingAssets = assets.filter(
       (asset) =>
         assetTypes.includes(asset.type) &&
+        !isSitePaused(asset) &&
         canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
     );
     entries.push(
@@ -470,6 +572,7 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
   if (allowBuilder) {
     const reachableProjects = projects.filter(
       (project) =>
+        !isSitePaused(project) &&
         !(
           project.dependsOnProjectId &&
           projects.some((other) => other.id === project.dependsOnProjectId)
@@ -558,6 +661,7 @@ export function chooseHybridAutoOccupation(state, person, options = {}) {
   const localFields = (state.assets ?? []).filter(
     (asset) =>
       asset.type === "field" &&
+      !isSitePaused(asset) &&
       residence &&
       canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
   );
@@ -652,7 +756,7 @@ export function resolveAutoOccupations(state, { mutate = true, returnDetails = f
 
 export function planMineAssignments(state, minerPool = [], options = {}) {
   const eligibleMines = (options.eligibleAssets ?? state.assets ?? []).filter(
-    (asset) => asset.type === "mine" || asset.type === "ironMine"
+    (asset) => (asset.type === "mine" || asset.type === "ironMine") && !isSitePaused(asset)
   );
   const assignedSites = new Map(); // assetId -> person
   const siteAssignments = new Map(); // personId -> { targetType, targetId, targetName, assetType, occupation }
@@ -664,7 +768,9 @@ export function planMineAssignments(state, minerPool = [], options = {}) {
   const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
   const remainingMines = [...eligibleMines];
   const remainingMiners = [...minerPool];
-  const smithyCount = (state.assets ?? []).filter((asset) => asset.type === "smithy").length;
+  const smithyCount = (state.assets ?? []).filter(
+    (asset) => asset.type === "smithy" && !isSitePaused(asset)
+  ).length;
 
   let projectedStone = Math.max(0, state.stores?.stone ?? 0);
   let projectedIron = Math.max(0, state.stores?.iron ?? 0);
@@ -1417,7 +1523,12 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
   for (const asset of state.assets) {
     if (asset.type === "field") {
       resolveField(state, asset, season, pools, messages, activities);
-    } else if (asset.type === "forest") {
+      continue;
+    }
+    if (isSitePaused(asset)) {
+      continue;
+    }
+    if (asset.type === "forest") {
       const worker = takeWorkerNear(state, pools, asset.coords, "Forestry");
       if (worker) {
         recordActivity(activities, asset, worker);
@@ -1519,7 +1630,8 @@ function resolveAnnualLivestockAging(state, messages) {
 }
 
 function resolveField(state, asset, season, pools, messages, activities) {
-  const worker = takeWorkerNear(state, pools, asset.coords, "Farmer");
+  const paused = isSitePaused(asset);
+  const worker = paused ? null : takeWorkerNear(state, pools, asset.coords, "Farmer");
   const worked = Boolean(worker);
   if (worker) recordActivity(activities, asset, worker);
 
@@ -1674,6 +1786,9 @@ function resolveProjects(state, messages, activities, effectiveOccupations = nul
   if ((builderPools.get("Builder")?.length ?? 0) <= 0) return;
 
   for (const project of [...state.projects]) {
+    if (isSitePaused(project)) {
+      continue;
+    }
     if (
       project.dependsOnProjectId &&
       state.projects.some((other) => other.id === project.dependsOnProjectId)
@@ -1721,10 +1836,11 @@ export function syncWorkersAfterStructureChange(state) {
   if ((state.projects ?? []).length === 0) {
     restoreIdleBuilders(state, messages);
   }
-  const autoPreview = previewAutoOccupations(state);
+  const details = previewAutoOccupationDetails(state);
   for (const person of getLivingPeople(state)) {
     if (canWork(person) && person.occupation === "Auto") {
-      person.autoOccupation = autoPreview.get(person.id) ?? null;
+      person.autoOccupation = details.effectiveOccupations.get(person.id) ?? null;
+      person.autoReason = details.autoReasons.get(person.id) ?? "Waiting — all local sites staffed";
     }
   }
 }

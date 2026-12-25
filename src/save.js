@@ -183,6 +183,9 @@ function validateFamilyState(state, label = "save") {
     if (!isPlainObject(asset) || typeof asset.id !== "string" || typeof asset.type !== "string" || !isValidCoords(asset.coords)) {
       return `${label} contains an invalid asset record.`;
     }
+    if (asset.paused !== undefined && typeof asset.paused !== "boolean") {
+      return `${label} contains an invalid paused flag on ${asset.name ?? asset.id}.`;
+    }
   }
   if (state.roads !== undefined) {
     if (!Array.isArray(state.roads)) {
@@ -210,6 +213,9 @@ function validateFamilyState(state, label = "save") {
       project.progress > project.workRequired
     ) {
       return `${label} contains an invalid active project record.`;
+    }
+    if (project.paused !== undefined && typeof project.paused !== "boolean") {
+      return `${label} contains an invalid paused flag on ${project.name ?? project.id}.`;
     }
   }
   if (state.finds !== undefined) {
