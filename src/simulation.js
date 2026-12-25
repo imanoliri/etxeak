@@ -323,13 +323,12 @@ export function canWork(person) {
 }
 
 const ASSET_DEMAND_OCCUPATIONS = [
-  ["Farmer", "field"],
-  ["Fisher", "fishery"],
-  ["Herder", "pasture"],
-  ["Forestry", "forest"],
-  ["Miner", "mine"],
-  ["Miner", "ironMine"],
-  ["Smith", "smithy"]
+  ["Farmer", ["field"]],
+  ["Fisher", ["fishery"]],
+  ["Herder", ["pasture"]],
+  ["Forestry", ["forest"]],
+  ["Miner", ["mine", "ironMine"]],
+  ["Smith", ["smithy"]]
 ];
 
 export const OCCUPATION_AUTO_PRIORITY = [
@@ -339,6 +338,46 @@ export const OCCUPATION_AUTO_PRIORITY = [
   "Herder",
   "Farmer"
 ];
+
+function matchExternalWorkersToTargets(externalWorkers, targets, residenceById, canReachTarget) {
+  if (externalWorkers.length === 0 || targets.length === 0) return 0;
+
+  // Maximum bipartite matching (Kuhn's algorithm) so each external worker
+  // claims at most one reachable local site and cannot mask unreachable sites
+  // of the same occupation (e.g., stone vs. iron mines).
+  const adj = externalWorkers.map((worker) => {
+    const otherResidence = residenceById.get(worker.residenceId);
+    if (!otherResidence) return [];
+    const reachable = [];
+    for (let t = 0; t < targets.length; t += 1) {
+      if (canReachTarget(otherResidence, targets[t])) {
+        reachable.push(t);
+      }
+    }
+    return reachable;
+  });
+
+  const targetOwner = new Array(targets.length).fill(-1);
+  function tryAugment(workerIdx, visited) {
+    for (const t of adj[workerIdx]) {
+      if (visited[t]) continue;
+      visited[t] = true;
+      if (targetOwner[t] === -1 || tryAugment(targetOwner[t], visited)) {
+        targetOwner[t] = workerIdx;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  let matched = 0;
+  for (let w = 0; w < externalWorkers.length; w += 1) {
+    if (adj[w].length === 0) continue;
+    const visited = new Array(targets.length).fill(false);
+    if (tryAugment(w, visited)) matched += 1;
+  }
+  return matched;
+}
 
 function buildDemandEntry(
   occupation,
@@ -352,6 +391,7 @@ function buildDemandEntry(
 ) {
   const demand = targets.reduce((sum, target) => sum + Math.max(0, getTargetSlots(target)), 0);
   let occupied = 0;
+  const externalCandidates = [];
 
   for (const other of workingPeople) {
     const otherOccupation = effectiveOccupations?.get(other.id) ?? other.occupation;
@@ -360,9 +400,24 @@ function buildDemandEntry(
       occupied += 1;
       continue;
     }
-    const otherResidence = residenceById.get(other.residenceId);
-    if (otherResidence && targets.some((target) => canReachTarget(otherResidence, target))) {
-      occupied += 1;
+    externalCandidates.push(other);
+  }
+
+  if (externalCandidates.length > 0 && targets.length > 0) {
+    if (targets.every((target) => getTargetSlots(target) === 1)) {
+      occupied += matchExternalWorkersToTargets(
+        externalCandidates,
+        targets,
+        residenceById,
+        canReachTarget
+      );
+    } else {
+      for (const other of externalCandidates) {
+        const otherResidence = residenceById.get(other.residenceId);
+        if (otherResidence && targets.some((target) => canReachTarget(otherResidence, target))) {
+          occupied += 1;
+        }
+      }
     }
   }
 
@@ -391,10 +446,10 @@ export function getLocalOccupationDemand(state, residenceId, options = {}) {
   const projects = state.projects ?? [];
   const entries = [];
 
-  for (const [occupation, assetType] of ASSET_DEMAND_OCCUPATIONS) {
+  for (const [occupation, assetTypes] of ASSET_DEMAND_OCCUPATIONS) {
     const matchingAssets = assets.filter(
       (asset) =>
-        asset.type === assetType &&
+        assetTypes.includes(asset.type) &&
         canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
     );
     entries.push(
@@ -595,6 +650,108 @@ export function resolveAutoOccupations(state, { mutate = true, returnDetails = f
   return effectiveOccupations;
 }
 
+export function planMineAssignments(state, minerPool = [], options = {}) {
+  const eligibleMines = (options.eligibleAssets ?? state.assets ?? []).filter(
+    (asset) => asset.type === "mine" || asset.type === "ironMine"
+  );
+  const assignedSites = new Map(); // assetId -> person
+  const siteAssignments = new Map(); // personId -> { targetType, targetId, targetName, assetType, occupation }
+
+  if (eligibleMines.length === 0 || minerPool.length === 0) {
+    return { assignedSites, siteAssignments };
+  }
+
+  const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
+  const remainingMines = [...eligibleMines];
+  const remainingMiners = [...minerPool];
+  const smithyCount = (state.assets ?? []).filter((asset) => asset.type === "smithy").length;
+
+  let projectedStone = Math.max(0, state.stores?.stone ?? 0);
+  let projectedIron = Math.max(0, state.stores?.iron ?? 0);
+
+  while (remainingMines.length > 0 && remainingMiners.length > 0) {
+    // Compute reachability matrix for currently available miners and unstaffed mines.
+    const mineReachableMiners = new Map();
+    const minerReachableCount = new Map();
+
+    for (const miner of remainingMiners) {
+      minerReachableCount.set(miner.id, 0);
+    }
+
+    for (const mine of remainingMines) {
+      const reachable = [];
+      for (const miner of remainingMiners) {
+        const residence = residenceById.get(miner.residenceId);
+        if (!residence) continue;
+        if (canResidenceWorkCoords(state, residence, mine.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })) {
+          reachable.push({
+            miner,
+            distance: haversineKm(residence.coords, mine.coords)
+          });
+          minerReachableCount.set(miner.id, (minerReachableCount.get(miner.id) ?? 0) + 1);
+        }
+      }
+      if (reachable.length > 0) {
+        mineReachableMiners.set(mine.id, reachable);
+      }
+    }
+
+    const staffableMines = remainingMines.filter((mine) => mineReachableMiners.has(mine.id));
+    if (staffableMines.length === 0) break;
+
+    const effectiveStone = projectedStone;
+    const effectiveIron = projectedIron - (smithyCount > 0 ? 3 * smithyCount : 0);
+    const preferredType = effectiveIron < effectiveStone ? "ironMine" : "mine";
+
+    staffableMines.sort((a, b) => {
+      const prefDiff = Number(a.type !== preferredType) - Number(b.type !== preferredType);
+      if (prefDiff !== 0) return prefDiff;
+
+      const reachA = mineReachableMiners.get(a.id);
+      const reachB = mineReachableMiners.get(b.id);
+      if (reachA.length !== reachB.length) return reachA.length - reachB.length;
+
+      const minDistA = Math.min(...reachA.map((entry) => entry.distance));
+      const minDistB = Math.min(...reachB.map((entry) => entry.distance));
+      if (Math.abs(minDistA - minDistB) > 1e-9) return minDistA - minDistB;
+
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    const chosenMine = staffableMines[0];
+    const candidates = [...mineReachableMiners.get(chosenMine.id)].sort((a, b) => {
+      const flexA = minerReachableCount.get(a.miner.id) ?? 0;
+      const flexB = minerReachableCount.get(b.miner.id) ?? 0;
+      if (flexA !== flexB) return flexA - flexB;
+      if (Math.abs(a.distance - b.distance) > 1e-9) return a.distance - b.distance;
+      return String(a.miner.id).localeCompare(String(b.miner.id));
+    });
+    const chosenMiner = candidates[0].miner;
+
+    assignedSites.set(chosenMine.id, chosenMiner);
+    siteAssignments.set(chosenMiner.id, {
+      targetType: "asset",
+      targetId: chosenMine.id,
+      targetName: chosenMine.name,
+      assetType: chosenMine.type,
+      occupation: "Miner"
+    });
+
+    if (chosenMine.type === "ironMine") {
+      projectedIron += 2;
+    } else {
+      projectedStone += 2;
+    }
+
+    const mineIdx = remainingMines.indexOf(chosenMine);
+    if (mineIdx >= 0) remainingMines.splice(mineIdx, 1);
+    const minerIdx = remainingMiners.indexOf(chosenMiner);
+    if (minerIdx >= 0) remainingMiners.splice(minerIdx, 1);
+  }
+
+  return { assignedSites, siteAssignments };
+}
+
 export function previewAutoOccupationDetails(state) {
   const effectiveOccupations = new Map();
   const autoReasons = new Map();
@@ -618,7 +775,14 @@ export function previewAutoOccupationDetails(state) {
     }
   }
 
-  return { effectiveOccupations, autoReasons };
+  const minerPool = livingWorkers.filter((person) => effectiveOccupations.get(person.id) === "Miner");
+  const { assignedSites: assignedMineSites, siteAssignments } = planMineAssignments(state, minerPool);
+  const assignedSites = new Map();
+  for (const [assetId, person] of assignedMineSites.entries()) {
+    assignedSites.set(assetId, person.id);
+  }
+
+  return { effectiveOccupations, autoReasons, siteAssignments, assignedSites };
 }
 
 export function previewAutoOccupations(state) {
@@ -1240,6 +1404,14 @@ function uniqueAssetName(state, baseName, seq) {
 function resolveProduction(state, messages, activities, effectiveOccupations = null) {
   const season = getCurrentSeason(state);
   const pools = createWorkerPools(state, effectiveOccupations);
+  const minePlan = planMineAssignments(state, pools.get("Miner") ?? []);
+  const assignedMinerIds = new Set([...minePlan.assignedSites.values()].map((person) => person.id));
+  if (assignedMinerIds.size > 0) {
+    pools.set(
+      "Miner",
+      (pools.get("Miner") ?? []).filter((person) => !assignedMinerIds.has(person.id))
+    );
+  }
   let workedPastures = 0;
 
   for (const asset of state.assets) {
@@ -1269,7 +1441,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         }
       }
     } else if (asset.type === "mine") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Miner");
+      const worker = minePlan.assignedSites.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Miner");
@@ -1278,7 +1450,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} stone${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "ironMine") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Miner");
+      const worker = minePlan.assignedSites.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Miner");

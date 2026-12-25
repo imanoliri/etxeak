@@ -500,6 +500,8 @@ Capacity is stored on each residence so later building types/upgrades can vary i
 
 Labour availability is spatial rather than tied only to an asset's nominal owning residence. For each productive asset or construction project, the simulation selects the nearest unused worker with the required occupation whose residence is within the 1.5 km work radius. A person can therefore work an asset associated with another family etxe if their own etxe is close enough, while remote assets remain inactive.
 
+For mining specifically (`#115`), `getLocalOccupationDemand` groups `mine` and `ironMine` under the shared `Miner` occupation without double-counting workers (matching external overlapping miners 1-to-1 against reachable sites). Both `previewAutoOccupationDetails` and `resolveProduction` share `planMineAssignments`, which deterministically pairs available miners and reachable mines by resource need (`projectedIron - 3 * smithyCount < projectedStone` prefers iron mines; otherwise stone mines), constrained reachability (fewest reachable miners/sites first), distance, and stable ID — never asset insertion order.
+
 The work radius is simulation data expressed in kilometres; Leaflet only visualizes it as a subtle circle. Map rendering must never become the source of truth for distance checks.
 
 For MVP-0, new etxe projects must themselves be within 1.5 km of an existing etxe so construction can be physically reached. This makes expansion a sequence of inhabited/workable nodes.

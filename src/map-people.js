@@ -1,4 +1,4 @@
-import { WORK_AGE, getLivingPeople, previewAutoOccupations } from "./simulation.js";
+import { WORK_AGE, getLivingPeople, previewAutoOccupationDetails } from "./simulation.js";
 
 export const BABY_MAX_AGE = 3;
 export const ETXE_REVOLVER_SLOTS = 8;
@@ -108,7 +108,8 @@ export function getMapPeoplePlacements(state, seasonSummary = null) {
   if (!state) return [];
 
   const activityByWorkerId = buildActivityByWorkerId(seasonSummary);
-  const autoPreview = previewAutoOccupations(state);
+  const autoDetails = previewAutoOccupationDetails(state);
+  const autoPreview = autoDetails.effectiveOccupations;
   const residencesById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
   const groups = new Map();
 
@@ -130,6 +131,7 @@ export function getMapPeoplePlacements(state, seasonSummary = null) {
     let anchorKey = `etxe:${residence.id}`;
     let anchorCoords = residence.coords;
     let locationLabel = residence.name;
+    const plannedSite = autoDetails.siteAssignments?.get(person.id) ?? null;
     let statusText =
       kind === "baby"
         ? `Baby at ${residence.name}`
@@ -138,11 +140,14 @@ export function getMapPeoplePlacements(state, seasonSummary = null) {
           : person.occupation === "Auto"
             ? (() => {
                 const planned = autoPreview.get(person.id) ?? person.autoOccupation;
+                if (plannedSite) return `Auto (${planned} → ${plannedSite.targetName}) at ${residence.name}`;
                 return planned ? `Auto (${planned}) at ${residence.name}` : `Auto (awaiting work) at ${residence.name}`;
               })()
             : person.occupation === "Unassigned"
               ? `Unassigned at ${residence.name}`
-              : `${person.occupation} (at ${residence.name})`;
+              : plannedSite
+                ? `${person.occupation} (→ ${plannedSite.targetName}) at ${residence.name}`
+                : `${person.occupation} (at ${residence.name})`;
 
     if (kind === "worker" && activity) {
       anchorType = activity.targetType ?? "asset";
