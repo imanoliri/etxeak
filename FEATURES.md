@@ -60,7 +60,7 @@ One turn equals one season. Four seasons form a year.
 
 The optional season timer can advance automatically. Automatic passage must show the **same complete season summary and notifications** as pressing the **Next season** right-arrow button beside the date display; the timer pauses while the summary is open and resumes after the player continues.
 
-By default, the UI automatically advances one season every **7 seconds**. The player can change the delay from **1–300 seconds**, pause/resume automatic progression, or click the discreet **Next season** arrow beside the season/year chip. The wall-clock timer is only UI orchestration: every transition still calls the same deterministic seasonal simulation step.
+By default, the UI automatically advances one season every **7 seconds**. The player can change the delay from **1–300 seconds**, pause/resume automatic progression, click the primary **Next Year** (`»` / `N`) button beside the season/year chip to advance four ordinary seasons in order (stopping early only for mandatory interruptions such as victory or a newly announced invasion, and displaying at most one quiet auto-dismissing summary toast without duplicating Chronicle events), or use the secondary **+1 Season** (`.`) button inside the time menu for a single step. Both buttons guard against held keys, double clicks, and rapid taps. The wall-clock timer is only UI orchestration: every transition still calls the same deterministic seasonal simulation step.
 
 ## Seasonal economy
 

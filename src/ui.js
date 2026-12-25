@@ -136,6 +136,7 @@ const els = {
   minimapCollapse: document.querySelector("#minimap-collapse"),
   minimapCanvas: document.querySelector("#minimap-canvas"),
   slaughterButton: document.querySelector("#slaughter-button"),
+  nextYearButton: document.querySelector("#next-year-button"),
   nextSeasonButton: document.querySelector("#next-season-button"),
   chronicleOverlay: document.querySelector("#chronicle-overlay"),
   chronicleContent: document.querySelector("#chronicle-content"),
@@ -320,7 +321,8 @@ export function bindStaticActions(handlers) {
     if (file) handlers.onLoadSaveFile?.(file);
   });
   els.slaughterButton.addEventListener("click", handlers.onSlaughter);
-  els.nextSeasonButton.addEventListener("click", handlers.onNextSeason);
+  els.nextYearButton?.addEventListener("click", handlers.onNextYear);
+  els.nextSeasonButton?.addEventListener("click", handlers.onNextSeason);
   els.timerToggle.addEventListener("click", handlers.onToggleAutoplay);
   els.timerSeconds.addEventListener("change", (event) => handlers.onTimerSeconds(event.target.value));
   els.closePanel.addEventListener("click", () => {
@@ -520,7 +522,7 @@ export function renderHud(state, seasonSummary = null, options = {}) {
   renderSuccessionWarningBanner(state, options.successionHandlers);
   renderHeirWarningBanner(state);
   renderProposalBanner(state, options.proposalHandlers);
-  renderSeasonFeedback(seasonSummary);
+  renderSeasonFeedback(options.suppressFeedback ? null : seasonSummary);
 
   const urgentElements = [
     els.invasionBanner,
@@ -3140,11 +3142,29 @@ export function showSummary(summary) {
   els.summaryOverlay.classList.remove("is-hidden");
 }
 
-export function showToast(message) {
+export function setTimeControlsBusy(busy) {
+  const disabled = Boolean(busy);
+  if (els.nextYearButton) {
+    els.nextYearButton.disabled = disabled;
+    els.nextYearButton.setAttribute("aria-busy", disabled ? "true" : "false");
+  }
+  if (els.nextSeasonButton) {
+    els.nextSeasonButton.disabled = disabled;
+    els.nextSeasonButton.setAttribute("aria-busy", disabled ? "true" : "false");
+  }
+}
+
+export function showToast(message, options = {}) {
+  const durationMs =
+    Number.isFinite(options?.durationMs) && options.durationMs > 0 ? options.durationMs : 2600;
   clearTimeout(toastTimer);
   els.toast.textContent = message;
+  els.toast.classList.toggle("is-year-summary", options?.variant === "year-summary");
   els.toast.classList.remove("is-hidden");
-  toastTimer = setTimeout(() => els.toast.classList.add("is-hidden"), 2600);
+  toastTimer = setTimeout(() => {
+    els.toast.classList.add("is-hidden");
+    els.toast.classList.remove("is-year-summary");
+  }, durationMs);
 }
 
 export function showVictoryModal(state) {

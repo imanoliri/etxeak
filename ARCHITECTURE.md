@@ -416,7 +416,7 @@ The UI renders this without altering simulation state: signed resource deltas in
 
 MVP-0 uses a small real-time clock in `src/main.js` to invoke seasonal turns automatically. The default delay is **7 seconds per season**, configurable by the player from **1–300 seconds**, with pause/resume and manual advancement.
 
-This timer is deliberately outside `src/simulation.js`. Wall-clock time is not part of deterministic game state: whether a season is advanced by the timer or by the manual button, the application calls the same `advanceSeason(state)` simulation transition. A manual advance temporarily suspends the timer while its season summary is open, then resumes it if autoplay was running.
+This timer is deliberately outside `src/simulation.js`. Wall-clock time is not part of deterministic game state: whether a season is advanced by the timer, the secondary **+1 Season** control, or the primary **Next Year** (`advanceYear(state)`) batch of four ordinary `advanceSeason` calls, every transition uses the same deterministic seasonal simulation step. `advanceYear` stops early only on mandatory interruptions (`victoryTriggered`, newly announced incoming invasions, or caller `shouldStop`) and extracts highlights directly from existing Chronicle/summary events without duplicating entries; `src/main.js` locks both time buttons against double-advance/repeat taps and persists autosave once after the batch.
 
 As the project grows, these modules can split further into `domain/`, `systems/`, `content/`, `state/`, and `ui/` without changing the core rule that rendering is independent from simulation.
 

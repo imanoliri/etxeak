@@ -28,6 +28,7 @@ import {
 } from "./households.js";
 import {
   advanceSeason,
+  advanceYear,
   createGame,
   getCurrentSeason,
   getPausedSiteNoteForOccupation,
@@ -106,6 +107,7 @@ import {
   setActiveDockAction,
   setChainPlacementActive,
   setCommerceActive,
+  setTimeControlsBusy,
   showPlacement,
   showToast,
   showVictoryModal,
@@ -132,6 +134,9 @@ let remainingMs = autoplaySeconds * 1000;
 let deadlineMs = null;
 let timerId = null;
 let lastSeasonSummary = null;
+let suppressSeasonFeedback = false;
+let isAdvancingTime = false;
+let timeAdvanceCooldownId = null;
 let commerceMode = false;
 let commerceSelection = { giveResource: null, receiveResource: null, amount: 1 };
 let pendingEtxeOpening = null;
@@ -368,6 +373,7 @@ function renderHudState() {
   renderHud(state, lastSeasonSummary, {
     activeResourceKey: familyPanelOpen ? "people" : openResourcePanelKey,
     mobileUrgentExpanded,
+    suppressFeedback: suppressSeasonFeedback,
     proposalHandlers,
     invasionHandlers,
     foodHandlers: {
@@ -517,6 +523,7 @@ const shortcuts = createShortcutManager({
   },
   onChange: (prefs) => updateShortcutHints(prefs),
   handlers: {
+    nextYear: () => handleNextYear(),
     nextSeason: () => handleNextSeason(),
     togglePause: () => toggleAutoplay(),
     openFamily: () => openFamilyView(),
@@ -580,6 +587,7 @@ bindStaticActions({
   onResumeAutosave: handleResumeAutosave,
   onLoadSaveFile: handleLoadSaveFile,
   onSlaughter: handleSlaughter,
+  onNextYear: handleNextYear,
   onNextSeason: handleNextSeason,
   onToggleAutoplay: toggleAutoplay,
   onTimerSeconds: setAutoplaySeconds,
@@ -1936,14 +1944,101 @@ async function handleLoadSaveFile(file) {
   persistAutosave();
 }
 
+function beginTimeAdvanceLock() {
+  if (isAdvancingTime) return false;
+  isAdvancingTime = true;
+  setTimeControlsBusy(true);
+  return true;
+}
+
+function endTimeAdvanceLock() {
+  clearTimeout(timeAdvanceCooldownId);
+  const release = () => {
+    timeAdvanceCooldownId = setTimeout(() => {
+      isAdvancingTime = false;
+      setTimeControlsBusy(false);
+    }, 180);
+  };
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(release);
+  } else {
+    release();
+  }
+}
+
+function handleNextYear() {
+  if (!state || !beginTimeAdvanceLock()) return;
+
+  try {
+    const wasRunning = !autoplayPaused;
+    clearTimer();
+    deadlineMs = null;
+
+    const yearSummary = advanceYear(state);
+    lastSeasonSummary = yearSummary.lastSeasonSummary;
+    suppressSeasonFeedback = true;
+    hasUnsavedChanges = true;
+    persistAutosave();
+
+    const cues = yearSummary.lastSeasonSummary
+      ? classifySeasonSummaryCues(yearSummary.lastSeasonSummary, state)
+      : [];
+    const workedKinds = yearSummary.lastSeasonSummary
+      ? extractWorkedBuildingKinds(yearSummary.lastSeasonSummary, state)
+      : [];
+    soundscape.setScene({
+      season: getCurrentSeason(state),
+      place: resolvePlaceType(state),
+      activeWorkKinds: workedKinds,
+      paused: autoplayPaused
+    });
+    for (const cueType of cues) {
+      soundscape.playCue(cueType);
+    }
+    const hasPriorityCue =
+      yearSummary.stoppedEarly ||
+      cues.includes("urgent_warning") ||
+      cues.includes("construction_complete");
+    soundscape.playWorkedBuildings(workedKinds, { hasPriorityCue });
+
+    refresh();
+
+    if (yearSummary.victoryTriggered) {
+      pauseAutoplay();
+      showVictoryModal(state);
+      return;
+    }
+
+    if (yearSummary.stoppedEarly) {
+      pauseAutoplay();
+    } else if (wasRunning) {
+      resetAutoplayCountdown();
+    }
+
+    if (yearSummary.highlights.length > 0) {
+      showToast(yearSummary.highlights.join(" · "), {
+        durationMs: 4800,
+        variant: "year-summary"
+      });
+    }
+  } finally {
+    endTimeAdvanceLock();
+  }
+}
+
 function handleNextSeason() {
-  if (!state) return;
+  if (!state || !beginTimeAdvanceLock()) return;
 
-  const wasRunning = !autoplayPaused;
-  resolveSeason();
-  showToast("Season resolved. Results are shown on the map and resource bar.");
+  try {
+    const wasRunning = !autoplayPaused;
+    suppressSeasonFeedback = false;
+    resolveSeason();
+    showToast("Season resolved. Results are shown on the map and resource bar.");
 
-  if (wasRunning) resetAutoplayCountdown();
+    if (wasRunning) resetAutoplayCountdown();
+  } finally {
+    endTimeAdvanceLock();
+  }
 }
 
 const invasionHandlers = {
@@ -2036,6 +2131,7 @@ function resolveSeasonAutomatically() {
 
   clearTimer();
   deadlineMs = null;
+  suppressSeasonFeedback = false;
   resolveSeason();
   resetAutoplayCountdown();
 }

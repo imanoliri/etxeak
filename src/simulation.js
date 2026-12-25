@@ -1339,6 +1339,165 @@ export function advanceSeason(state, options = {}) {
   return summary;
 }
 
+const YEAR_HIGHLIGHT_PATTERNS = [
+  /opened/i,
+  /inherit/i,
+  /succession/i,
+  /shortage/i,
+  /famine/i,
+  /starv/i,
+  /americas/i,
+  /victory/i,
+  /monument/i,
+  /era \d/i,
+  /hiri/i,
+  /herri/i,
+  /scouts spot/i,
+  /raid at/i,
+  /battle/i,
+  /expedition/i
+];
+
+export function extractYearHighlights(
+  state,
+  {
+    startDate,
+    endDate,
+    summaries = [],
+    stopReason = null,
+    stopMessage = null,
+    chronicleStartIndex = 0
+  } = {}
+) {
+  const highlights = [];
+  const seen = new Set();
+  const pushUnique = (text) => {
+    const clean = String(text ?? "").trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    highlights.push(clean);
+  };
+
+  if (stopReason && stopMessage) {
+    const label = endDate ? `${endDate.season} ${endDate.year}` : `${getCurrentSeason(state)} ${state.date.year}`;
+    pushUnique(`Stopped at ${label}: ${stopMessage}`);
+  }
+
+  // Read existing Chronicle entries created during the batch (never generate duplicates).
+  const newChronicleEvents = (state?.chronicle?.events ?? []).slice(chronicleStartIndex);
+  for (const event of newChronicleEvents) {
+    const text = String(event?.text ?? "");
+    if (!text) continue;
+    if (
+      event.category === "death" ||
+      event.category === "marriage" ||
+      YEAR_HIGHLIGHT_PATTERNS.some((pattern) => pattern.test(text))
+    ) {
+      pushUnique(text);
+    }
+    if (highlights.length >= 4) break;
+  }
+
+  if (highlights.length < 4) {
+    for (const summary of summaries) {
+      for (const msg of summary?.messages ?? []) {
+        if (/shortage|food deficit|completed|opened|scouts spot|raid at|victory|era \d/i.test(msg)) {
+          pushUnique(msg);
+          if (highlights.length >= 4) break;
+        }
+      }
+      if (highlights.length >= 4) break;
+    }
+  }
+
+  if (highlights.length < 4 && (state?.foodSecurity?.shortageSeasonsThisYear ?? 0) > 0) {
+    const count = state.foodSecurity.shortageSeasonsThisYear;
+    pushUnique(`Food shortage (${count} season${count === 1 ? "" : "s"} this year).`);
+  }
+
+  return highlights.slice(0, 4);
+}
+
+export function advanceYear(state, options = {}) {
+  const startDate = {
+    year: state.date.year,
+    seasonIndex: state.date.seasonIndex,
+    season: getCurrentSeason(state)
+  };
+  const chronicleStartIndex = state.chronicle?.events?.length ?? 0;
+  const before = captureHudResources(state);
+  const summaries = [];
+  let stopReason = null;
+  let stopMessage = null;
+  let victoryTriggered = false;
+
+  for (let step = 0; step < 4; step += 1) {
+    const hadActiveInvasion = Boolean(state.invasions?.active);
+    const summary = advanceSeason(state, options);
+    summaries.push(summary);
+
+    if (summary.victoryTriggered) {
+      victoryTriggered = true;
+      stopReason = "victory";
+      stopMessage = "Reached the Americas — victory achieved.";
+      break;
+    }
+
+    if (!hadActiveInvasion && state.invasions?.active) {
+      const inv = state.invasions.active;
+      stopReason = "invasion";
+      stopMessage = `${inv.label} (${inv.attackerCount} fighters) spotted — ${inv.seasonsRemaining} seasons to prepare.`;
+      break;
+    }
+
+    if (typeof options.shouldStop === "function") {
+      const customStop = options.shouldStop(summary, state, step + 1);
+      if (customStop) {
+        stopReason = typeof customStop === "string" ? customStop : customStop.reason ?? "interrupted";
+        stopMessage =
+          typeof customStop === "object" && customStop.message
+            ? customStop.message
+            : String(customStop);
+        break;
+      }
+    }
+  }
+
+  const endDate = {
+    year: state.date.year,
+    seasonIndex: state.date.seasonIndex,
+    season: getCurrentSeason(state)
+  };
+  const after = captureHudResources(state);
+  const resourceDeltas = Object.fromEntries(
+    Object.keys(after).map((key) => [key, after[key] - before[key]])
+  );
+  const lastSeasonSummary = summaries[summaries.length - 1] ?? null;
+  const highlights = extractYearHighlights(state, {
+    startDate,
+    endDate,
+    summaries,
+    stopReason,
+    stopMessage,
+    chronicleStartIndex
+  });
+
+  return {
+    startDate,
+    endDate,
+    seasonsResolved: summaries.length,
+    completedFullYear: summaries.length === 4 && !stopReason,
+    stoppedEarly: Boolean(stopReason),
+    stopReason,
+    stopMessage,
+    victoryTriggered,
+    resourceDeltas,
+    summaries,
+    lastSeasonSummary,
+    highlights
+  };
+}
+
 function captureHudResources(state) {
   ensureLivestockState(state);
   ensureToolState(state);

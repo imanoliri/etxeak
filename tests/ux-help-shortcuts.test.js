@@ -43,8 +43,10 @@ test("Shortcuts defaults work across QWERTY/QWERTZ, remap cleanly, and block typ
   const storage = createMemoryStorage();
   const initial = loadShortcutPrefs(storage);
   assert.equal(initial.singleKeyEnabled, true);
+  assert.equal(initial.bindings.nextYear, "n");
   assert.equal(initial.bindings.nextSeason, ".");
   assert.equal(initial.bindings.openShortcuts, "?");
+  assert.equal(SHORTCUT_ACTIONS.find((a) => a.id === "nextYear")?.allowRepeat, false);
   assert.equal(SHORTCUT_ACTIONS.find((a) => a.id === "nextSeason")?.allowRepeat, false);
 
   // Remap 'nextSeason' to 'k' -> saves & reloads cleanly

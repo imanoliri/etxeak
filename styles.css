@@ -629,9 +629,10 @@ select {
   left: 50%;
   bottom: max(82px, calc(env(safe-area-inset-bottom) + 72px));
   transform: translateX(-50%);
-  max-width: min(420px, calc(100vw - 28px));
+  max-width: min(460px, calc(100vw - 28px));
   border-radius: 11px;
   padding: 10px 13px;
+  pointer-events: none;
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -3516,6 +3517,40 @@ iframe[title="Powered by Netlify"] {
 .hud-header-bar .next-season-arrow {
   min-width: 44px;
   min-height: 44px;
+}
+
+.hud-header-bar .next-season-arrow:disabled,
+.hud-header-bar .time-step-btn:disabled {
+  opacity: 0.52;
+  cursor: wait;
+}
+
+.hud-header-bar .time-step-btn {
+  min-height: 36px;
+  padding: 4px 9px;
+  border: 1px solid rgba(23, 38, 31, 0.2);
+  border-radius: 8px;
+  background: rgba(23, 38, 31, 0.06);
+  color: #17261f;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hud-header-bar .time-step-btn:hover,
+.hud-header-bar .time-step-btn:focus-visible {
+  background: rgba(23, 38, 31, 0.14);
+  outline: none;
+}
+
+.toast.is-year-summary {
+  max-width: min(520px, calc(100vw - 28px));
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-align: center;
+  background: rgba(248, 246, 239, 0.96);
+  border-color: rgba(23, 38, 31, 0.22);
 }
 
 .hud-header-bar .season-clock {
