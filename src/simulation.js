@@ -1669,6 +1669,7 @@ function uniqueAssetName(state, baseName, seq) {
 function resolveProduction(state, messages, activities, effectiveOccupations = null) {
   const season = getCurrentSeason(state);
   const pools = createWorkerPools(state, effectiveOccupations);
+  const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
   const minePlan = planMineAssignments(state, pools.get("Miner") ?? []);
   const assignedMinerIds = new Set([...minePlan.assignedSites.values()].map((person) => person.id));
   if (assignedMinerIds.size > 0) {
@@ -1681,14 +1682,14 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
 
   for (const asset of state.assets) {
     if (asset.type === "field") {
-      resolveField(state, asset, season, pools, messages, activities);
+      resolveField(state, asset, season, pools, messages, activities, residenceById);
       continue;
     }
     if (isSitePaused(asset)) {
       continue;
     }
     if (asset.type === "forest") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Forestry");
+      const worker = takeWorkerNear(state, pools, asset.coords, "Forestry", residenceById);
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Forestry");
@@ -1697,7 +1698,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} wood${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "pasture") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Herder");
+      const worker = takeWorkerNear(state, pools, asset.coords, "Herder", residenceById);
       if (worker) {
         recordActivity(activities, asset, worker);
         workedPastures += 1;
@@ -1729,7 +1730,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} iron${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "fishery") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Fisher");
+      const worker = takeWorkerNear(state, pools, asset.coords, "Fisher", residenceById);
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Fisher");
@@ -1738,7 +1739,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} food from fishing${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "smithy") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Smith");
+      const worker = takeWorkerNear(state, pools, asset.coords, "Smith", residenceById);
       if (worker) {
         recordActivity(activities, asset, worker);
         const maxCraft = hasHiriPolicy(state, "ironworks-ordinance", asset.coords) ? 2 : 1;
@@ -1788,9 +1789,9 @@ function resolveAnnualLivestockAging(state, messages) {
   }
 }
 
-function resolveField(state, asset, season, pools, messages, activities) {
+function resolveField(state, asset, season, pools, messages, activities, residenceById = null) {
   const paused = isSitePaused(asset);
-  const worker = paused ? null : takeWorkerNear(state, pools, asset.coords, "Farmer");
+  const worker = paused ? null : takeWorkerNear(state, pools, asset.coords, "Farmer", residenceById);
   const worked = Boolean(worker);
   if (worker) recordActivity(activities, asset, worker);
 
@@ -1875,14 +1876,16 @@ function createWorkerPools(state, effectiveOccupations = null) {
   return pools;
 }
 
-function takeWorkerNear(state, pools, coords, occupation) {
+function takeWorkerNear(state, pools, coords, occupation, residenceById = null) {
   const available = pools.get(occupation) ?? [];
   let bestIndex = -1;
   let bestDistance = Infinity;
 
   for (let index = 0; index < available.length; index += 1) {
     const person = available[index];
-    const residence = state.residences.find((entry) => entry.id === person.residenceId);
+    const residence = residenceById
+      ? residenceById.get(person.residenceId)
+      : state.residences.find((entry) => entry.id === person.residenceId);
     if (!residence) continue;
     if (!canResidenceWorkCoords(state, residence, coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })) continue;
     const distance = haversineKm(residence.coords, coords);
@@ -1907,14 +1910,16 @@ function recordActivity(activities, target, worker) {
   });
 }
 
-function takeBuilderForProject(state, pools, coords) {
+function takeBuilderForProject(state, pools, coords, residenceById = null) {
   const available = pools.get("Builder") ?? [];
   let bestIndex = -1;
   let bestDistance = Infinity;
 
   for (let index = 0; index < available.length; index += 1) {
     const person = available[index];
-    const residence = state.residences.find((entry) => entry.id === person.residenceId);
+    const residence = residenceById
+      ? residenceById.get(person.residenceId)
+      : state.residences.find((entry) => entry.id === person.residenceId);
     if (!residence) continue;
     if (
       !canResidenceWorkCoords(state, residence, coords, {
@@ -1943,6 +1948,7 @@ function resolveProjects(state, messages, activities, effectiveOccupations = nul
 
   const builderPools = createWorkerPools(state, effectiveOccupations);
   if ((builderPools.get("Builder")?.length ?? 0) <= 0) return;
+  const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
 
   for (const project of [...state.projects]) {
     if (isSitePaused(project)) {
@@ -1958,7 +1964,7 @@ function resolveProjects(state, messages, activities, effectiveOccupations = nul
     const appliedBuilders = [];
 
     while (appliedBuilders.length < remaining) {
-      const builder = takeBuilderForProject(state, builderPools, project.coords);
+      const builder = takeBuilderForProject(state, builderPools, project.coords, residenceById);
       if (!builder) break;
       appliedBuilders.push(builder);
     }

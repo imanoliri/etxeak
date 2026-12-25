@@ -189,9 +189,27 @@ export function findNearestBuildAnchor(state, coords, options = {}) {
   return bestAnchor ? { anchor: bestAnchor, distanceKm: bestDistanceKm } : null;
 }
 
+const roadGraphCache = new WeakMap();
+
+function computeRoadsSignature(roads) {
+  let sig = `${roads.length}|`;
+  for (let i = 0; i < roads.length; i += 1) {
+    const r = roads[i];
+    if (!Array.isArray(r?.from) || !Array.isArray(r?.to)) continue;
+    sig += `${r.id}:${r.from[0]},${r.from[1]}>${r.to[0]},${r.to[1]};`;
+  }
+  return sig;
+}
+
 function buildCompletedRoadGraph(state) {
   const roads = Array.isArray(state?.roads) ? state.roads : [];
   if (roads.length === 0) return null;
+
+  const signature = computeRoadsSignature(roads);
+  const cached = roadGraphCache.get(state);
+  if (cached && cached.signature === signature) {
+    return cached.graph;
+  }
 
   const nodes = [];
   const edges = [];
@@ -231,7 +249,9 @@ function buildCompletedRoadGraph(state) {
     }
   }
 
-  return { nodes, adj };
+  const graph = { nodes, adj };
+  roadGraphCache.set(state, { signature, graph });
+  return graph;
 }
 
 function areCoordsConnectedInGraph(graph, startCoords, startRadiusKm, targetCoords, targetRadiusKm) {

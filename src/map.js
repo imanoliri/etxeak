@@ -223,11 +223,74 @@ export function createMap(onMapClick) {
     commerceLayer,
     placementLayer,
     roadPreviewLine: null,
-    isPlacing: false
+    isPlacing: false,
+    _layerSigs: new Map(),
+    _gameRegistry: new Map(),
+    _gameHandlers: {}
   };
 }
 
+export function buildMapRenderSignature(kind, data = {}) {
+  return `${kind}|${JSON.stringify(data)}`;
+}
+
+function getGameRegistry(mapContext) {
+  if (!mapContext._gameRegistry) mapContext._gameRegistry = new Map();
+  return mapContext._gameRegistry;
+}
+
+function getLayerSigs(mapContext) {
+  if (!mapContext._layerSigs) mapContext._layerSigs = new Map();
+  return mapContext._layerSigs;
+}
+
+function syncGameRegistry(mapContext, entries) {
+  const registry = getGameRegistry(mapContext);
+  const seen = new Set();
+
+  for (const entry of entries) {
+    seen.add(entry.key);
+    const existing = registry.get(entry.key);
+    if (existing && existing.sig === entry.sig) {
+      continue;
+    }
+    if (existing) {
+      for (const layer of existing.layers) {
+        mapContext.gameLayer.removeLayer(layer);
+      }
+    }
+    const created = entry.create();
+    const layers = Array.isArray(created) ? created : [created];
+    for (const layer of layers) {
+      layer.addTo(mapContext.gameLayer);
+    }
+    registry.set(entry.key, { sig: entry.sig, layers });
+  }
+
+  for (const [key, existing] of registry.entries()) {
+    if (seen.has(key)) continue;
+    for (const layer of existing.layers) {
+      mapContext.gameLayer.removeLayer(layer);
+    }
+    registry.delete(key);
+  }
+}
+
 export function renderOtherFamilies(mapContext, otherFamilies = []) {
+  const sig = buildMapRenderSignature(
+    "otherFamilies",
+    otherFamilies.map((family) => ({
+      id: family.scenarioId ?? family.familyName,
+      pop: family.population,
+      proj: (family.projects ?? []).length,
+      res: (family.residences ?? []).map((r) => [r.id, r.name, r.coords, r.opened]),
+      assets: (family.assets ?? []).map((a) => [a.id, a.type, a.name, a.coords])
+    }))
+  );
+  const layerSigs = getLayerSigs(mapContext);
+  if (layerSigs.get("otherFamilies") === sig) return;
+  layerSigs.set("otherFamilies", sig);
+
   mapContext.otherFamiliesLayer.clearLayers();
   for (const family of otherFamilies) {
     for (const residence of family.residences ?? []) {
@@ -273,15 +336,29 @@ export function renderOtherFamilies(mapContext, otherFamilies = []) {
 }
 
 export function clearOtherFamilies(mapContext) {
+  getLayerSigs(mapContext).delete("otherFamilies");
   mapContext.otherFamiliesLayer.clearLayers();
 }
 
 export function renderPortSites(mapContext, state, options = {}) {
-  mapContext.portsLayer.clearLayers();
-  if (!state) return;
+  if (!state) {
+    getLayerSigs(mapContext).delete("ports");
+    mapContext.portsLayer.clearLayers();
+    return;
+  }
 
   const interactive = options.interactive ?? !mapContext.isPlacing;
-  for (const evaluation of evaluateAllPortSites(state, ETXE_WORK_RADIUS_KM)) {
+  const evaluations = evaluateAllPortSites(state, ETXE_WORK_RADIUS_KM);
+  const sig = buildMapRenderSignature("ports", {
+    interactive,
+    items: evaluations.map((e) => [e.site.id, e.eligible, e.alreadyBuilt, e.inProgress, e.reason])
+  });
+  const layerSigs = getLayerSigs(mapContext);
+  if (layerSigs.get("ports") === sig) return;
+  layerSigs.set("ports", sig);
+
+  mapContext.portsLayer.clearLayers();
+  for (const evaluation of evaluations) {
     const { site, eligible, alreadyBuilt, inProgress, reason } = evaluation;
     const statusClass = alreadyBuilt ? "is-built" : eligible ? "is-eligible" : "is-out-of-range";
     const statusLabel = alreadyBuilt
@@ -328,15 +405,29 @@ export function renderPortSites(mapContext, state, options = {}) {
 }
 
 export function renderResourceFinds(mapContext, state, options = {}) {
-  mapContext.findsLayer.clearLayers();
-  if (!state) return;
-
   if (options.onSelectFind) {
     mapContext.onSelectFind = options.onSelectFind;
   }
+  if (!state) {
+    getLayerSigs(mapContext).delete("finds");
+    mapContext.findsLayer.clearLayers();
+    return;
+  }
+
   const interactive = options.interactive ?? !mapContext.isPlacing;
-  const onSelectFind = options.onSelectFind ?? mapContext.onSelectFind ?? null;
-  for (const evaluation of evaluateResourceFinds(state, ETXE_WORK_RADIUS_KM)) {
+  const evaluations = evaluateResourceFinds(state, ETXE_WORK_RADIUS_KM);
+  const sig = buildMapRenderSignature("finds", {
+    interactive,
+    items: evaluations
+      .filter((e) => !e.find.collected)
+      .map((e) => [e.find.id, e.reachable, e.reason])
+  });
+  const layerSigs = getLayerSigs(mapContext);
+  if (layerSigs.get("finds") === sig) return;
+  layerSigs.set("finds", sig);
+
+  mapContext.findsLayer.clearLayers();
+  for (const evaluation of evaluations) {
     const { find, reachable, reason } = evaluation;
     if (find.collected) continue;
     const spec = FIND_TYPES[find.type] ?? { icon: "✦", label: find.label };
@@ -358,7 +449,7 @@ export function renderResourceFinds(mapContext, state, options = {}) {
       );
       marker.on("click", (event) => {
         window.L.DomEvent?.stopPropagation?.(event);
-        onSelectFind?.(find.id);
+        mapContext.onSelectFind?.(find.id);
       });
     }
     marker.addTo(mapContext.findsLayer);
@@ -366,11 +457,24 @@ export function renderResourceFinds(mapContext, state, options = {}) {
 }
 
 export function renderMineralDeposits(mapContext, state, options = {}) {
-  mapContext.depositsLayer.clearLayers();
-  if (!state) return;
+  if (!state) {
+    getLayerSigs(mapContext).delete("deposits");
+    mapContext.depositsLayer.clearLayers();
+    return;
+  }
 
   const interactive = options.interactive ?? !mapContext.isPlacing;
-  for (const evaluation of evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM)) {
+  const evaluations = evaluateAllMineralDeposits(state, ETXE_WORK_RADIUS_KM);
+  const sig = buildMapRenderSignature("deposits", {
+    interactive,
+    items: evaluations.map((e) => [e.deposit.id, e.eligible, e.reason])
+  });
+  const layerSigs = getLayerSigs(mapContext);
+  if (layerSigs.get("deposits") === sig) return;
+  layerSigs.set("deposits", sig);
+
+  mapContext.depositsLayer.clearLayers();
+  for (const evaluation of evaluations) {
     const { deposit, eligible, reason } = evaluation;
     const circle = window.L.circle(deposit.center, {
       radius: deposit.radiusKm * 1000,
@@ -410,6 +514,7 @@ export function renderMineralDeposits(mapContext, state, options = {}) {
 }
 
 export function clearMineralDeposits(mapContext) {
+  getLayerSigs(mapContext).delete("deposits");
   mapContext.depositsLayer.clearLayers();
 }
 
@@ -735,6 +840,8 @@ export function clearCommercePartners(mapContext) {
 }
 
 export function clearActiveGameLayers(mapContext) {
+  getGameRegistry(mapContext).clear();
+  getLayerSigs(mapContext).clear();
   mapContext.gameLayer.clearLayers();
   mapContext.otherFamiliesLayer.clearLayers();
   mapContext.depositsLayer.clearLayers();
@@ -788,63 +895,46 @@ export function highlightRemovalTarget(mapContext, target) {
 }
 
 export function renderGameState(mapContext, state, handlers = {}) {
-  mapContext.gameLayer.clearLayers();
+  mapContext._gameHandlers = handlers;
   const seasonSummary = handlers.seasonSummary ?? null;
-
+  const entries = [];
   const roadEndpoints = new Map();
 
   for (const road of state.roads ?? []) {
     if (!Array.isArray(road?.from) || !Array.isArray(road?.to)) continue;
-    const segments = [
-      {
-        color: "#0e1a14",
-        weight: 14,
-        opacity: 0.36,
-        interactive: false,
-        className: "road-shadow"
-      },
-      {
-        color: "#17261f",
-        weight: 10.5,
-        opacity: 0.98,
-        interactive: false,
-        className: "road-casing"
-      },
-      {
-        color: "#fff8e6",
-        weight: 6,
-        opacity: 1,
-        interactive: true,
-        className: "road-surface",
-        tooltip: `Road · ${road.lengthKm ?? ""} km`
-      },
-      {
-        color: "#b53f2a",
-        weight: 2.2,
-        opacity: 0.9,
-        dashArray: "7 7",
-        interactive: false,
-        className: "road-centerline"
+    const roadId = road.id;
+    entries.push({
+      key: `road:${roadId}`,
+      sig: buildMapRenderSignature("road", { from: road.from, to: road.to, len: road.lengthKm }),
+      create() {
+        const layers = [];
+        const segments = [
+          { color: "#0e1a14", weight: 14, opacity: 0.36, interactive: false, className: "road-shadow" },
+          { color: "#17261f", weight: 10.5, opacity: 0.98, interactive: false, className: "road-casing" },
+          { color: "#fff8e6", weight: 6, opacity: 1, interactive: true, className: "road-surface", tooltip: `Road · ${road.lengthKm ?? ""} km` },
+          { color: "#b53f2a", weight: 2.2, opacity: 0.9, dashArray: "7 7", interactive: false, className: "road-centerline" }
+        ];
+        for (const style of segments) {
+          const { tooltip, ...options } = style;
+          const line = window.L.polyline([road.from, road.to], {
+            pane: "roadsPane",
+            lineCap: "round",
+            lineJoin: "round",
+            ...options
+          });
+          if (tooltip) line.bindTooltip(tooltip, { sticky: true });
+          if (options.interactive) {
+            line.on("click", (event) => {
+              if (mapContext.isPlacing) return;
+              window.L.DomEvent.stopPropagation(event);
+              mapContext._gameHandlers?.onRoad?.(roadId);
+            });
+          }
+          layers.push(line);
+        }
+        return layers;
       }
-    ];
-    for (const style of segments) {
-      const { tooltip, ...options } = style;
-      const line = window.L.polyline([road.from, road.to], {
-        pane: "roadsPane",
-        lineCap: "round",
-        lineJoin: "round",
-        ...options
-      });
-      if (tooltip) line.bindTooltip(tooltip, { sticky: true });
-      if (options.interactive && handlers.onRoad) {
-        line.on("click", (event) => {
-          if (mapContext.isPlacing) return;
-          window.L.DomEvent.stopPropagation(event);
-          handlers.onRoad(road.id);
-        });
-      }
-      line.addTo(mapContext.gameLayer);
-    }
+    });
 
     for (const coords of [road.from, road.to]) {
       const key = `${Number(coords[0]).toFixed(5)},${Number(coords[1]).toFixed(5)}`;
@@ -852,248 +942,329 @@ export function renderGameState(mapContext, state, handlers = {}) {
     }
   }
 
-  for (const coords of roadEndpoints.values()) {
-    window.L.circleMarker(coords, {
-      pane: "roadsPane",
-      radius: 5.5,
-      color: "#17261f",
-      weight: 2.5,
-      fillColor: "#fff8e6",
-      fillOpacity: 1,
-      interactive: false,
-      className: "road-node"
-    }).addTo(mapContext.gameLayer);
-    window.L.circleMarker(coords, {
-      pane: "roadsPane",
-      radius: 2,
-      stroke: false,
-      fillColor: "#b53f2a",
-      fillOpacity: 1,
-      interactive: false,
-      className: "road-node-core"
-    }).addTo(mapContext.gameLayer);
+  for (const [epKey, coords] of roadEndpoints.entries()) {
+    entries.push({
+      key: `road-ep:${epKey}`,
+      sig: buildMapRenderSignature("road-ep", coords),
+      create() {
+        return [
+          window.L.circleMarker(coords, {
+            pane: "roadsPane",
+            radius: 5.5,
+            color: "#17261f",
+            weight: 2.5,
+            fillColor: "#fff8e6",
+            fillOpacity: 1,
+            interactive: false,
+            className: "road-node"
+          }),
+          window.L.circleMarker(coords, {
+            pane: "roadsPane",
+            radius: 2,
+            stroke: false,
+            fillColor: "#b53f2a",
+            fillOpacity: 1,
+            interactive: false,
+            className: "road-node-core"
+          })
+        ];
+      }
+    });
   }
 
   const activeProjectIds = new Set((state.projects ?? []).map((entry) => entry.id));
 
   for (const project of state.projects ?? []) {
     if (project.type !== "road" || !Array.isArray(project.fromCoords)) continue;
+    const projectId = project.id;
     const paused = isSitePaused(project);
     const waitingOnStage = Boolean(
       project.dependsOnProjectId && activeProjectIds.has(project.dependsOnProjectId)
     );
-    window.L.polyline([project.fromCoords, project.coords], {
-      pane: "roadsPane",
-      color: paused ? "#4a534f" : "#17261f",
-      weight: 10,
-      opacity: paused ? 0.5 : waitingOnStage ? 0.65 : 0.82,
-      dashArray: paused ? "3 10" : waitingOnStage ? "4 9" : "10 8",
-      lineCap: "round",
-      lineJoin: "round",
-      interactive: false,
-      className: paused ? "road-project-casing is-paused" : "road-project-casing"
-    }).addTo(mapContext.gameLayer);
-    const track = window.L.polyline([project.fromCoords, project.coords], {
-      pane: "roadsPane",
-      color: paused ? "#9aa39e" : waitingOnStage ? "#f08a5d" : "#e05a33",
-      weight: waitingOnStage ? 4.5 : 5.5,
-      opacity: paused ? 0.8 : 1,
-      dashArray: paused ? "3 10" : waitingOnStage ? "4 9" : "10 8",
-      lineCap: "round",
-      lineJoin: "round",
-      interactive: true,
-      className: [
-        "road-project-track",
-        waitingOnStage ? "is-queued" : "",
-        paused ? "is-paused" : ""
-      ].filter(Boolean).join(" ")
-    });
     const statusText = waitingOnStage
       ? `queued behind previous road stage (${project.progress}/${project.workRequired} work)`
       : `${project.progress}/${project.workRequired} work`;
-    track.bindTooltip(`${project.name}: ${statusText}${paused ? " · Work paused" : ""}`, {
-      sticky: true
+    entries.push({
+      key: `road-proj:${projectId}`,
+      sig: buildMapRenderSignature("road-proj", {
+        from: project.fromCoords,
+        to: project.coords,
+        name: project.name,
+        progress: project.progress,
+        req: project.workRequired,
+        waitingOnStage,
+        paused
+      }),
+      create() {
+        const casing = window.L.polyline([project.fromCoords, project.coords], {
+          pane: "roadsPane",
+          color: paused ? "#4a534f" : "#17261f",
+          weight: 10,
+          opacity: paused ? 0.5 : waitingOnStage ? 0.65 : 0.82,
+          dashArray: paused ? "3 10" : waitingOnStage ? "4 9" : "10 8",
+          lineCap: "round",
+          lineJoin: "round",
+          interactive: false,
+          className: paused ? "road-project-casing is-paused" : "road-project-casing"
+        });
+        const track = window.L.polyline([project.fromCoords, project.coords], {
+          pane: "roadsPane",
+          color: paused ? "#9aa39e" : waitingOnStage ? "#f08a5d" : "#e05a33",
+          weight: waitingOnStage ? 4.5 : 5.5,
+          opacity: paused ? 0.8 : 1,
+          dashArray: paused ? "3 10" : waitingOnStage ? "4 9" : "10 8",
+          lineCap: "round",
+          lineJoin: "round",
+          interactive: true,
+          className: ["road-project-track", waitingOnStage ? "is-queued" : "", paused ? "is-paused" : ""]
+            .filter(Boolean)
+            .join(" ")
+        });
+        track.bindTooltip(`${project.name}: ${statusText}${paused ? " · Work paused" : ""}`, { sticky: true });
+        track.on("click", (event) => {
+          if (mapContext.isPlacing) return;
+          window.L.DomEvent.stopPropagation(event);
+          mapContext._gameHandlers?.onProject?.(projectId);
+        });
+        const node = window.L.circleMarker(project.coords, {
+          pane: "roadsPane",
+          radius: 4.5,
+          color: "#17261f",
+          weight: 2,
+          fillColor: paused ? "#9aa39e" : waitingOnStage ? "#f08a5d" : "#e05a33",
+          fillOpacity: 1,
+          interactive: false,
+          className: paused ? "road-project-node is-paused" : "road-project-node"
+        });
+        return [casing, track, node];
+      }
     });
-    if (handlers.onProject) {
-      track.on("click", (event) => {
-        if (mapContext.isPlacing) return;
-        window.L.DomEvent.stopPropagation(event);
-        handlers.onProject(project.id);
-      });
-    }
-    track.addTo(mapContext.gameLayer);
-    window.L.circleMarker(project.coords, {
-      pane: "roadsPane",
-      radius: 4.5,
-      color: "#17261f",
-      weight: 2,
-      fillColor: paused ? "#9aa39e" : waitingOnStage ? "#f08a5d" : "#e05a33",
-      fillOpacity: 1,
-      interactive: false,
-      className: paused ? "road-project-node is-paused" : "road-project-node"
-    }).addTo(mapContext.gameLayer);
   }
 
-  state.residences.forEach((residence) => {
-    const residents = getResidencePopulation(state, residence.id);
+  for (const residence of state.residences) {
+    const residenceId = residence.id;
+    const residents = getResidencePopulation(state, residenceId);
     const capacity = getResidenceCapacity(residence);
     const tier = getResidenceTier(residence);
     const herriSummary = tier === "herri" ? getHerriSummary(state, residence) : null;
     const hiriSummary = tier === "hiri" ? getHiriSummary(state, residence) : null;
-
-    if (herriSummary) {
-      window.L.circle(residence.coords, {
-        radius: (residence.influenceRadiusKm ?? HERRI_RADIUS_KM) * 1000,
-        color: "#7a4b2a",
-        weight: 2,
-        opacity: 0.45,
-        fillColor: "#7a4b2a",
-        fillOpacity: 0.03,
-        dashArray: "8 6",
-        interactive: false
-      }).addTo(mapContext.gameLayer);
-    }
-
-    if (hiriSummary) {
-      window.L.circle(residence.coords, {
-        radius: (residence.influenceRadiusKm ?? HIRI_RADIUS_KM) * 1000,
-        color: "#9b6b1f",
-        weight: 2.2,
-        opacity: 0.5,
-        fillColor: "#9b6b1f",
-        fillOpacity: 0.035,
-        dashArray: "10 6",
-        interactive: false
-      }).addTo(mapContext.gameLayer);
-    }
-
-    window.L.circle(residence.coords, {
-      radius: ETXE_WORK_RADIUS_KM * 1000,
-      color: "#315642",
-      weight: 1.5,
-      opacity: 0.4,
-      fillColor: "#315642",
-      fillOpacity: 0.045,
-      dashArray: "5 6",
-      interactive: false
-    }).addTo(mapContext.gameLayer);
-
     const warning = getEtxeWarningState(state, residence);
     const needsHeir = residence.opened && isEtxeInheritable(state, residence);
     const mapBadges = warning.badges.filter((badge) => badge.kind === "missing-heads");
     const hasMapWarning = warning.missingHeads || needsHeir;
-    const homeClass = [
-      "etxe-marker",
-      tier === "herri" ? "is-herri-marker" : "",
-      tier === "hiri" ? "is-hiri-marker" : "",
-      residence.opened ? "" : "unopened",
-      hasMapWarning ? "needs-heir" : "",
-      warning.missingHeads ? "has-missing-heads" : ""
-    ]
-      .filter(Boolean)
-      .join(" ");
-    const marker = window.L.marker(residence.coords, {
-      icon: heraldicMarkerIcon(residence.heraldry, {
-        className: homeClass,
-        badgeText: residence.opened ? `${residents}/${capacity}` : "new",
-        warningBadges: mapBadges,
-        needsHeir: hasMapWarning,
-        unopened: !residence.opened
-      }),
-      zIndexOffset: hasMapWarning ? 220 : tier === "hiri" ? 180 : tier === "herri" ? 160 : 120
-    });
-    const warningPopup = warning.missingHeadsLabel ? ` · ⚠ ${escapeHtml(warning.missingHeadsLabel)}` : "";
     const tierLine = hiriSummary
       ? `Hiri · ${hiriSummary.radiusKm} km dispatch · ${hiriSummary.householdsUsed}/${hiriSummary.householdCap} urban households`
       : herriSummary
         ? `Herri · ${herriSummary.radiusKm} km unified labor (${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households)`
         : `${ETXE_WORK_RADIUS_KM} km work radius`;
-    marker.bindPopup(
-      `<strong>${escapeHtml(residence.name)}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${warningPopup}</span><br><span>${tierLine}</span>`
-    );
-    marker.on("click", () => {
-      if (mapContext.isPlacing) return;
-      handlers.onResidence?.(residence.id);
-    });
-    marker.addTo(mapContext.gameLayer);
-  });
 
-  state.assets.forEach((asset) => {
+    entries.push({
+      key: `res:${residenceId}`,
+      sig: buildMapRenderSignature("res", {
+        coords: residence.coords,
+        name: residence.name,
+        residents,
+        capacity,
+        opened: Boolean(residence.opened),
+        tier,
+        tierLine,
+        hasMapWarning,
+        missingHeadsLabel: warning.missingHeadsLabel ?? "",
+        badgeLabels: mapBadges.map((b) => b.label)
+      }),
+      create() {
+        const layers = [];
+        if (herriSummary) {
+          layers.push(
+            window.L.circle(residence.coords, {
+              radius: (residence.influenceRadiusKm ?? HERRI_RADIUS_KM) * 1000,
+              color: "#7a4b2a",
+              weight: 2,
+              opacity: 0.45,
+              fillColor: "#7a4b2a",
+              fillOpacity: 0.03,
+              dashArray: "8 6",
+              interactive: false
+            })
+          );
+        }
+        if (hiriSummary) {
+          layers.push(
+            window.L.circle(residence.coords, {
+              radius: (residence.influenceRadiusKm ?? HIRI_RADIUS_KM) * 1000,
+              color: "#9b6b1f",
+              weight: 2.2,
+              opacity: 0.5,
+              fillColor: "#9b6b1f",
+              fillOpacity: 0.035,
+              dashArray: "10 6",
+              interactive: false
+            })
+          );
+        }
+        layers.push(
+          window.L.circle(residence.coords, {
+            radius: ETXE_WORK_RADIUS_KM * 1000,
+            color: "#315642",
+            weight: 1.5,
+            opacity: 0.4,
+            fillColor: "#315642",
+            fillOpacity: 0.045,
+            dashArray: "5 6",
+            interactive: false
+          })
+        );
+        const homeClass = [
+          "etxe-marker",
+          tier === "herri" ? "is-herri-marker" : "",
+          tier === "hiri" ? "is-hiri-marker" : "",
+          residence.opened ? "" : "unopened",
+          hasMapWarning ? "needs-heir" : "",
+          warning.missingHeads ? "has-missing-heads" : ""
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const marker = window.L.marker(residence.coords, {
+          icon: heraldicMarkerIcon(residence.heraldry, {
+            className: homeClass,
+            badgeText: residence.opened ? `${residents}/${capacity}` : "new",
+            warningBadges: mapBadges,
+            needsHeir: hasMapWarning,
+            unopened: !residence.opened
+          }),
+          zIndexOffset: hasMapWarning ? 220 : tier === "hiri" ? 180 : tier === "herri" ? 160 : 120
+        });
+        const warningPopup = warning.missingHeadsLabel ? ` · ⚠ ${escapeHtml(warning.missingHeadsLabel)}` : "";
+        marker.bindPopup(
+          `<strong>${escapeHtml(residence.name)}</strong><br><span>${residence.opened ? `👥 ${residents}/${capacity}` : "Built · not yet opened"}${warningPopup}</span><br><span>${tierLine}</span>`
+        );
+        marker.on("click", () => {
+          if (mapContext.isPlacing) return;
+          mapContext._gameHandlers?.onResidence?.(residenceId);
+        });
+        layers.push(marker);
+        return layers;
+      }
+    });
+  }
+
+  for (const asset of state.assets) {
+    const assetId = asset.id;
     const paused = isSitePaused(asset);
     const sowingFailed =
       asset.type === "field" &&
       asset.state?.sowingFailed === true &&
       asset.state?.sowingFailureReason === "no-seed";
-    const markerClass = ["asset", sowingFailed ? "sowing-failed" : "", paused ? "is-paused" : ""]
-      .filter(Boolean)
-      .join(" ");
-    const marker = window.L.marker(asset.coords, {
-      icon: divIcon(markerKinds[asset.type] ?? "project", markerClass, paused ? "⏸" : "")
+    entries.push({
+      key: `asset:${assetId}`,
+      sig: buildMapRenderSignature("asset", {
+        coords: asset.coords,
+        type: asset.type,
+        name: asset.name,
+        sowingFailed,
+        paused
+      }),
+      create() {
+        const markerClass = ["asset", sowingFailed ? "sowing-failed" : "", paused ? "is-paused" : ""]
+          .filter(Boolean)
+          .join(" ");
+        const marker = window.L.marker(asset.coords, {
+          icon: divIcon(markerKinds[asset.type] ?? "project", markerClass, paused ? "⏸" : "")
+        });
+        const failureText = sowingFailed ? " · sowing failed: no seed" : "";
+        const pausedText = paused ? " · Work paused" : "";
+        marker.bindTooltip(`${asset.name}${failureText}${pausedText}`, { direction: "top" });
+        marker.on("click", () => {
+          if (mapContext.isPlacing) return;
+          mapContext._gameHandlers?.onAsset?.(assetId);
+        });
+        return marker;
+      }
     });
-    const failureText = sowingFailed ? " · sowing failed: no seed" : "";
-    const pausedText = paused ? " · Work paused" : "";
-    marker.bindTooltip(`${asset.name}${failureText}${pausedText}`, { direction: "top" });
-    marker.on("click", () => {
-      if (mapContext.isPlacing) return;
-      handlers.onAsset?.(asset.id);
-    });
-    marker.addTo(mapContext.gameLayer);
-  });
+  }
 
-  state.projects.forEach((project) => {
+  for (const project of state.projects) {
+    const projectId = project.id;
     const paused = isSitePaused(project);
     const waitingOnStage = Boolean(
       project.dependsOnProjectId && activeProjectIds.has(project.dependsOnProjectId)
     );
-    const markerClass = paused ? "project is-paused" : "project";
-    const marker = window.L.marker(project.coords, {
-      icon: divIcon("project", markerClass, paused ? "⏸" : "")
+    entries.push({
+      key: `proj:${projectId}`,
+      sig: buildMapRenderSignature("proj", {
+        coords: project.coords,
+        name: project.name,
+        progress: project.progress,
+        req: project.workRequired,
+        waitingOnStage,
+        paused
+      }),
+      create() {
+        const markerClass = paused ? "project is-paused" : "project";
+        const marker = window.L.marker(project.coords, {
+          icon: divIcon("project", markerClass, paused ? "⏸" : "")
+        });
+        const pausedText = paused ? " · Work paused" : "";
+        marker.bindTooltip(
+          `${project.name}: ${project.progress}/${project.workRequired} work${waitingOnStage ? " · queued behind previous stage" : ""}${pausedText}`,
+          { direction: "top" }
+        );
+        marker.on("click", (event) => {
+          if (mapContext.isPlacing) return;
+          window.L.DomEvent.stopPropagation(event);
+          mapContext._gameHandlers?.onProject?.(projectId);
+        });
+        return marker;
+      }
     });
-    const pausedText = paused ? " · Work paused" : "";
-    marker.bindTooltip(
-      `${project.name}: ${project.progress}/${project.workRequired} work${waitingOnStage ? " · queued behind previous stage" : ""}${pausedText}`,
-      { direction: "top" }
-    );
-    if (handlers.onProject) {
-      marker.on("click", (event) => {
-        if (mapContext.isPlacing) return;
-        window.L.DomEvent.stopPropagation(event);
-        handlers.onProject(project.id);
-      });
-    }
-    marker.addTo(mapContext.gameLayer);
-  });
+  }
 
   const placements = getMapPeoplePlacements(state, seasonSummary);
   for (const placement of placements) {
     const { person, kind, statusText, coords, offsetPx } = placement;
+    const personId = person.id;
     const fullName = escapeHtml(`${person.givenName} ${person.surname}`);
     const safeStatus = escapeHtml(statusText);
     const glyph = kind === "baby" || kind === "child" ? "👶" : "👤";
-    const icon = window.L.divIcon({
-      className: "map-person-icon",
-      html: `<div class="worker-marker map-person is-${kind}" data-person-id="${escapeHtml(person.id)}" data-person-kind="${kind}" style="--dx:${offsetPx[0]}px;--dy:${offsetPx[1]}px" role="button" tabindex="0" aria-label="${fullName}, ${safeStatus}">${glyph}</div>`,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0]
+    entries.push({
+      key: `person:${personId}`,
+      sig: buildMapRenderSignature("person", {
+        coords,
+        offsetPx,
+        kind,
+        age: person.age,
+        name: `${person.givenName} ${person.surname}`,
+        statusText
+      }),
+      create() {
+        const icon = window.L.divIcon({
+          className: "map-person-icon",
+          html: `<div class="worker-marker map-person is-${kind}" data-person-id="${escapeHtml(personId)}" data-person-kind="${kind}" style="--dx:${offsetPx[0]}px;--dy:${offsetPx[1]}px" role="button" tabindex="0" aria-label="${fullName}, ${safeStatus}">${glyph}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+        const marker = window.L.marker(coords, {
+          icon,
+          interactive: true,
+          keyboard: false,
+          riseOnHover: true,
+          zIndexOffset: 650
+        });
+        marker.bindTooltip(`${fullName} (${person.age}) · ${safeStatus}`, {
+          direction: "top",
+          offset: [offsetPx[0], offsetPx[1] - 12]
+        });
+        marker.on("click", (event) => {
+          if (mapContext.isPlacing) return;
+          window.L.DomEvent.stopPropagation(event);
+          mapContext._gameHandlers?.onPerson?.(personId);
+        });
+        return marker;
+      }
     });
-    const marker = window.L.marker(coords, {
-      icon,
-      interactive: true,
-      keyboard: false,
-      riseOnHover: true,
-      zIndexOffset: 650
-    });
-    marker.bindTooltip(`${fullName} (${person.age}) · ${safeStatus}`, {
-      direction: "top",
-      offset: [offsetPx[0], offsetPx[1] - 12]
-    });
-    marker.on("click", (event) => {
-      if (mapContext.isPlacing) return;
-      window.L.DomEvent.stopPropagation(event);
-      handlers.onPerson?.(person.id);
-    });
-    marker.addTo(mapContext.gameLayer);
   }
+
+  syncGameRegistry(mapContext, entries);
 }
 
 export function focusOn(mapContext, coords, zoom = 13) {
