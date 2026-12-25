@@ -30,8 +30,12 @@ import {
   advanceSeason,
   createGame,
   getCurrentSeason,
+  getPausedSiteNoteForOccupation,
+  isSitePaused,
   movePerson,
+  setAssetPaused,
   setOccupation,
+  setProjectPaused,
   slaughterAnimal,
   startProject,
   startRoadProject
@@ -1050,6 +1054,9 @@ const familyHandlers = {
   },
   onOccupation(personId, occupation) {
     if (setOccupation(state, personId, occupation)) {
+      const person = state.people.find((entry) => entry.id === personId);
+      const pausedNote = person ? getPausedSiteNoteForOccupation(state, person.residenceId, occupation) : null;
+      if (pausedNote) showToast(pausedNote);
       hasUnsavedChanges = true;
       persistAutosave();
       refresh();
@@ -1148,6 +1155,28 @@ const proposalHandlers = {
 };
 
 const demolitionHandlers = {
+  onTogglePauseAsset(assetId) {
+    if (!state) return;
+    const asset = state.assets.find((entry) => entry.id === assetId);
+    if (!asset) return;
+    const result = setAssetPaused(state, assetId, !isSitePaused(asset));
+    showToast(result.message);
+    if (!result.ok) return;
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
+  },
+  onTogglePauseProject(projectId) {
+    if (!state) return;
+    const project = (state.projects ?? []).find((entry) => entry.id === projectId);
+    if (!project) return;
+    const result = setProjectPaused(state, projectId, !isSitePaused(project));
+    showToast(result.message);
+    if (!result.ok) return;
+    hasUnsavedChanges = true;
+    persistAutosave();
+    refresh();
+  },
   onRequestConfirm(kind, id, inspection) {
     if (!state || !inspection?.ok) return;
     pendingDemolitionTarget = { kind, id };
@@ -1223,6 +1252,9 @@ const residenceHandlers = {
   onOccupation(personId, occupation) {
     if (!state) return;
     if (setOccupation(state, personId, occupation)) {
+      const person = state.people.find((entry) => entry.id === personId);
+      const pausedNote = person ? getPausedSiteNoteForOccupation(state, person.residenceId, occupation) : null;
+      if (pausedNote) showToast(pausedNote);
       hasUnsavedChanges = true;
       persistAutosave();
       refresh();
@@ -1257,6 +1289,9 @@ const personHandlers = {
   onOccupation(personId, occupation) {
     if (!state) return;
     if (setOccupation(state, personId, occupation)) {
+      const person = state.people.find((entry) => entry.id === personId);
+      const pausedNote = person ? getPausedSiteNoteForOccupation(state, person.residenceId, occupation) : null;
+      if (pausedNote) showToast(pausedNote);
       hasUnsavedChanges = true;
       persistAutosave();
       refresh();
