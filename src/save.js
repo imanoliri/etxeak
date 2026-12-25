@@ -46,8 +46,48 @@ export function exportSavePayload(state, meta = {}) {
   };
 }
 
+function prepareSaveStateForSerialize(state) {
+  const needsStores =
+    !state.stores ||
+    state.stores.gold === undefined ||
+    state.stores.iron === undefined ||
+    state.stores.tools === undefined ||
+    state.stores.renown === undefined ||
+    !Number.isInteger(state.stores.gold) ||
+    !Number.isInteger(state.stores.iron) ||
+    !Number.isInteger(state.stores.tools) ||
+    !Number.isInteger(state.stores.renown);
+  const needsSeed = state.seedReserve === undefined || !Number.isInteger(state.seedReserve);
+  const needsRoads = !Array.isArray(state.roads);
+  const needsFinds = !Array.isArray(state.finds);
+  const needsEnsured =
+    !Array.isArray(state.animals) ||
+    !state.toolWear ||
+    !state.chronicle ||
+    !state.proposals ||
+    !(state.residences ?? []).every((r) => r?.heraldry) ||
+    (Array.isArray(state.neighbors) &&
+      state.neighbors.some((n) => !n?.chronicle || !(n?.residences ?? []).every((r) => r?.heraldry)));
+
+  if (!needsStores && !needsSeed && !needsRoads && !needsFinds && !needsEnsured) {
+    return state;
+  }
+
+  return exportSavePayload(state).state;
+}
+
 export function serializeSave(state, meta = {}) {
-  return JSON.stringify(exportSavePayload(state, meta), null, 2);
+  if (!state || typeof state !== "object") {
+    throw new Error("Cannot export save without an active game state.");
+  }
+  const pretty = meta.pretty !== false;
+  const payload = {
+    format: SAVE_FORMAT,
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    exportedAt: meta.exportedAt ?? new Date().toISOString(),
+    state: prepareSaveStateForSerialize(state)
+  };
+  return pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
 }
 
 export function buildSaveFilename(state) {

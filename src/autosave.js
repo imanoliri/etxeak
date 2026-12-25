@@ -52,7 +52,7 @@ export function saveAutosave(state, storage = undefined, meta = {}) {
   const savedAt = meta.exportedAt ?? new Date().toISOString();
   let serialized;
   try {
-    serialized = serializeSave(state, { exportedAt: savedAt });
+    serialized = serializeSave(state, { exportedAt: savedAt, pretty: false });
   } catch {
     return {
       ok: false,

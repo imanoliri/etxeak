@@ -281,6 +281,9 @@ function nearestZone(coords) {
   return best;
 }
 
+const geographyCache = new Map();
+const MAX_GEOGRAPHY_CACHE = 4096;
+
 export function getGeographyAt(coords, year = 1100) {
   if (!insideBounds(coords)) {
     return {
@@ -297,6 +300,10 @@ export function getGeographyAt(coords, year = 1100) {
       pastureZone: null
     };
   }
+
+  const cacheKey = `${Number(coords[0]).toFixed(5)},${Number(coords[1]).toFixed(5)}|${year}`;
+  const cached = geographyCache.get(cacheKey);
+  if (cached) return cached;
 
   const nearest = nearestZone(coords);
   const deposit = MINERAL_DEPOSITS.find(
@@ -358,7 +365,7 @@ export function getGeographyAt(coords, year = 1100) {
                     ? "meadow"
                     : "woodland";
 
-  return {
+  const result = {
     insideCampaign: true,
     zoneId: nearest.zone.id,
     zoneName: nearest.zone.name,
@@ -393,6 +400,11 @@ export function getGeographyAt(coords, year = 1100) {
     forestZone: forestZone && { id: forestZone.id, name: forestZone.name },
     pastureZone: pastureZone && { id: pastureZone.id, name: pastureZone.name }
   };
+  if (geographyCache.size >= MAX_GEOGRAPHY_CACHE) {
+    geographyCache.clear();
+  }
+  geographyCache.set(cacheKey, result);
+  return result;
 }
 
 const RULES = {

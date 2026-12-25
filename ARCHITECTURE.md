@@ -402,6 +402,13 @@ The MVP-0 implementation is deliberately lightweight and framework-free:
 
 The simulation module does not import Leaflet or browser DOM APIs. Campaign/scenario data remains separate from simulation logic.
 
+### Runtime performance & reproducibility (`#118`)
+
+- **Compact autosaves & single-pass serialization (`src/save.js`, `src/autosave.js`):** `serializeSave(state, { pretty })` avoids redundant deep cloning when state is already normalized (without mutating live state) and `saveAutosave` writes compact JSON (`pretty: false`, ~48% smaller, 100% compatible with `parseAndValidateSave` and immediately durable on reload).
+- **Keyed map layer diffing (`src/map.js`):** `renderOtherFamilies`, `renderPortSites`, `renderResourceFinds`, and `renderMineralDeposits` skip rebuilds when their entity/interactivity signatures are unchanged, while `renderGameState` patches roads, residences, assets, projects, and people via keyed registries (`syncGameRegistry` + `buildMapRenderSignature`) dispatching click handlers through `mapContext._gameHandlers`.
+- **Spatial & lookup caches (`src/roads.js`, `src/geography.js`, `src/simulation.js`):** `buildCompletedRoadGraph` caches in a `WeakMap` keyed by `state` and structural road signature; `getGeographyAt` caches bounded coordinate/year lookups; `resolveProduction` and `resolveProjects` share `residenceById` maps to avoid repeated linear residence scans.
+- **Reproducible benchmark:** Run `node scripts/bench-perf.mjs [out.json]` to collect early + large-save Node split timings, save byte sizes, heap usage, 40-season deterministic parity snapshots, and Headless Chromium desktop (`1280×800`, 1× CPU) + mobile emulation (`390×844`, 4× CPU throttle) frame/long-task timings.
+
 ### Season-result presentation
 
 `advanceSeason(state)` returns structured presentation metadata in addition to human-readable messages:
