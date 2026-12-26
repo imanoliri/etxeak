@@ -18,6 +18,7 @@ import {
   HIRI_RADIUS_KM,
   autoMigrateSurplusAdultsToHiri,
   canResidenceWorkCoords,
+  ensureSettlementHouseholds,
   getHiriSummary,
   getResidenceManagingCenter,
   getResidenceTier,
@@ -28,6 +29,12 @@ import {
   resolveSettlementAssignments,
   setResidenceCenterOverride
 } from "./settlements.js";
+import {
+  expireSettlementPriorities,
+  getSettlementWorkPlanSteering,
+  recordSettlementProductionForGoals,
+  runSettlementClerks
+} from "./clerk.js";
 import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
 import { evaluateBuildSite, getMonumentSiteAt, getPortSiteAt } from "./geography.js";
 import { generateInitialFinds } from "./finds.js";
@@ -648,6 +655,8 @@ export function chooseAutomaticOccupation(state, person, options = {}) {
 export const WORK_PLAN_REASON_CODES = Object.freeze({
   MANUAL_LOCK: "manual_lock",
   FOOD_GUARD: "food_guard",
+  CLERK_GOAL: "clerk_goal",
+  CLERK_PRIORITY: "clerk_priority",
   CONSTRUCTION_PRIORITY: "construction_priority",
   IRON_NEED: "iron_need",
   STONE_NEED: "stone_need",
@@ -672,7 +681,7 @@ const ASSET_OCCUPATION_BY_TYPE = Object.freeze({
   smithy: "Smith"
 });
 
-function pickHybridAutoRole(state, entries, localFields, { allowBuilder = true } = {}) {
+function pickHybridAutoRole(state, entries, localFields, { allowBuilder = true, steering = null } = {}) {
   const byOcc = new Map(entries.map((entry) => [entry.occupation, entry]));
   const season = getCurrentSeason(state);
   const population = getPopulation(state);
@@ -708,6 +717,23 @@ function pickHybridAutoRole(state, entries, localFields, { allowBuilder = true }
           occupation: foodOcc,
           reasonCode: WORK_PLAN_REASON_CODES.FOOD_GUARD,
           reason: "Low food safety guard"
+        };
+      }
+    }
+  }
+
+  // Tier 1.5: Active Clerk goals & temporary priorities (never overrides urgent food safety)
+  if (steering?.active && Array.isArray(steering.boostedOccupations)) {
+    for (const occ of steering.boostedOccupations) {
+      const candidate = byOcc.get(occ);
+      if (candidate && candidate.free > 0 && candidate.demand > 0) {
+        const code = steering.reasonCodeByOccupation?.[occ] === "clerk_goal"
+          ? WORK_PLAN_REASON_CODES.CLERK_GOAL
+          : WORK_PLAN_REASON_CODES.CLERK_PRIORITY;
+        return {
+          occupation: occ,
+          reasonCode: code,
+          reason: steering.reasonByOccupation?.[occ] ?? "Clerk goal"
         };
       }
     }
@@ -857,6 +883,7 @@ export function buildSettlementWorkPlan(state, centerId, options = {}) {
   }
 
   const localFields = settlementAssets.filter((asset) => asset.type === "field" && !isSitePaused(asset));
+  const steering = getSettlementWorkPlanSteering(state, settlement);
   for (const person of workers) {
     if (person.occupation !== "Auto") continue;
     const entries = buildSettlementDemandEntries(
@@ -867,7 +894,7 @@ export function buildSettlementWorkPlan(state, centerId, options = {}) {
       effectiveOccupations,
       allProjects
     );
-    const picked = pickHybridAutoRole(state, entries, localFields, { allowBuilder: true });
+    const picked = pickHybridAutoRole(state, entries, localFields, { allowBuilder: true, steering });
     autoReasons.set(person.id, picked.reason);
     autoReasonCodes.set(person.id, picked.reasonCode);
     if (picked.occupation && picked.occupation !== "Auto" && picked.occupation !== "Unassigned") {
@@ -930,7 +957,8 @@ export function buildSettlementWorkPlan(state, centerId, options = {}) {
     (asset) => (asset.type === "mine" || asset.type === "ironMine") && !isSitePaused(asset)
   );
   const minePlan = planMineAssignments(state, pools.get("Miner") ?? [], {
-    eligibleAssets: activeSettlementMines
+    eligibleAssets: activeSettlementMines,
+    preferredTypeOverride: steering?.preferredMineType ?? null
   });
   const reservedMineWorkerIds = new Set();
   for (const [assetId, worker] of minePlan.assignedSites.entries()) {
@@ -1401,7 +1429,12 @@ export function planMineAssignments(state, minerPool = [], options = {}) {
 
     const effectiveStone = projectedStone;
     const effectiveIron = projectedIron - (smithyCount > 0 ? 3 * smithyCount : 0);
-    const preferredType = effectiveIron < effectiveStone ? "ironMine" : "mine";
+    const preferredType =
+      options.preferredTypeOverride === "ironMine" || options.preferredTypeOverride === "mine"
+        ? options.preferredTypeOverride
+        : effectiveIron < effectiveStone
+          ? "ironMine"
+          : "mine";
 
     staffableMines.sort((a, b) => {
       const prefDiff = Number(a.type !== preferredType) - Number(b.type !== preferredType);
@@ -1520,9 +1553,20 @@ export function movePerson(state, personId, residenceId) {
   if (!person || !residence) return false;
   if (person.residenceId === residenceId) return true;
   if (person.headOfResidenceId && person.headOfResidenceId !== residenceId) return false;
+  if (person.headOfHouseholdId) return false;
   if (!residence.opened) return false;
   if (!hasResidenceCapacity(state, residenceId)) return false;
+  const origin = state.residences.find((entry) => entry.id === person.residenceId);
   person.residenceId = residenceId;
+  person.householdId = null;
+  const originTier = origin ? getResidenceTier(origin) : "etxe";
+  const destTier = getResidenceTier(residence);
+  if (origin && (originTier === "herri" || originTier === "hiri")) {
+    ensureSettlementHouseholds(state, origin);
+  }
+  if (destTier === "herri" || destTier === "hiri") {
+    ensureSettlementHouseholds(state, residence);
+  }
   recordChronicleEvent(state, {
     category: "move",
     personIds: [person.id],
@@ -1810,7 +1854,8 @@ export function advanceSeason(state, options = {}) {
     person.autoReason =
       workPlan.autoReasons.get(person.id) ?? "Waiting — all local sites staffed";
   }
-  resolveProduction(state, messages, activities, workPlan);
+  const productionByCenter = resolveProduction(state, messages, activities, workPlan);
+  recordSettlementProductionForGoals(state, productionByCenter, messages);
   resolveProjects(state, messages, activities, workPlan);
   resolveConsumption(state, messages);
 
@@ -1845,6 +1890,7 @@ export function advanceSeason(state, options = {}) {
     }
     state.date.year += 1;
     state.date.seasonIndex = 0;
+    expireSettlementPriorities(state);
     const eraTransition = checkEraTransition(state, completedYear, messages);
     if (eraTransition) {
       recordChronicleEvent(state, {
@@ -1897,6 +1943,15 @@ export function advanceSeason(state, options = {}) {
       });
     }
   });
+  if (options.runClerks !== false) {
+    const clerkResults = runSettlementClerks(state, {
+      partnerScenarios: options.scenarios ?? STARTING_SCENARIOS,
+      messages
+    });
+    if (clerkResults.some((entry) => entry.report?.actions?.length > 0)) {
+      syncWorkersAfterStructureChange(state);
+    }
+  }
   syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
 
   if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
@@ -1938,6 +1993,8 @@ const YEAR_HIGHLIGHT_PATTERNS = [
   /era \d/i,
   /hiri/i,
   /herri/i,
+  /clerk/i,
+  /goal completed/i,
   /scouts spot/i,
   /raid at/i,
   /battle/i,
@@ -2255,12 +2312,26 @@ function uniqueAssetName(state, baseName, seq) {
 function resolveProduction(state, messages, activities, workPlan = null) {
   const season = getCurrentSeason(state);
   const plan = workPlan ?? buildFamilyWorkPlan(state);
+  const assetCenterById = plan.assignments?.assetCenterById ?? new Map();
+  const productionByCenter = new Map();
+  const recordProd = (assetId, metric, amount) => {
+    if (!amount || amount <= 0) return;
+    const centerId = assetCenterById.get(assetId);
+    if (!centerId) return;
+    let bucket = productionByCenter.get(centerId);
+    if (!bucket) {
+      bucket = { food: 0, wood: 0, stone: 0, iron: 0, tools: 0 };
+      productionByCenter.set(centerId, bucket);
+    }
+    bucket[metric] = (bucket[metric] ?? 0) + amount;
+  };
   let workedPastures = 0;
 
   for (const asset of state.assets) {
     if (asset.type === "field") {
       const worker = isSitePaused(asset) ? null : (plan.assignedAssetWorkers.get(asset.id) ?? null);
-      resolveField(state, asset, season, worker, messages, activities);
+      const harvested = resolveField(state, asset, season, worker, messages, activities);
+      if (harvested > 0) recordProd(asset.id, "food", harvested);
       continue;
     }
     if (isSitePaused(asset)) {
@@ -2273,6 +2344,7 @@ function resolveProduction(state, messages, activities, workPlan = null) {
         const toolBonus = useToolBonus(state, "Forestry");
         const amount = (season === "Winter" ? 3 : 2) + toolBonus;
         state.stores.wood += amount;
+        recordProd(asset.id, "wood", amount);
         messages.push(`${asset.name}: +${amount} wood${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "pasture") {
@@ -2284,6 +2356,7 @@ function resolveProduction(state, messages, activities, workPlan = null) {
         const livestockYield = (season === "Summer" ? 1 : 0) + toolBonus;
         if (livestockYield > 0) {
           state.stores.food += livestockYield;
+          recordProd(asset.id, "food", livestockYield);
           messages.push(
             `${asset.name}: +${livestockYield} food from livestock work${toolBonus ? " (+1 tool)" : ""}.`
           );
@@ -2296,6 +2369,7 @@ function resolveProduction(state, messages, activities, workPlan = null) {
         const toolBonus = useToolBonus(state, "Miner");
         const amount = 2 + toolBonus;
         state.stores.stone += amount;
+        recordProd(asset.id, "stone", amount);
         messages.push(`${asset.name}: +${amount} stone${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "ironMine") {
@@ -2305,6 +2379,7 @@ function resolveProduction(state, messages, activities, workPlan = null) {
         const toolBonus = useToolBonus(state, "Miner");
         const amount = 2 + toolBonus;
         state.stores.iron += amount;
+        recordProd(asset.id, "iron", amount);
         messages.push(`${asset.name}: +${amount} iron${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "fishery") {
@@ -2314,6 +2389,7 @@ function resolveProduction(state, messages, activities, workPlan = null) {
         const toolBonus = useToolBonus(state, "Fisher");
         const amount = (season === "Winter" ? 1 : 3) + toolBonus;
         state.stores.food += amount;
+        recordProd(asset.id, "food", amount);
         messages.push(`${asset.name}: +${amount} food from fishing${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "smithy") {
@@ -2321,7 +2397,8 @@ function resolveProduction(state, messages, activities, workPlan = null) {
       if (worker) {
         recordActivity(activities, asset, worker);
         const maxCraft = hasHiriPolicy(state, "ironworks-ordinance", asset.coords) ? 2 : 1;
-        resolveSmithyWork(state, asset, worker, messages, { maxCraft });
+        const crafted = resolveSmithyWork(state, asset, worker, messages, { maxCraft });
+        if (crafted > 0) recordProd(asset.id, "tools", crafted);
       }
     }
   }
@@ -2329,6 +2406,7 @@ function resolveProduction(state, messages, activities, workPlan = null) {
   if (season === "Spring" && workedPastures > 0) {
     resolveLivestockBirths(state, workedPastures, messages);
   }
+  return productionByCenter;
 }
 
 function resolveLivestockBirths(state, workedPastures, messages) {
@@ -2411,9 +2489,11 @@ function resolveField(state, asset, season, worker, messages, activities) {
   }
 
   if (season === "Autumn") {
+    let harvested = 0;
     if (worked && asset.state.sown) {
       const toolBonus = useToolBonus(state, "Farmer");
       const yieldAmount = (asset.state.tended ? 9 : 6) + toolBonus;
+      harvested = yieldAmount;
       const fieldCount = state.assets.filter((entry) => entry.type === "field").length;
       state.seedReserve = Math.max(0, Math.trunc(state.seedReserve ?? 0));
       const seedNeeded = Math.max(0, fieldCount - state.seedReserve);
@@ -2430,7 +2510,9 @@ function resolveField(state, asset, season, worker, messages, activities) {
 
     asset.state.sown = false;
     asset.state.tended = false;
+    return harvested;
   }
+  return 0;
 }
 
 function createWorkerPools(state, effectiveOccupations = null) {
@@ -2643,6 +2725,7 @@ function completeProject(state, project, messages, builderIds = []) {
       householdCap: HIRI_HOUSEHOLD_CAP,
       influenceRadiusKm: HIRI_RADIUS_KM,
       policies: [],
+      households: [],
       heraldry: null
     };
     state.residences.push(residence);
@@ -2665,6 +2748,7 @@ function completeProject(state, project, messages, builderIds = []) {
       capacity: HERRI_CAPACITY,
       householdCap: HERRI_HOUSEHOLD_CAP,
       influenceRadiusKm: HERRI_RADIUS_KM,
+      households: [],
       heraldry: null
     };
     state.residences.push(residence);
@@ -2958,7 +3042,11 @@ export function resolveAtRiskUnemploymentRelocations(state, messages = [], optio
       if ((person.unemployedSeasons ?? 0) < UNEMPLOYED_RELOCATION_SEASONS) return false;
       const origin = residenceById.get(person.residenceId);
       if (!origin || origin.opened === false) return false;
-      if (person.headOfResidenceId === origin.id || (origin.headPersonIds ?? []).includes(person.id)) {
+      if (
+        person.headOfResidenceId === origin.id ||
+        person.headOfHouseholdId ||
+        (origin.headPersonIds ?? []).includes(person.id)
+      ) {
         return false;
       }
       return isEtxeAtRiskForUnemployment(state, origin, hadShortage);
@@ -3056,6 +3144,7 @@ function isEligibleMaleSuccessor(person, headIds) {
     person.age >= WORK_AGE &&
     person.role !== "head" &&
     !person.headOfResidenceId &&
+    !person.headOfHouseholdId &&
     !person.spouseId &&
     !headIds.has(person.id)
   );
@@ -3183,8 +3272,89 @@ function resolveAnnualDemography(state, messages) {
   }
 
   const livingNow = getLivingPeople(state);
+  const livingBeforeById = new Map(livingBefore.map((person) => [person.id, person]));
+  const previouslyActiveHouseholdIds = new Set();
+  for (const res of state.residences ?? []) {
+    if (!res?.opened) continue;
+    const t = getResidenceTier(res);
+    if (t !== "herri" && t !== "hiri") continue;
+    for (const hh of res.households ?? []) {
+      const heads = (hh.headPersonIds ?? [])
+        .map((id) => livingBeforeById.get(id))
+        .filter((p) => p && p.residenceId === res.id);
+      const hasF = heads.some((p) => p.sex === "M");
+      const hasM = heads.some(
+        (p) => p.sex === "F" && p.age >= MOTHER_MIN_BIRTH_AGE && p.age <= MOTHER_MAX_BIRTH_AGE
+      );
+      if (hasF && hasM) previouslyActiveHouseholdIds.add(hh.id);
+    }
+  }
 
   for (const residence of state.residences.filter((entry) => entry.opened)) {
+    const tier = getResidenceTier(residence);
+    if (tier === "herri" || tier === "hiri") {
+      ensureSettlementHouseholds(state, residence);
+      for (const hh of residence.households ?? []) {
+        const heads = (hh.headPersonIds ?? [])
+          .map((personId) => livingNow.find((person) => person.id === personId))
+          .filter((p) => p && p.residenceId === residence.id);
+        const headMother = heads.find(
+          (person) =>
+            person.sex === "F" &&
+            person.age >= MOTHER_MIN_BIRTH_AGE &&
+            person.age <= MOTHER_MAX_BIRTH_AGE
+        );
+        const headFather = heads.find((person) => person.sex === "M");
+        const activeNow = Boolean(headMother && headFather);
+        if (previouslyActiveHouseholdIds.has(hh.id) && !activeNow) {
+          messages.push(
+            `${hh.name} in ${residence.name} needs an heir — arrange succession to continue the household.`
+          );
+          recordChronicleEvent(state, {
+            category: "household",
+            residenceId: residence.id,
+            personIds: hh.headPersonIds ?? [],
+            text: `${hh.name} in ${residence.name} no longer has an active father and mother and needs an heir.`
+          });
+        }
+        if (!activeNow) continue;
+        if (!hasResidenceCapacity(state, residence.id)) continue;
+        if (random(state) >= annualBirthChance(shortageSeasons)) continue;
+
+        const femaleProb = 1 - computeMaleBirthProbability(state);
+        const sex = random(state) < femaleProb ? "F" : "M";
+        const givenName = pickNewbornGivenName(sex, state, random(state));
+        const childSurnames = buildChildSurnames(headFather, headMother);
+        const primarySurname = childSurnames[0] ?? headFather.surname;
+        const baby = {
+          id: `p${state.counters.person++}`,
+          givenName,
+          surname: primarySurname,
+          surnames: childSurnames,
+          sex,
+          age: 0,
+          bornYear: state.date.year,
+          role: "child",
+          occupation: "Unassigned",
+          alive: true,
+          residenceId: residence.id,
+          householdId: hh.id,
+          parentIds: [headFather.id, headMother.id]
+        };
+        state.people.push(baby);
+        livingNow.push(baby);
+        recordOccupationSpell(state, baby, "Child");
+        messages.push(`${givenName} was born in ${hh.name} (${residence.name}).`);
+        recordChronicleEvent(state, {
+          category: "birth",
+          residenceId: residence.id,
+          personIds: [baby.id, headFather.id, headMother.id],
+          text: `${givenName} ${baby.surname} was born in ${hh.name} (${residence.name}).`
+        });
+      }
+      continue;
+    }
+
     if (previouslyActiveResidenceIds.has(residence.id) && !hasActiveParentCouple(state, residence, livingNow)) {
       messages.push(
         `${residence.name} needs an heir — arrange inheritance to continue the household.`

@@ -484,16 +484,455 @@ export function canResidenceWorkCoords(
   return settlementReachesCoords(state, settlement, targetCoords, { etxeRadiusKm, isRoadConnected });
 }
 
+export const SETTLEMENT_WORK_AGE = 12;
+export const SETTLEMENT_MOTHER_MIN_AGE = 18;
+export const SETTLEMENT_MOTHER_MAX_AGE = 42;
+
+export function getSettlementHouseholdCap(residence) {
+  const tier = getResidenceTier(residence);
+  if (tier === "hiri") return residence?.householdCap ?? HIRI_HOUSEHOLD_CAP;
+  if (tier === "herri") return residence?.householdCap ?? HERRI_HOUSEHOLD_CAP;
+  return 1;
+}
+
+function isHubResidence(residence) {
+  if (!residence || residence.opened === false) return false;
+  const tier = getResidenceTier(residence);
+  return tier === "herri" || tier === "hiri";
+}
+
+function getHouseholdLivingMembers(people, residenceId, household) {
+  const headIds = new Set(household?.headPersonIds ?? []);
+  return people.filter(
+    (p) =>
+      p &&
+      p.alive &&
+      p.residenceId === residenceId &&
+      (p.householdId === household.id || headIds.has(p.id))
+  );
+}
+
+function reconcileHouseholdsData(state, residence, { mutate = true } = {}) {
+  const tier = getResidenceTier(residence);
+  if (tier !== "herri" && tier !== "hiri") return [];
+
+  const cap = getSettlementHouseholdCap(residence);
+  const allPeople = state?.people ?? [];
+  const livingInRes = allPeople
+    .filter((p) => p && p.alive && p.residenceId === residence.id)
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const livingById = new Map(livingInRes.map((p) => [p.id, p]));
+
+  const existingRaw = Array.isArray(residence.households) ? residence.households : [];
+  const households = existingRaw
+    .filter((hh) => hh && typeof hh.id === "string" && hh.id.length > 0)
+    .map((hh) => ({
+      ...hh,
+      name: typeof hh.name === "string" && hh.name.length > 0 ? hh.name : "Household",
+      foundedYear: Number.isFinite(hh.foundedYear) ? hh.foundedYear : (residence.foundedYear ?? state?.date?.year ?? 1100),
+      headPersonIds: Array.isArray(hh.headPersonIds) ? [...hh.headPersonIds] : [],
+      pastHeadCouples: Array.isArray(hh.pastHeadCouples)
+        ? hh.pastHeadCouples.map((c) => ({
+            headPersonIds: Array.isArray(c?.headPersonIds) ? [...c.headPersonIds] : [],
+            endedYear: Number.isFinite(c?.endedYear) ? c.endedYear : (state?.date?.year ?? 1100)
+          }))
+        : [],
+      generation: Number.isInteger(hh.generation) && hh.generation >= 1 ? hh.generation : 1,
+      originMarriageScenarioId: hh.originMarriageScenarioId ?? null
+    }));
+
+  const hhById = new Map(households.map((hh) => [hh.id, hh]));
+  const assignedHouseholdByPerson = new Map();
+  const marriedHeadIds = new Set();
+
+  // Preserve valid household attachments for existing living heads
+  for (const hh of households) {
+    const livingHeads = hh.headPersonIds
+      .map((id) => livingById.get(id))
+      .filter(Boolean);
+    if (hh.headPersonIds.length >= 2) {
+      for (const h of livingHeads) {
+        assignedHouseholdByPerson.set(h.id, hh.id);
+        marriedHeadIds.add(h.id);
+      }
+    } else if (livingHeads.length === 1) {
+      assignedHouseholdByPerson.set(livingHeads[0].id, hh.id);
+    }
+  }
+
+  // Pair living married couples residing together in this hub
+  const visitedSpouses = new Set();
+  for (const person of livingInRes) {
+    if (visitedSpouses.has(person.id) || !person.spouseId) continue;
+    const spouse = livingById.get(person.spouseId);
+    if (!spouse || spouse.spouseId !== person.id) continue;
+    visitedSpouses.add(person.id);
+    visitedSpouses.add(spouse.id);
+
+    const existingHhId =
+      assignedHouseholdByPerson.get(person.id) ?? assignedHouseholdByPerson.get(spouse.id) ?? null;
+    const man = person.sex === "M" ? person : spouse.sex === "M" ? spouse : person;
+    const woman = man.id === person.id ? spouse : person;
+
+    if (existingHhId && hhById.has(existingHhId)) {
+      const hh = hhById.get(existingHhId);
+      if (hh.headPersonIds.length < 2) {
+        hh.headPersonIds = [man.id, woman.id];
+        if (!hh.pastHeadCouples.length) {
+          hh.name = `${man.surname ?? ""} ${woman.surname ?? ""}`.trim() || hh.name;
+        }
+      }
+      assignedHouseholdByPerson.set(man.id, hh.id);
+      assignedHouseholdByPerson.set(woman.id, hh.id);
+      marriedHeadIds.add(man.id);
+      marriedHeadIds.add(woman.id);
+    } else if (households.length < cap) {
+      const id = `hh-${residence.id}-${(() => {
+        const used = new Set(households.map((h) => h.id));
+        let seq = households.length + 1;
+        while (used.has(`hh-${residence.id}-${seq}`)) seq += 1;
+        return seq;
+      })()}`;
+      const hh = {
+        id,
+        name: `${man.surname ?? ""} ${woman.surname ?? ""}`.trim() || "Household",
+        foundedYear: residence.foundedYear ?? state?.date?.year ?? 1100,
+        headPersonIds: [man.id, woman.id],
+        pastHeadCouples: [],
+        generation: 1,
+        originMarriageScenarioId: woman.originScenarioId ?? null
+      };
+      households.push(hh);
+      hhById.set(hh.id, hh);
+      assignedHouseholdByPerson.set(man.id, hh.id);
+      assignedHouseholdByPerson.set(woman.id, hh.id);
+      marriedHeadIds.add(man.id);
+      marriedHeadIds.add(woman.id);
+    }
+  }
+
+  // Keep residents who already have a valid householdId in this hub
+  for (const person of livingInRes) {
+    if (assignedHouseholdByPerson.has(person.id)) continue;
+    if (person.householdId && hhById.has(person.householdId)) {
+      assignedHouseholdByPerson.set(person.id, person.householdId);
+    }
+  }
+
+  // Attach children / offspring to a parent's household in this hub
+  for (const person of livingInRes) {
+    if (assignedHouseholdByPerson.has(person.id)) continue;
+    const parentIds = Array.isArray(person.parentIds) ? person.parentIds : [];
+    const parentHhId = parentIds
+      .map((pid) => assignedHouseholdByPerson.get(pid))
+      .find((hid) => hid && hhById.has(hid));
+    if (parentHhId) {
+      assignedHouseholdByPerson.set(person.id, parentHhId);
+    }
+  }
+
+  // Remaining unattached living people: adults form named single-migrant households up to cap
+  const countMembers = (hhId) => {
+    let n = 0;
+    for (const mapped of assignedHouseholdByPerson.values()) {
+      if (mapped === hhId) n += 1;
+    }
+    return n;
+  };
+
+  for (const person of livingInRes) {
+    if (assignedHouseholdByPerson.has(person.id)) continue;
+    const activeCount = households.filter(
+      (hh) => countMembers(hh.id) > 0 || hh.pastHeadCouples.length > 0
+    ).length;
+    if (activeCount < cap) {
+      const used = new Set(households.map((h) => h.id));
+      let seq = households.length + 1;
+      while (used.has(`hh-${residence.id}-${seq}`)) seq += 1;
+      const surname = person.surname ?? person.givenName ?? "Migrant";
+      const hh = {
+        id: `hh-${residence.id}-${seq}`,
+        name: `${surname} Household`,
+        foundedYear: residence.foundedYear ?? state?.date?.year ?? 1100,
+        headPersonIds: [person.id],
+        pastHeadCouples: [],
+        generation: 1,
+        originMarriageScenarioId: person.originScenarioId ?? null
+      };
+      households.push(hh);
+      hhById.set(hh.id, hh);
+      assignedHouseholdByPerson.set(person.id, hh.id);
+    } else if (households.length > 0) {
+      const smallest = [...households].sort(
+        (a, b) => countMembers(a.id) - countMembers(b.id) || String(a.id).localeCompare(String(b.id))
+      )[0];
+      assignedHouseholdByPerson.set(person.id, smallest.id);
+    }
+  }
+
+  // Drop empty households that have no lineage history (pastHeadCouples)
+  const kept = households.filter(
+    (hh) => countMembers(hh.id) > 0 || hh.pastHeadCouples.length > 0
+  );
+  const keptIds = new Set(kept.map((hh) => hh.id));
+
+  if (mutate) {
+    residence.households = kept;
+    for (const person of livingInRes) {
+      const hhId = assignedHouseholdByPerson.get(person.id) ?? null;
+      person.householdId = hhId && keptIds.has(hhId) ? hhId : null;
+      if (hhId && keptIds.has(hhId) && marriedHeadIds.has(person.id)) {
+        person.headOfHouseholdId = hhId;
+      } else {
+        person.headOfHouseholdId = null;
+      }
+    }
+    // Clear stale headOfHouseholdId on deceased or moved people who referenced this residence
+    for (const person of allPeople) {
+      if (!person || person.residenceId === residence.id) continue;
+      if (person.headOfHouseholdId && (hhById.has(person.headOfHouseholdId) || String(person.headOfHouseholdId).startsWith(`hh-${residence.id}-`))) {
+        person.headOfHouseholdId = null;
+      }
+      if (person.householdId && (hhById.has(person.householdId) || String(person.householdId).startsWith(`hh-${residence.id}-`))) {
+        person.householdId = null;
+      }
+    }
+  }
+
+  return kept.map((hh) => ({
+    ...hh,
+    _memberIds: livingInRes
+      .filter((p) => assignedHouseholdByPerson.get(p.id) === hh.id)
+      .map((p) => p.id)
+  }));
+}
+
+export function ensureSettlementHouseholds(state, residence) {
+  if (!state || !residence) return [];
+  const tier = getResidenceTier(residence);
+  if (tier !== "herri" && tier !== "hiri") return [];
+  reconcileHouseholdsData(state, residence, { mutate: true });
+  return residence.households ?? [];
+}
+
+export function migrateSettlementHouseholds(state) {
+  if (!state || !Array.isArray(state.residences)) return 0;
+  let migrated = 0;
+  for (const residence of state.residences) {
+    if (!isHubResidence(residence)) continue;
+    ensureSettlementHouseholds(state, residence);
+    migrated += 1;
+  }
+  return migrated;
+}
+
+function getLocalEarliestUpcomingMaleSuccessor(state, residence, memberIds = new Set()) {
+  const residences = state?.residences ?? [];
+  const residenceNameById = new Map(residences.map((entry) => [entry.id, entry.name]));
+  const headIds = new Set(residences.flatMap((entry) => entry.headPersonIds ?? []));
+  const boys = (state?.people ?? [])
+    .filter(
+      (p) =>
+        p &&
+        p.alive &&
+        p.sex === "M" &&
+        p.age < SETTLEMENT_WORK_AGE &&
+        p.role !== "head" &&
+        !p.headOfResidenceId &&
+        !p.headOfHouseholdId &&
+        !p.spouseId &&
+        !headIds.has(p.id)
+    )
+    .map((p) => ({
+      id: p.id,
+      name: `${p.givenName} ${p.surname}`,
+      age: p.age,
+      yearsUntilReady: Math.max(1, SETTLEMENT_WORK_AGE - p.age),
+      residenceId: p.residenceId ?? null,
+      residenceName: residenceNameById.get(p.residenceId) ?? "Unknown",
+      localScore: memberIds.has(p.id) ? 0 : p.residenceId === residence?.id ? 1 : 2
+    }))
+    .sort(
+      (a, b) =>
+        a.yearsUntilReady - b.yearsUntilReady ||
+        a.localScore - b.localScore ||
+        String(a.id).localeCompare(String(b.id))
+    );
+  return boys[0] ?? null;
+}
+
+function hasAnyEligibleMaleFounder(state) {
+  const headIds = new Set((state?.residences ?? []).flatMap((entry) => entry.headPersonIds ?? []));
+  return (state?.people ?? []).some(
+    (p) =>
+      p &&
+      p.alive &&
+      p.sex === "M" &&
+      p.age >= SETTLEMENT_WORK_AGE &&
+      !p.headOfResidenceId &&
+      !p.headOfHouseholdId &&
+      !p.spouseId &&
+      !headIds.has(p.id)
+  );
+}
+
+export function getUrbanHouseholdStatus(state, residence, household, options = {}) {
+  const allPeople = state?.people ?? [];
+  const peopleById = new Map(allPeople.map((p) => [p.id, p]));
+  const memberIdsSet = options.memberIds
+    ? new Set(options.memberIds)
+    : new Set(getHouseholdLivingMembers(allPeople, residence.id, household).map((p) => p.id));
+  const members = [...memberIdsSet].map((id) => peopleById.get(id)).filter((p) => p && p.alive);
+
+  const heads = (household.headPersonIds ?? [])
+    .map((id) => peopleById.get(id))
+    .filter((p) => p && p.alive && p.residenceId === residence.id);
+  const father = heads.find((p) => p.sex === "M") ?? null;
+  const livingMother = heads.find((p) => p.sex === "F") ?? null;
+  const mother =
+    livingMother &&
+    livingMother.age >= SETTLEMENT_MOTHER_MIN_AGE &&
+    livingMother.age <= SETTLEMENT_MOTHER_MAX_AGE
+      ? livingMother
+      : null;
+
+  const hasHistory =
+    (Array.isArray(household.pastHeadCouples) && household.pastHeadCouples.length > 0) ||
+    (household.headPersonIds?.length ?? 0) >= 2;
+  const capacity = residence.capacity ?? (getResidenceTier(residence) === "hiri" ? HIRI_CAPACITY : HERRI_CAPACITY);
+  const resPop = allPeople.filter((p) => p && p.alive && p.residenceId === residence.id).length;
+  const hasHousingRoom = resPop < capacity;
+
+  let status = "vacant";
+  let canHaveBirths = false;
+  let needsSpouse = false;
+  let inheritable = false;
+  let blocker = null;
+  let earliestSuccessor = null;
+
+  if (members.length === 0) {
+    status = "vacant";
+    inheritable = hasHistory;
+    blocker = hasHistory
+      ? "Vacant household awaiting an inheriting couple."
+      : "No living residents.";
+  } else if (father && mother) {
+    status = "active_couple";
+    if (hasHousingRoom) {
+      canHaveBirths = true;
+    } else {
+      blocker = `Housing full (${resPop}/${capacity}) — births paused until space opens.`;
+    }
+  } else if (!hasHistory && heads.length === 1 && !heads[0].spouseId) {
+    status = "awaiting_spouse";
+    needsSpouse = true;
+    const singleHead = heads[0];
+    if (singleHead.sex === "M" && singleHead.age >= SETTLEMENT_WORK_AGE) {
+      blocker = hasHousingRoom
+        ? "Awaiting legal marriage partner to form a birth-capable couple."
+        : `Housing full (${resPop}/${capacity}) — no room for incoming spouse.`;
+    } else {
+      blocker = "Awaiting an eligible unmarried male founder and spouse.";
+    }
+  } else {
+    status = "needs_succession";
+    inheritable = true;
+    if (!father && !livingMother) {
+      blocker = "No active parent couple — needs succession.";
+    } else if (!father) {
+      blocker = "No active father — needs succession.";
+    } else if (!livingMother) {
+      blocker = "No active mother — needs succession.";
+    } else {
+      blocker = "Parents past childbearing age — ready for next generation.";
+    }
+    if (!hasHousingRoom) {
+      blocker += ` Housing full (${resPop}/${capacity}).`;
+    }
+  }
+
+  if ((inheritable || needsSpouse) && !hasAnyEligibleMaleFounder(state)) {
+    earliestSuccessor = getLocalEarliestUpcomingMaleSuccessor(state, residence, memberIdsSet);
+    if (earliestSuccessor) {
+      blocker = `${blocker} Earliest eligible heir: ${earliestSuccessor.name} in ${earliestSuccessor.yearsUntilReady}y.`;
+    } else {
+      blocker = `${blocker} No maturing male heir in family.`;
+    }
+  }
+
+  return {
+    id: household.id,
+    name: household.name,
+    foundedYear: household.foundedYear ?? residence.foundedYear ?? 1100,
+    generation: household.generation ?? 1,
+    originMarriageScenarioId: household.originMarriageScenarioId ?? null,
+    status,
+    father,
+    mother,
+    livingMother,
+    heads,
+    headPersonIds: [...(household.headPersonIds ?? [])],
+    members,
+    canHaveBirths,
+    needsSpouse,
+    inheritable,
+    blocker,
+    earliestSuccessor,
+    pastHeadCouples: Array.isArray(household.pastHeadCouples) ? [...household.pastHeadCouples] : []
+  };
+}
+
+export function getSettlementHouseholdsSummary(state, residence) {
+  const tier = getResidenceTier(residence);
+  if (!residence || (tier !== "herri" && tier !== "hiri")) {
+    return {
+      householdCap: 1,
+      householdsUsed: 0,
+      households: [],
+      activeCouplesCount: 0,
+      awaitingSpouseCount: 0,
+      needsSuccessionCount: 0
+    };
+  }
+  const householdCap = getSettlementHouseholdCap(residence);
+  const reconciled = reconcileHouseholdsData(state, residence, { mutate: false });
+  const households = reconciled.map((hh) =>
+    getUrbanHouseholdStatus(state, residence, hh, { memberIds: hh._memberIds })
+  );
+  const activeHouseholds = households.filter((hh) => hh.status !== "vacant");
+  return {
+    householdCap,
+    householdsUsed: Math.min(householdCap, activeHouseholds.length),
+    households,
+    activeCouplesCount: households.filter((hh) => hh.status === "active_couple").length,
+    awaitingSpouseCount: households.filter((hh) => hh.status === "awaiting_spouse").length,
+    needsSuccessionCount: households.filter((hh) => hh.status === "needs_succession").length
+  };
+}
+
 export function getHerriSummary(state, herri, options = {}) {
   if (!herri || getResidenceTier(herri) !== "herri") return null;
   const radiusKm = herri.influenceRadiusKm ?? HERRI_RADIUS_KM;
   const settlement = getSettlementOverview(state, herri.id, { ...options, resolveMember: false });
   const unifiedEtxeak = settlement ? [...settlement.memberEtxeak] : [];
+  const hhSummary = getSettlementHouseholdsSummary(state, herri);
+  const residents = (state?.people ?? []).filter(
+    (person) => person && person.alive && person.residenceId === herri.id
+  );
   return {
     herri,
     radiusKm,
     householdCap: herri.householdCap ?? HERRI_HOUSEHOLD_CAP,
+    householdsUsed: hhSummary.householdsUsed,
+    households: hhSummary.households,
+    activeCouplesCount: hhSummary.activeCouplesCount,
+    awaitingSpouseCount: hhSummary.awaitingSpouseCount,
+    needsSuccessionCount: hhSummary.needsSuccessionCount,
+    population: residents.length,
+    capacity: herri.capacity ?? HERRI_CAPACITY,
+    clerks: residents.filter((person) => person.occupation === "Clerk").length,
     unifiedEtxeak,
+    memberEtxeak: unifiedEtxeak,
     worksites: settlement ? [...settlement.worksites] : [],
     projects: settlement ? [...settlement.projects] : []
   };
@@ -518,15 +957,17 @@ export function getHiriSummary(state, hiri, options = {}) {
   const reachablePorts = (state?.assets ?? []).filter(
     (asset) => asset.type === "port" && haversineDistanceKm(hiri.coords, asset.coords) <= radiusKm
   );
-  const estimatedHouseholds = residents.length === 0
-    ? 0
-    : Math.min(hiri.householdCap ?? HIRI_HOUSEHOLD_CAP, Math.max(1, Math.ceil(residents.length / 4)));
+  const hhSummary = getSettlementHouseholdsSummary(state, hiri);
 
   return {
     hiri,
     radiusKm,
     householdCap: hiri.householdCap ?? HIRI_HOUSEHOLD_CAP,
-    householdsUsed: estimatedHouseholds,
+    householdsUsed: hhSummary.householdsUsed,
+    households: hhSummary.households,
+    activeCouplesCount: hhSummary.activeCouplesCount,
+    awaitingSpouseCount: hhSummary.awaitingSpouseCount,
+    needsSuccessionCount: hhSummary.needsSuccessionCount,
     capacity: hiri.capacity ?? HIRI_CAPACITY,
     population: residents.length,
     clerks,
@@ -586,6 +1027,9 @@ export function relocateAdultToHiri(state, personId, hiriId) {
   if (person.headOfResidenceId && person.headOfResidenceId !== hiriId) {
     return { ok: false, message: "Etxe heads cannot abandon their ancestral seat for a Hiri." };
   }
+  if (person.headOfHouseholdId && person.residenceId !== hiriId) {
+    return { ok: false, message: "Married household heads cannot abandon their urban household." };
+  }
   const currentPop = (state?.people ?? []).filter(
     (entry) => entry.alive && entry.residenceId === hiri.id
   ).length;
@@ -594,9 +1038,16 @@ export function relocateAdultToHiri(state, personId, hiriId) {
     return { ok: false, message: `${hiri.name} has reached its urban housing cap (${capacity}).` };
   }
   if (person.residenceId === hiri.id) {
+    ensureSettlementHouseholds(state, hiri);
     return { ok: true, message: `${person.givenName} already lives in ${hiri.name}.` };
   }
+  const origin = (state?.residences ?? []).find((entry) => entry.id === person.residenceId);
   person.residenceId = hiri.id;
+  person.householdId = null;
+  if (origin && isHubResidence(origin)) {
+    ensureSettlementHouseholds(state, origin);
+  }
+  ensureSettlementHouseholds(state, hiri);
   return {
     ok: true,
     message: `${person.givenName} ${person.surname} moved into ${hiri.name}.`
@@ -625,7 +1076,7 @@ export function autoMigrateSurplusAdultsToHiri(
     const candidates = (state.people ?? [])
       .filter((person) => {
         if (!person.alive || person.age < workAge) return false;
-        if (person.role === "head" || person.headOfResidenceId) return false;
+        if (person.role === "head" || person.headOfResidenceId || person.headOfHouseholdId) return false;
         const origin = residenceById.get(person.residenceId);
         if (!origin || origin.opened === false || getResidenceTier(origin) === "hiri") return false;
         if (person.occupation !== "Auto" && (person.unemployedSeasons ?? 0) < 2) return false;
@@ -644,13 +1095,22 @@ export function autoMigrateSurplusAdultsToHiri(
 
     if (candidates.length === 0) continue;
     const chosen = candidates[0];
-    const originName = residenceById.get(chosen.residenceId)?.name ?? "etxe";
+    const origin = residenceById.get(chosen.residenceId);
+    const originName = origin?.name ?? "etxe";
     chosen.residenceId = hiri.id;
+    chosen.householdId = null;
     chosen.unemployedSeasons = 0;
-    const text = `${chosen.givenName} ${chosen.surname} migrated from ${originName} to ${hiri.name} for urban work.`;
+    if (origin && isHubResidence(origin)) {
+      ensureSettlementHouseholds(state, origin);
+    }
+    ensureSettlementHouseholds(state, hiri);
+    const hh = (hiri.households ?? []).find((entry) => entry.id === chosen.householdId);
+    const text = hh
+      ? `${chosen.givenName} ${chosen.surname} migrated from ${originName} to ${hiri.name} (${hh.name}).`
+      : `${chosen.givenName} ${chosen.surname} migrated from ${originName} to ${hiri.name} for urban work.`;
     messages.push(text);
     onMoved?.(chosen, hiri, text);
-    moved.push({ personId: chosen.id, toHiriId: hiri.id });
+    moved.push({ personId: chosen.id, toHiriId: hiri.id, householdId: chosen.householdId });
   }
 
   return moved;

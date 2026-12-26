@@ -2,6 +2,18 @@ import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
 import { getResidenceTier, setResidenceCenterOverride, toggleHiriPolicy } from "./settlements.js";
+import {
+  addSettlementGoal,
+  addSettlementPriority,
+  extendSettlementPriority,
+  removeSettlementGoal,
+  removeSettlementPriority,
+  reorderSettlementGoal,
+  setSettlementDelegation,
+  toggleSettlementGoalPaused,
+  updateSettlementClerkPolicy,
+  updateSettlementGoal
+} from "./clerk.js";
 import { buildShip, continueAfterVictory, launchExpedition } from "./maritime.js";
 import { sendGiftToFamily } from "./renown.js";
 import { mobilizeMilitia, requestNeighborDefenseAid } from "./invasions.js";
@@ -17,11 +29,13 @@ import {
 } from "./proposals.js";
 import {
   establishEtxeWithMarriage,
+  establishUrbanHouseholdMarriage,
   getEligibleEtxeFounders,
   getEligibleEtxeHeirs,
   getMarriageCandidate,
   getMarriageOptions,
   inheritEtxeWithMarriage,
+  inheritUrbanHouseholdWithMarriage,
   isEligibleFoundingSpouse,
   isEtxeInheritable,
   validateEtxeFounder
@@ -1304,6 +1318,119 @@ const residenceHandlers = {
     } else if (openResidencePanelId) {
       openResidencePanel(state, openResidencePanelId, residenceHandlers);
     }
+  },
+  onToggleClerkDelegation(residenceId, enabled) {
+    if (!state) return;
+    const result = setSettlementDelegation(state, residenceId, enabled);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onUpdateClerkPolicy(residenceId, patch) {
+    if (!state) return;
+    const result = updateSettlementClerkPolicy(state, residenceId, patch);
+    showToast(result.message);
+    if (result.ok) {
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onAddClerkPriority(residenceId, kind) {
+    if (!state) return;
+    const result = addSettlementPriority(state, residenceId, kind);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onExtendClerkPriority(residenceId, priorityId) {
+    if (!state) return;
+    const result = extendSettlementPriority(state, residenceId, priorityId, 1);
+    showToast(result.message);
+    if (result.ok) {
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onRemoveClerkPriority(residenceId, priorityId) {
+    if (!state) return;
+    const result = removeSettlementPriority(state, residenceId, priorityId);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onAddClerkGoal(residenceId, goalInput) {
+    if (!state) return;
+    const result = addSettlementGoal(state, residenceId, goalInput);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onReorderClerkGoal(residenceId, goalId, delta) {
+    if (!state) return;
+    const result = reorderSettlementGoal(state, residenceId, goalId, delta);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onToggleClerkGoalPaused(residenceId, goalId) {
+    if (!state) return;
+    const result = toggleSettlementGoalPaused(state, residenceId, goalId);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onUpdateClerkGoal(residenceId, goalId, patch) {
+    if (!state) return;
+    const result = updateSettlementGoal(state, residenceId, goalId, patch);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onRemoveClerkGoal(residenceId, goalId) {
+    if (!state) return;
+    const result = removeSettlementGoal(state, residenceId, goalId);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    }
+  },
+  onOpenUrbanMarriage(residenceId, householdId) {
+    openCoupleSelectionFlow(residenceId, { mode: "urban_marriage", householdId });
+  },
+  onOpenUrbanInheritance(residenceId, householdId) {
+    openCoupleSelectionFlow(residenceId, { mode: "urban_inherit", householdId });
   }
 };
 
@@ -1391,11 +1518,12 @@ const resourceHandlers = {
   }
 };
 
-function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection = false } = {}) {
+function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection = false, householdId = null } = {}) {
   if (!state) return;
   const residence = state.residences.find((entry) => entry.id === residenceId);
-  const isInherit = mode === "inherit";
-  if (!residence || (isInherit ? !isEtxeInheritable(state, residence) : residence.opened)) return;
+  const isInherit = mode === "inherit" || mode === "urban_inherit";
+  const isUrban = mode === "urban_marriage" || mode === "urban_inherit";
+  if (!residence || (!isUrban && (isInherit ? !isEtxeInheritable(state, residence) : residence.opened))) return;
 
   openResidencePanelId = null;
   openPersonPanelId = null;
@@ -1411,11 +1539,21 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
   if (!eligible.length) {
     clearExternalFamilyMode();
     openResidencePanel(state, residenceId, residenceHandlers, {
-      inheritanceFlow: isInherit,
+      inheritanceFlow: isInherit && !isUrban,
+      urbanFlow: isUrban ? mode : null,
+      householdId: householdId ?? null,
       partnerScenarios: []
     });
     return;
   }
+
+  const targetHh = isUrban && householdId
+    ? (residence.households ?? []).find((hh) => hh.id === householdId) ?? null
+    : null;
+  const preferredSingleHeadId =
+    mode === "urban_marriage" && targetHh?.headPersonIds?.[0]
+      ? targetHh.headPersonIds[0]
+      : null;
 
   const prev =
     preserveSelection &&
@@ -1423,7 +1561,11 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
     pendingEtxeOpening?.mode === mode
       ? pendingEtxeOpening
       : null;
-  const manId = prev && eligible.some((person) => person.id === prev.manId) ? prev.manId : eligible[0].id;
+  const manId = prev && eligible.some((person) => person.id === prev.manId)
+    ? prev.manId
+    : preferredSingleHeadId && eligible.some((person) => person.id === preferredSingleHeadId)
+      ? preferredSingleHeadId
+      : eligible[0].id;
   const partnerFamilies = getPartnerFamilies();
   const partnerId =
     prev && prev.partnerId && partnerFamilies.some((partner) => partner.id === prev.partnerId && partner.id !== state.scenarioId)
@@ -1433,6 +1575,7 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
   pendingEtxeOpening = {
     mode,
     residenceId,
+    householdId: householdId ?? prev?.householdId ?? null,
     manId,
     partnerId,
     paymentResource: prev?.paymentResource ?? null
@@ -1471,6 +1614,7 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
         },
         {
           mode,
+          householdId: pendingEtxeOpening.householdId,
           paymentResource: pendingEtxeOpening.paymentResource,
           partnerScenarios: partnerFamilies
         }
@@ -1482,7 +1626,9 @@ function openCoupleSelectionFlow(residenceId, { mode = "open", preserveSelection
   }
 
   openResidencePanel(state, residenceId, residenceHandlers, {
-    inheritanceFlow: isInherit,
+    inheritanceFlow: isInherit && !isUrban,
+    urbanFlow: isUrban ? mode : null,
+    householdId: pendingEtxeOpening.householdId,
     selectedManId: pendingEtxeOpening.manId,
     partnerScenarios: partnerFamilies
   });
@@ -1549,6 +1695,7 @@ function handleSelectMarriagePartner(scenarioId) {
     },
     {
       mode: pendingEtxeOpening.mode ?? "open",
+      householdId: pendingEtxeOpening.householdId ?? null,
       partnerScenarios: partnerFamilies
     }
   );
@@ -1561,6 +1708,7 @@ function handleBackToWives() {
   pendingEtxeOpening.paymentResource = null;
   openCoupleSelectionFlow(pendingEtxeOpening.residenceId, {
     mode: pendingEtxeOpening.mode ?? "open",
+    householdId: pendingEtxeOpening.householdId ?? null,
     preserveSelection: true
   });
 }
@@ -1576,10 +1724,16 @@ function handleConfirmMarriage(
   const partner = getPartnerFamily(state, scenarioId, STARTING_SCENARIOS);
   if (!partner || partner.id === state.scenarioId) return;
 
-  const isInherit = pendingEtxeOpening?.mode === "inherit";
-  const result = isInherit
-    ? inheritEtxeWithMarriage(state, residenceId, manId, partner, paymentResource)
-    : establishEtxeWithMarriage(state, residenceId, manId, partner, paymentResource);
+  const mode = pendingEtxeOpening?.mode ?? "open";
+  const hhId = pendingEtxeOpening?.householdId ?? null;
+  const result =
+    mode === "urban_inherit"
+      ? inheritUrbanHouseholdWithMarriage(state, residenceId, hhId, manId, partner, paymentResource)
+      : mode === "urban_marriage"
+        ? establishUrbanHouseholdMarriage(state, residenceId, hhId, manId, partner, paymentResource)
+        : mode === "inherit"
+          ? inheritEtxeWithMarriage(state, residenceId, manId, partner, paymentResource)
+          : establishEtxeWithMarriage(state, residenceId, manId, partner, paymentResource);
   showToast(result.message);
   if (!result.ok) return;
 

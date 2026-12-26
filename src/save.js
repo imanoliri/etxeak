@@ -6,6 +6,8 @@ import { ensureHeraldryState, isLegacyV1Heraldry, isValidHeraldry } from "./hera
 import { ensureMaritimeState } from "./maritime.js";
 import { ensureRenownState } from "./renown.js";
 import { ensureInvasionState } from "./invasions.js";
+import { migrateSettlementHouseholds } from "./settlements.js";
+import { ensureAllClerkConfigs } from "./clerk.js";
 
 export const SAVE_FORMAT = "etxeak-save";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -31,10 +33,13 @@ export function exportSavePayload(state, meta = {}) {
   ensureChronicleState(snapshot);
   ensureProposalState(snapshot);
   ensureHeraldryState(snapshot);
+  migrateSettlementHouseholds(snapshot);
+  ensureAllClerkConfigs(snapshot);
   if (Array.isArray(snapshot.neighbors)) {
     snapshot.neighbors.forEach((neighbor) => {
       ensureChronicleState(neighbor);
       ensureHeraldryState(neighbor);
+      migrateSettlementHouseholds(neighbor);
     });
   }
 
@@ -66,6 +71,9 @@ function prepareSaveStateForSerialize(state) {
     !state.chronicle ||
     !state.proposals ||
     !(state.residences ?? []).every((r) => r?.heraldry) ||
+    (state.residences ?? []).some(
+      (r) => (r?.tier === "herri" || r?.tier === "hiri") && !Array.isArray(r.households)
+    ) ||
     (Array.isArray(state.neighbors) &&
       state.neighbors.some((n) => !n?.chronicle || !(n?.residences ?? []).every((r) => r?.heraldry)));
 
@@ -195,6 +203,38 @@ function validateFamilyState(state, label = "save") {
     ) {
       return `${label} contains an invalid managing center override on ${residence.name ?? residence.id}.`;
     }
+    if (residence.households !== undefined) {
+      if (!Array.isArray(residence.households)) {
+        return `${label} contains an invalid households list on ${residence.name ?? residence.id}.`;
+      }
+      for (const hh of residence.households) {
+        if (!isPlainObject(hh) || typeof hh.id !== "string" || !hh.id || typeof hh.name !== "string") {
+          return `${label} contains an invalid household record on ${residence.name ?? residence.id}.`;
+        }
+        if (hh.headPersonIds !== undefined && !Array.isArray(hh.headPersonIds)) {
+          return `${label} contains invalid headPersonIds on household ${hh.id}.`;
+        }
+        if (hh.pastHeadCouples !== undefined && !Array.isArray(hh.pastHeadCouples)) {
+          return `${label} contains invalid pastHeadCouples on household ${hh.id}.`;
+        }
+      }
+    }
+    if (residence.clerk !== undefined && residence.clerk !== null) {
+      if (!isPlainObject(residence.clerk)) {
+        return `${label} contains an invalid clerk config on ${residence.name ?? residence.id}.`;
+      }
+      if (residence.clerk.enabled !== undefined && typeof residence.clerk.enabled !== "boolean") {
+        return `${label} contains an invalid clerk enabled flag on ${residence.name ?? residence.id}.`;
+      }
+      if (residence.clerk.policy !== undefined && !isPlainObject(residence.clerk.policy)) {
+        return `${label} contains an invalid clerk policy on ${residence.name ?? residence.id}.`;
+      }
+      for (const arrKey of ["priorities", "goals", "marriageHistory"]) {
+        if (residence.clerk[arrKey] !== undefined && !Array.isArray(residence.clerk[arrKey])) {
+          return `${label} contains an invalid clerk ${arrKey} list on ${residence.name ?? residence.id}.`;
+        }
+      }
+    }
     residenceIds.add(residence.id);
   }
   if (!Array.isArray(state.people)) {
@@ -221,6 +261,20 @@ function validateFamilyState(state, label = "save") {
       (!Number.isInteger(person.unemployedSeasons) || person.unemployedSeasons < 0)
     ) {
       return `${label} contains an invalid unemployedSeasons counter for ${person.givenName}.`;
+    }
+    if (
+      person.householdId !== undefined &&
+      person.householdId !== null &&
+      typeof person.householdId !== "string"
+    ) {
+      return `${label} contains an invalid householdId for ${person.givenName}.`;
+    }
+    if (
+      person.headOfHouseholdId !== undefined &&
+      person.headOfHouseholdId !== null &&
+      typeof person.headOfHouseholdId !== "string"
+    ) {
+      return `${label} contains an invalid headOfHouseholdId for ${person.givenName}.`;
     }
   }
   if (!Array.isArray(state.assets)) {
@@ -374,6 +428,8 @@ export function parseAndValidateSave(rawInput) {
   ensureChronicleState(cloned);
   ensureProposalState(cloned);
   ensureHeraldryState(cloned);
+  migrateSettlementHouseholds(cloned);
+  ensureAllClerkConfigs(cloned);
   (cloned.people ?? []).forEach((person) => {
     person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
   });
@@ -393,6 +449,7 @@ export function parseAndValidateSave(rawInput) {
       ensureToolState(neighbor);
       ensureChronicleState(neighbor);
       ensureHeraldryState(neighbor);
+      migrateSettlementHouseholds(neighbor);
       (neighbor.people ?? []).forEach((person) => {
         person.unemployedSeasons = Math.max(0, Math.trunc(person.unemployedSeasons ?? 0));
       });

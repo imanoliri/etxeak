@@ -23,6 +23,12 @@ import { ensureLivestockState, removeLivestock } from "./livestock.js";
 import { getPersonSurnames, pickMarriageGivenName, pickMarriageSurname } from "./names.js";
 import { recordChronicleEvent, recordOccupationSpell } from "./chronicles.js";
 import { createFoundingHeraldry, deriveChildHeraldry, fnv1a32 } from "./heraldry.js";
+import {
+  ensureSettlementHouseholds,
+  getResidenceTier,
+  getSettlementHouseholdCap,
+  getUrbanHouseholdStatus
+} from "./settlements.js";
 
 export const BASE_BRIDE_VALUE = 10;
 export const MIN_BRIDE_VALUE = 3;
@@ -39,6 +45,9 @@ export function validateEtxeFounder(person) {
   }
   if (person.headOfResidenceId) {
     return { ok: false, message: "An existing etxe head cannot found another etxe." };
+  }
+  if (person.headOfHouseholdId) {
+    return { ok: false, message: "An existing household head cannot found or inherit another household." };
   }
   if (person.spouseId) {
     return { ok: false, message: "A married person cannot found a new etxe through marriage." };
@@ -67,6 +76,19 @@ export function getEtxeParentCoupleStatus(state, residenceOrId) {
     return {
       opened: false,
       active: false,
+      inheritable: false,
+      reason: null,
+      shortReason: null,
+      father: null,
+      mother: null
+    };
+  }
+
+  const tier = getResidenceTier(residence);
+  if (tier === "herri" || tier === "hiri") {
+    return {
+      opened: true,
+      active: true,
       inheritable: false,
       reason: null,
       shortReason: null,
@@ -175,6 +197,7 @@ export function getUpcomingMaleHeirs(state, residenceOrId = null) {
         person.age < WORK_AGE &&
         person.role !== "head" &&
         !person.headOfResidenceId &&
+        !person.headOfHouseholdId &&
         !person.spouseId &&
         !headIds.has(person.id)
     )
@@ -937,6 +960,305 @@ export function inheritEtxeWithMarriage(
     quote,
     relocations: relocationPlan.moves
   };
+}
+
+export function establishUrbanHouseholdMarriage(
+  state,
+  residenceId,
+  householdId,
+  manId,
+  partnerScenario,
+  paymentResource,
+  options = {}
+) {
+  const residence = (state?.residences ?? []).find((entry) => entry.id === residenceId);
+  const tier = getResidenceTier(residence);
+  if (!residence || residence.opened === false || (tier !== "herri" && tier !== "hiri")) {
+    return { ok: false, message: "Choose an opened Herri or Hiri for an urban household marriage." };
+  }
+
+  const man = getLivingPeople(state).find((person) => person.id === manId);
+  const founderCheck = validateEtxeFounder(man);
+  if (!founderCheck.ok) {
+    return { ok: false, message: founderCheck.message };
+  }
+
+  if (!partnerScenario || partnerScenario.id === state.scenarioId) {
+    return { ok: false, message: "Choose another family for the marriage." };
+  }
+
+  const bride = options.spouseCandidate ?? getMarriageCandidate(state, partnerScenario);
+  if (!isEligibleFoundingSpouse(bride)) {
+    return { ok: false, message: "The spouse for a household marriage must be an eligible woman." };
+  }
+
+  ensureSettlementHouseholds(state, residence);
+  residence.households ??= [];
+  const cap = getSettlementHouseholdCap(residence);
+  let household = householdId
+    ? residence.households.find((hh) => hh.id === householdId) ?? null
+    : null;
+  if (householdId && !household) {
+    return { ok: false, message: "Target household was not found in this settlement." };
+  }
+  if (household && (household.headPersonIds?.length ?? 0) >= 2) {
+    return { ok: false, message: `${household.name} already has a couple. Use inheritance if succession is needed.` };
+  }
+  if (!household) {
+    const activeCount = residence.households.filter((hh) => {
+      const st = getUrbanHouseholdStatus(state, residence, hh);
+      return st.status !== "vacant";
+    }).length;
+    if (activeCount >= cap) {
+      return { ok: false, message: `${residence.name} has reached its household cap (${cap}).` };
+    }
+  }
+
+  const slotsNeeded = man.residenceId === residence.id ? 1 : 2;
+  const currentPop = getResidencePopulation(state, residence.id);
+  const resCap = getResidenceCapacity(residence);
+  if (currentPop + slotsNeeded > resCap) {
+    return {
+      ok: false,
+      message: `No room in ${residence.name} (${currentPop}/${resCap}) for ${slotsNeeded === 2 ? "the couple" : "the incoming spouse"}.`
+    };
+  }
+
+  const quote = getBridePaymentQuote(state, partnerScenario.id, paymentResource);
+  if (!quote.ok) return quote;
+  if (!quote.affordable) {
+    return {
+      ok: false,
+      message: `Need ${quote.amount} ${getResourceLabel(paymentResource).toLowerCase()} to meet the required value of ${quote.requiredValue}.`
+    };
+  }
+
+  if (paymentResource === "livestock") {
+    const removed = removeLivestock(state, quote.amount);
+    if (removed.length !== quote.amount) {
+      return { ok: false, message: "Not enough livestock to make the marriage payment." };
+    }
+  } else {
+    state.stores[paymentResource] -= quote.amount;
+  }
+
+  const originResidence =
+    man.residenceId && man.residenceId !== residence.id
+      ? (state.residences ?? []).find((entry) => entry.id === man.residenceId)
+      : null;
+
+  if (!household) {
+    const used = new Set(residence.households.map((hh) => hh.id));
+    let seq = residence.households.length + 1;
+    while (used.has(`hh-${residence.id}-${seq}`)) seq += 1;
+    household = {
+      id: `hh-${residence.id}-${seq}`,
+      name: `${man.surname} ${bride.surname}`,
+      foundedYear: state.date.year,
+      headPersonIds: [],
+      pastHeadCouples: [],
+      generation: 1,
+      originMarriageScenarioId: partnerScenario.id
+    };
+    residence.households.push(household);
+  }
+
+  man.residenceId = residence.id;
+  man.householdId = household.id;
+  man.headOfHouseholdId = household.id;
+
+  const woman = {
+    id: "p" + state.counters.person++,
+    givenName: bride.givenName,
+    surname: bride.surname,
+    surnames: getPersonSurnames(bride),
+    sex: "F",
+    age: bride.age,
+    bornYear: Math.max(1000, state.date.year - bride.age),
+    role: "family",
+    occupation: "Auto",
+    lastNonBuilderOccupation: "Auto",
+    alive: true,
+    residenceId: residence.id,
+    householdId: household.id,
+    headOfHouseholdId: household.id,
+    spouseId: man.id,
+    originScenarioId: partnerScenario.id
+  };
+  man.spouseId = woman.id;
+  state.people.push(woman);
+  recordOccupationSpell(state, woman, "Auto");
+
+  household.name = `${man.surname} ${woman.surname}`;
+  household.headPersonIds = [man.id, woman.id];
+  household.originMarriageScenarioId = partnerScenario.id;
+  household.foundedYear = household.foundedYear ?? state.date.year;
+  household.generation = household.generation ?? 1;
+
+  if (originResidence && (getResidenceTier(originResidence) === "herri" || getResidenceTier(originResidence) === "hiri")) {
+    ensureSettlementHouseholds(state, originResidence);
+  }
+  ensureSettlementHouseholds(state, residence);
+
+  const overpayText =
+    quote.overpayValue > 0
+      ? ` ${quote.paidValue} value was paid because the exact value could not be matched.`
+      : "";
+  const message =
+    `${household.name} formed in ${residence.name} with ${man.givenName} ${man.surname} and ${woman.givenName} ${woman.surname}. ` +
+    `Paid ${quote.amount} ${getResourceLabel(paymentResource).toLowerCase()} for a required marriage value of ${quote.requiredValue}.${overpayText}`;
+
+  state.history.push({ year: state.date.year, season: state.date.seasonIndex, text: message });
+  recordChronicleEvent(state, {
+    category: "marriage",
+    residenceId: residence.id,
+    personIds: [man.id, woman.id],
+    text: message
+  });
+  syncWorkersAfterStructureChange(state);
+
+  return { ok: true, message, residence, household, man, woman, quote };
+}
+
+export function inheritUrbanHouseholdWithMarriage(
+  state,
+  residenceId,
+  householdId,
+  manId,
+  partnerScenario,
+  paymentResource,
+  options = {}
+) {
+  const residence = (state?.residences ?? []).find((entry) => entry.id === residenceId);
+  const tier = getResidenceTier(residence);
+  if (!residence || residence.opened === false || (tier !== "herri" && tier !== "hiri")) {
+    return { ok: false, message: "Choose an opened Herri or Hiri for urban household succession." };
+  }
+
+  ensureSettlementHouseholds(state, residence);
+  const household = (residence.households ?? []).find((hh) => hh.id === householdId);
+  if (!household) {
+    return { ok: false, message: "Household not found in this settlement." };
+  }
+  const hhStatus = getUrbanHouseholdStatus(state, residence, household);
+  if (hhStatus.status !== "needs_succession" && hhStatus.status !== "vacant") {
+    return { ok: false, message: `${household.name} already has an active parent couple.` };
+  }
+
+  const man = getLivingPeople(state).find((person) => person.id === manId);
+  const founderCheck = validateEtxeFounder(man);
+  if (!founderCheck.ok) {
+    return { ok: false, message: founderCheck.message };
+  }
+
+  if (!partnerScenario || partnerScenario.id === state.scenarioId) {
+    return { ok: false, message: "Choose another family for the marriage." };
+  }
+
+  const bride = options.spouseCandidate ?? getMarriageCandidate(state, partnerScenario);
+  if (!isEligibleFoundingSpouse(bride)) {
+    return { ok: false, message: "The spouse for inheriting a household must be an eligible woman." };
+  }
+
+  const slotsNeeded = man.residenceId === residence.id ? 1 : 2;
+  const currentPop = getResidencePopulation(state, residence.id);
+  const resCap = getResidenceCapacity(residence);
+  if (currentPop + slotsNeeded > resCap) {
+    return {
+      ok: false,
+      message: `No room in ${residence.name} (${currentPop}/${resCap}) for ${household.name}'s succession.`
+    };
+  }
+
+  const quote = getBridePaymentQuote(state, partnerScenario.id, paymentResource);
+  if (!quote.ok) return quote;
+  if (!quote.affordable) {
+    return {
+      ok: false,
+      message: `Need ${quote.amount} ${getResourceLabel(paymentResource).toLowerCase()} to meet the required value of ${quote.requiredValue}.`
+    };
+  }
+
+  if (paymentResource === "livestock") {
+    const removed = removeLivestock(state, quote.amount);
+    if (removed.length !== quote.amount) {
+      return { ok: false, message: "Not enough livestock to make the marriage payment." };
+    }
+  } else {
+    state.stores[paymentResource] -= quote.amount;
+  }
+
+  const originResidence =
+    man.residenceId && man.residenceId !== residence.id
+      ? (state.residences ?? []).find((entry) => entry.id === man.residenceId)
+      : null;
+
+  if (Array.isArray(household.headPersonIds) && household.headPersonIds.length > 0) {
+    household.pastHeadCouples ??= [];
+    household.pastHeadCouples.push({
+      headPersonIds: [...household.headPersonIds],
+      endedYear: state.date.year
+    });
+  }
+  for (const person of state.people ?? []) {
+    if (person.headOfHouseholdId === household.id) {
+      person.headOfHouseholdId = null;
+    }
+  }
+
+  man.residenceId = residence.id;
+  man.householdId = household.id;
+  man.headOfHouseholdId = household.id;
+
+  const woman = {
+    id: "p" + state.counters.person++,
+    givenName: bride.givenName,
+    surname: bride.surname,
+    surnames: getPersonSurnames(bride),
+    sex: "F",
+    age: bride.age,
+    bornYear: Math.max(1000, state.date.year - bride.age),
+    role: "family",
+    occupation: "Auto",
+    lastNonBuilderOccupation: "Auto",
+    alive: true,
+    residenceId: residence.id,
+    householdId: household.id,
+    headOfHouseholdId: household.id,
+    spouseId: man.id,
+    originScenarioId: partnerScenario.id
+  };
+  man.spouseId = woman.id;
+  state.people.push(woman);
+  recordOccupationSpell(state, woman, "Auto");
+
+  household.headPersonIds = [man.id, woman.id];
+  household.generation = (household.generation ?? 1) + 1;
+  household.inheritedYear = state.date.year;
+
+  if (originResidence && (getResidenceTier(originResidence) === "herri" || getResidenceTier(originResidence) === "hiri")) {
+    ensureSettlementHouseholds(state, originResidence);
+  }
+  ensureSettlementHouseholds(state, residence);
+
+  const overpayText =
+    quote.overpayValue > 0
+      ? ` ${quote.paidValue} value was paid because the exact value could not be matched.`
+      : "";
+  const message =
+    `${man.givenName} ${man.surname} inherited ${household.name} in ${residence.name} and married ${woman.givenName} ${woman.surname}. ` +
+    `Paid ${quote.amount} ${getResourceLabel(paymentResource).toLowerCase()} for a required marriage value of ${quote.requiredValue}.${overpayText}`;
+
+  state.history.push({ year: state.date.year, season: state.date.seasonIndex, text: message });
+  recordChronicleEvent(state, {
+    category: "marriage",
+    residenceId: residence.id,
+    personIds: [man.id, woman.id],
+    text: message
+  });
+  syncWorkersAfterStructureChange(state);
+
+  return { ok: true, message, residence, household, man, woman, quote };
 }
 
 export function getMarriagePaymentResources() {

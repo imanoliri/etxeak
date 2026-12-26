@@ -1066,10 +1066,11 @@ export function renderGameState(mapContext, state, handlers = {}) {
       managing && managing.centerId !== residenceId
         ? ` · Managed by ${managing.center.name}`
         : "";
+    const clerkBadge = residence.clerk?.enabled ? " · Clerk auto" : "";
     const tierLine = hiriSummary
-      ? `Hiri · ${hiriSummary.radiusKm} km dispatch · ${hiriSummary.householdsUsed}/${hiriSummary.householdCap} urban households`
+      ? `Hiri · ${hiriSummary.radiusKm} km dispatch · ${hiriSummary.householdsUsed}/${hiriSummary.householdCap} urban households${clerkBadge}`
       : herriSummary
-        ? `Herri · ${herriSummary.radiusKm} km unified labor (${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households)`
+        ? `Herri · ${herriSummary.radiusKm} km unified labor (${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} etxeak · ${herriSummary.householdsUsed} hub households)${clerkBadge}`
         : `${ETXE_WORK_RADIUS_KM} km work radius${managedSuffix}`;
 
     entries.push({

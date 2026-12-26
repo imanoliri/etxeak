@@ -301,6 +301,8 @@ export function demolishBuilding(state, targetKind, targetId) {
   if (!inspection.ok) return inspection;
 
   if (targetKind === "residence") {
+    const removedRes = (state.residences ?? []).find((entry) => entry.id === targetId);
+    const removedHouseholdIds = new Set((removedRes?.households ?? []).map((hh) => hh?.id).filter(Boolean));
     state.residences = (state.residences ?? []).filter((entry) => entry.id !== targetId);
     for (const residence of state.residences ?? []) {
       if (residence.managedByCenterId === targetId) {
@@ -310,6 +312,12 @@ export function demolishBuilding(state, targetKind, targetId) {
     for (const person of state.people ?? []) {
       if (person.headOfResidenceId === targetId) {
         person.headOfResidenceId = null;
+      }
+      if (person.headOfHouseholdId && removedHouseholdIds.has(person.headOfHouseholdId)) {
+        person.headOfHouseholdId = null;
+      }
+      if (person.householdId && removedHouseholdIds.has(person.householdId)) {
+        person.householdId = null;
       }
     }
   } else if (targetKind === "asset") {
