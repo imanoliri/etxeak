@@ -3,6 +3,7 @@ import {
   ETXE_WORK_RADIUS_KM,
   WORK_AGE,
   annualBirthChance,
+  buildSettlementWorkPlan,
   canAfford,
   getCurrentSeason,
   getLivingPeople,
@@ -22,10 +23,13 @@ import {
   getHerriSummary,
   getHiriPoliciesCatalog,
   getHiriSummary,
+  getResidenceManagingCenter,
   getResidenceTier,
+  getSettlementOverview,
   HERRI_RADIUS_KM,
   HIRI_RADIUS_KM
 } from "./settlements.js";
+import { isResidenceConnectedToCoords } from "./roads.js";
 import {
   EXPEDITION_ROUTES,
   SHIP_CLASSES,
@@ -832,6 +836,13 @@ export function openFamilyPanel(state, handlers, options = {}) {
       className: "etxe-roster-crest"
     });
     const armsLine = opened ? formatHeraldrySummary(residence.heraldry) : "Unblazoned until opened";
+    const managingInfo = opened
+      ? getResidenceManagingCenter(state, residence.id, { isRoadConnected: isResidenceConnectedToCoords })
+      : null;
+    const managedByLine =
+      managingInfo && managingInfo.centerId !== residence.id
+        ? `<span class="muted">Managed by <strong>${escapeSvgText(managingInfo.center.name)}</strong> (${managingInfo.tier}${managingInfo.isOverride ? " · manual override" : ""})</span>`
+        : "";
     selectedRosterHtml = `
       <div class="etxe-roster-card">
         <div class="etxe-roster-hero">
@@ -842,6 +853,7 @@ export function openFamilyPanel(state, handlers, options = {}) {
               <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
             </div>
             <span class="muted">Founded ${residence.foundedYear}${inheritable ? ` · ${inheritanceShortReason ?? "Needs heir"}` : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
+            ${managedByLine}
             ${armsLine ? `<span class="etxe-heraldry-summary">${escapeSvgText(armsLine)}</span>` : ""}
             ${selectedOutlook && opened ? `<span class="muted">${selectedOutlook.summary}</span>` : ""}
           </div>
@@ -1637,18 +1649,110 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
     className: "etxe-roster-crest"
   });
 
+  const managing = getResidenceManagingCenter(state, residence.id, {
+    isRoadConnected: isResidenceConnectedToCoords
+  });
+  const activeCenterId = managing?.centerId ?? residence.id;
+  const settlementOverview = getSettlementOverview(state, activeCenterId, {
+    isRoadConnected: isResidenceConnectedToCoords,
+    resolveMember: false
+  });
+  const workPlan = buildSettlementWorkPlan(state, activeCenterId);
+
+  const managingReasonText = (info) => {
+    if (!info) return "";
+    if (info.reason === "manual_override") return "manual override";
+    if (info.reason === "manual_override_independent") return "manual override · independent";
+    if (info.reason === "overlap_tiebreak") return "nearest center (overlap tie-break)";
+    if (info.reason === "within_radius") return `within ${info.tier} radius`;
+    if (info.reason === "isolated_etxe") return "isolated etxe";
+    return "settlement center";
+  };
+
+  const managingSectionHtml =
+    tier === "etxe" && managing
+      ? `<section class="panel-section">
+          <h3>Settlement management</h3>
+          <p class="muted">Managed by <strong>${escapeSvgText(managing.center.name)}</strong> (${managing.tier}${managing.centerId !== residence.id ? ` · ${managing.distanceKm.toFixed(1)} km` : ""} · ${escapeSvgText(managingReasonText(managing))}).</p>
+          ${managing.eligibleCenters.length > 0
+            ? `<label class="center-override-label">
+                <span>Managing center</span>
+                <select class="center-override-select" data-center-override="${residence.id}">
+                  <option value="" ${!residence.managedByCenterId ? "selected" : ""}>Automatic (${escapeSvgText(managing.eligibleCenters[0].center.name)}, ${managing.eligibleCenters[0].distanceKm.toFixed(1)} km)</option>
+                  ${managing.eligibleCenters
+                    .map(
+                      (entry) =>
+                        `<option value="${entry.centerId}" ${residence.managedByCenterId === entry.centerId ? "selected" : ""}>${escapeSvgText(entry.center.name)} (${entry.tier} · ${entry.distanceKm.toFixed(1)} km)</option>`
+                    )
+                    .join("")}
+                  <option value="${residence.id}" ${residence.managedByCenterId === residence.id ? "selected" : ""}>Independent (self-managed)</option>
+                </select>
+              </label>`
+            : ""}
+        </section>`
+      : "";
+
+  const memberWorksHtml =
+    (herriSummary || hiriSummary) && settlementOverview
+      ? `<section class="panel-section">
+          <h3>Managed worksites &amp; projects</h3>
+          <p class="muted">Assigned deterministically to ${escapeSvgText(residence.name)}; overlapping sites assigned to another center are excluded.</p>
+          ${settlementOverview.worksites.length || settlementOverview.projects.length
+            ? `${settlementOverview.worksites
+                .map(
+                  (asset) =>
+                    `<div class="asset-row"><strong>${escapeSvgText(asset.name)}</strong><span class="muted">${assetTypeLabels[asset.type] ?? asset.type}${isSitePaused(asset) ? " · paused" : ""}</span></div>`
+                )
+                .join("")}${settlementOverview.projects
+                .map(
+                  (project) =>
+                    `<div class="asset-row"><strong>${escapeSvgText(project.name)}</strong><span class="muted">Project ${project.progress}/${project.workRequired}${isSitePaused(project) ? " · paused" : ""}</span></div>`
+                )
+                .join("")}`
+            : '<p class="muted">No worksites or projects currently assigned here.</p>'}
+        </section>`
+      : "";
+
+  const workPlanSectionHtml = workPlan
+    ? `<section class="panel-section">
+        <h3>Seasonal work plan (${escapeSvgText(workPlan.season)} ${workPlan.year})</h3>
+        <p class="muted">Preview matches seasonal resolution · <strong>${workPlan.summary.assignedCount}</strong> assigned · <strong>${workPlan.summary.vacantCount}</strong> vacant${workPlan.summary.pausedCount ? ` · <strong>${workPlan.summary.pausedCount}</strong> paused` : ""}${workPlan.summary.blockedCount ? ` · <strong>${workPlan.summary.blockedCount}</strong> waiting` : ""}</p>
+        ${workPlan.slots.length
+          ? `<div class="work-plan-list">${workPlan.slots
+              .map(
+                (slot) => `<div class="work-plan-row is-${slot.status}" data-reason-code="${escapeSvgText(slot.reasonCode)}">
+                  <div class="work-plan-top">
+                    <strong>${escapeSvgText(slot.targetName)}</strong>
+                    <span class="work-plan-pill is-${slot.status}">${escapeSvgText(slot.status === "filled" ? slot.occupation : slot.status)}</span>
+                  </div>
+                  <span class="work-plan-meta">${slot.workerName ? `${escapeSvgText(slot.workerName)} · ` : ""}${escapeSvgText(slot.reason)}</span>
+                </div>`
+              )
+              .join("")}</div>`
+          : '<p class="muted">No workable sites or projects in this settlement.</p>'}
+      </section>`
+    : "";
+
   const herriSectionHtml = herriSummary
     ? `<section class="panel-section">
         <h3>Herri district (${herriSummary.radiusKm} km)</h3>
-        <p class="muted">Unifies ${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households so workers can serve any reachable district site.</p>
-        ${herriSummary.unifiedEtxeak.length ? herriSummary.unifiedEtxeak.map((member) => `<div class="asset-row"><strong>${escapeSvgText(member.name)}</strong><span class="muted">👥 ${getResidencePopulation(state, member.id)}/${getResidenceCapacity(member)}</span></div>`).join("") : '<p class="muted">No neighboring etxeak inside 3.0 km yet.</p>'}
+        <p class="muted">Manages ${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households deterministically (overlapping houses assigned elsewhere are excluded).</p>
+        ${herriSummary.unifiedEtxeak.length ? herriSummary.unifiedEtxeak.map((member) => `<div class="asset-row"><strong>${escapeSvgText(member.name)}</strong><span class="muted">👥 ${getResidencePopulation(state, member.id)}/${getResidenceCapacity(member)}</span></div>`).join("") : '<p class="muted">No member etxeak assigned within 3.0 km yet.</p>'}
       </section>`
     : "";
 
   const hiriSectionHtml = hiriSummary
     ? `<section class="panel-section">
         <h3>Hiri charter & policies (${hiriSummary.radiusKm} km)</h3>
-        <p class="muted">Urban households: <strong>${hiriSummary.householdsUsed}/${hiriSummary.householdCap}</strong> · Clerks: <strong>${hiriSummary.clerks}</strong> · Merchants: <strong>${hiriSummary.merchants}</strong> · Policy upkeep: <strong>💰${hiriSummary.upkeepGold}/yr</strong></p>
+        <p class="muted">Urban households: <strong>${hiriSummary.householdsUsed}/${hiriSummary.householdCap}</strong> · Member etxeak: <strong>${hiriSummary.memberEtxeak?.length ?? 0}</strong> · Clerks: <strong>${hiriSummary.clerks}</strong> · Merchants: <strong>${hiriSummary.merchants}</strong> · Policy upkeep: <strong>💰${hiriSummary.upkeepGold}/yr</strong></p>
+        ${(hiriSummary.memberEtxeak?.length ?? 0) > 0
+          ? `<div class="etxe-member-list">${hiriSummary.memberEtxeak
+              .map(
+                (member) =>
+                  `<div class="asset-row"><strong>${escapeSvgText(member.name)}</strong><span class="muted">👥 ${getResidencePopulation(state, member.id)}/${getResidenceCapacity(member)}</span></div>`
+              )
+              .join("")}</div>`
+          : ""}
         <div class="hiri-policy-list">
           ${getHiriPoliciesCatalog()
             .map((policy) => {
@@ -1679,8 +1783,11 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
         </div>
       </div>
     </section>
+    ${managingSectionHtml}
     ${hiriSectionHtml}
     ${herriSectionHtml}
+    ${memberWorksHtml}
+    ${workPlanSectionHtml}
     ${inheritanceCalloutHtml}
     <section class="panel-section">
       <h3>Residents</h3>
@@ -1709,6 +1816,11 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
 
   els.panelContent.querySelector("[data-start-inheritance]")?.addEventListener("click", () => {
     handlers.onStartInheritance?.(residence.id);
+  });
+
+  els.panelContent.querySelector("[data-center-override]")?.addEventListener("change", (event) => {
+    const value = event.target.value;
+    handlers.onSetCenterOverride?.(residence.id, value || null);
   });
 
   els.panelContent.querySelectorAll("[data-occupation]").forEach((select) => {

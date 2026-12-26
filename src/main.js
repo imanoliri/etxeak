@@ -1,7 +1,7 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
-import { getResidenceTier, toggleHiriPolicy } from "./settlements.js";
+import { getResidenceTier, setResidenceCenterOverride, toggleHiriPolicy } from "./settlements.js";
 import { buildShip, continueAfterVictory, launchExpedition } from "./maritime.js";
 import { sendGiftToFamily } from "./renown.js";
 import { mobilizeMilitia, requestNeighborDefenseAid } from "./invasions.js";
@@ -39,7 +39,8 @@ import {
   setProjectPaused,
   slaughterAnimal,
   startProject,
-  startRoadProject
+  startRoadProject,
+  syncWorkersAfterStructureChange
 } from "./simulation.js";
 import {
   EtxeakSoundscape,
@@ -1289,6 +1290,19 @@ const residenceHandlers = {
       hasUnsavedChanges = true;
       persistAutosave();
       refresh();
+    }
+  },
+  onSetCenterOverride(residenceId, centerId) {
+    if (!state) return;
+    const result = setResidenceCenterOverride(state, residenceId, centerId);
+    showToast(result.message);
+    if (result.ok) {
+      syncWorkersAfterStructureChange(state);
+      hasUnsavedChanges = true;
+      persistAutosave();
+      refresh();
+    } else if (openResidencePanelId) {
+      openResidencePanel(state, openResidencePanelId, residenceHandlers);
     }
   }
 };

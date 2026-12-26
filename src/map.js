@@ -1,10 +1,17 @@
 import { ETXE_WORK_RADIUS_KM, getResidenceCapacity, getResidencePopulation, isSitePaused } from "./simulation.js";
-import { getHerriSummary, getHiriSummary, getResidenceTier, HERRI_RADIUS_KM, HIRI_RADIUS_KM } from "./settlements.js";
+import {
+  getHerriSummary,
+  getHiriSummary,
+  getResidenceManagingCenter,
+  getResidenceTier,
+  HERRI_RADIUS_KM,
+  HIRI_RADIUS_KM
+} from "./settlements.js";
 import { getScenarioProducedResources, getTradeDistanceKm, getResourceLabel } from "./commerce.js";
 import { CAMPAIGN_BOUNDS, evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getGeographyAt } from "./geography.js";
 import { computeMarkerScaleForZoom, getMapPeoplePlacements } from "./map-people.js";
 import { getEtxeWarningState, isEtxeInheritable } from "./households.js";
-import { getBuildAnchors } from "./roads.js";
+import { getBuildAnchors, isResidenceConnectedToCoords } from "./roads.js";
 import { FIND_TYPES, evaluateResourceFinds } from "./finds.js";
 import { resolvePartnerHeraldry } from "./heraldry.js";
 import { renderShieldSvg } from "./heraldry-svg.js";
@@ -1052,11 +1059,18 @@ export function renderGameState(mapContext, state, handlers = {}) {
     const needsHeir = residence.opened && isEtxeInheritable(state, residence);
     const mapBadges = warning.badges.filter((badge) => badge.kind === "missing-heads");
     const hasMapWarning = warning.missingHeads || needsHeir;
+    const managing = residence.opened
+      ? getResidenceManagingCenter(state, residenceId, { isRoadConnected: isResidenceConnectedToCoords })
+      : null;
+    const managedSuffix =
+      managing && managing.centerId !== residenceId
+        ? ` · Managed by ${managing.center.name}`
+        : "";
     const tierLine = hiriSummary
       ? `Hiri · ${hiriSummary.radiusKm} km dispatch · ${hiriSummary.householdsUsed}/${hiriSummary.householdCap} urban households`
       : herriSummary
         ? `Herri · ${herriSummary.radiusKm} km unified labor (${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households)`
-        : `${ETXE_WORK_RADIUS_KM} km work radius`;
+        : `${ETXE_WORK_RADIUS_KM} km work radius${managedSuffix}`;
 
     entries.push({
       key: `res:${residenceId}`,
