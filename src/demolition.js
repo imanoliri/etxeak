@@ -302,6 +302,11 @@ export function demolishBuilding(state, targetKind, targetId) {
 
   if (targetKind === "residence") {
     state.residences = (state.residences ?? []).filter((entry) => entry.id !== targetId);
+    for (const residence of state.residences ?? []) {
+      if (residence.managedByCenterId === targetId) {
+        delete residence.managedByCenterId;
+      }
+    }
     for (const person of state.people ?? []) {
       if (person.headOfResidenceId === targetId) {
         person.headOfResidenceId = null;

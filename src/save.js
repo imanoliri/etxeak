@@ -188,6 +188,13 @@ function validateFamilyState(state, label = "save") {
     ) {
       return `${label} contains invalid Hiri policies on ${residence.name ?? residence.id}.`;
     }
+    if (
+      residence.managedByCenterId !== undefined &&
+      residence.managedByCenterId !== null &&
+      (typeof residence.managedByCenterId !== "string" || residence.managedByCenterId.length === 0)
+    ) {
+      return `${label} contains an invalid managing center override on ${residence.name ?? residence.id}.`;
+    }
     residenceIds.add(residence.id);
   }
   if (!Array.isArray(state.people)) {

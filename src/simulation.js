@@ -9,6 +9,7 @@ import {
 } from "./renown.js";
 import { ensureInvasionState, resolveInvasionSeason } from "./invasions.js";
 import {
+  ETXE_RADIUS_KM,
   HERRI_CAPACITY,
   HERRI_HOUSEHOLD_CAP,
   HERRI_RADIUS_KM,
@@ -18,10 +19,14 @@ import {
   autoMigrateSurplusAdultsToHiri,
   canResidenceWorkCoords,
   getHiriSummary,
+  getResidenceManagingCenter,
   getResidenceTier,
+  getSettlementOverview,
   getUnifiedWorkResidences,
   hasHiriPolicy,
-  isPortChartered
+  isPortChartered,
+  resolveSettlementAssignments,
+  setResidenceCenterOverride
 } from "./settlements.js";
 import { createFoundingHeraldry, ensureHeraldryState } from "./heraldry.js";
 import { evaluateBuildSite, getMonumentSiteAt, getPortSiteAt } from "./geography.js";
@@ -640,31 +645,40 @@ export function chooseAutomaticOccupation(state, person, options = {}) {
   return "Farmer";
 }
 
-export function chooseHybridAutoOccupation(state, person, options = {}) {
-  if (!person || !canWork(person)) {
-    return { occupation: "Unassigned", reason: "Below working age" };
-  }
+export const WORK_PLAN_REASON_CODES = Object.freeze({
+  MANUAL_LOCK: "manual_lock",
+  FOOD_GUARD: "food_guard",
+  CONSTRUCTION_PRIORITY: "construction_priority",
+  IRON_NEED: "iron_need",
+  STONE_NEED: "stone_need",
+  BALANCED_DEMAND: "balanced_demand",
+  SITE_PAUSED: "site_paused",
+  PROJECT_BLOCKED: "project_blocked_dependency",
+  VACANT_NO_LABOR: "vacant_no_labor",
+  MANUAL_UNASSIGNED: "manual_unassigned",
+  MANUAL_NON_SITE_ROLE: "manual_non_site_role",
+  MANUAL_SITE_PAUSED: "manual_site_paused",
+  MANUAL_NO_OPEN_SITE: "manual_no_open_site",
+  AUTO_WAITING: "auto_waiting"
+});
 
-  const allowBuilder = options.allowBuilder !== false;
-  const entries = getLocalOccupationDemand(state, person.residenceId, {
-    allowBuilder,
-    excludePersonId: person.id,
-    effectiveOccupations: options.effectiveOccupations ?? null
-  });
+const ASSET_OCCUPATION_BY_TYPE = Object.freeze({
+  field: "Farmer",
+  fishery: "Fisher",
+  pasture: "Herder",
+  forest: "Forestry",
+  mine: "Miner",
+  ironMine: "Miner",
+  smithy: "Smith"
+});
+
+function pickHybridAutoRole(state, entries, localFields, { allowBuilder = true } = {}) {
   const byOcc = new Map(entries.map((entry) => [entry.occupation, entry]));
   const season = getCurrentSeason(state);
   const population = getPopulation(state);
   const lowFoodThreshold = Math.max(8, Math.ceil(population * 2));
   const isLowFood = (state.stores?.food ?? 0) < lowFoodThreshold;
 
-  const residence = (state.residences ?? []).find((r) => r.id === person.residenceId);
-  const localFields = (state.assets ?? []).filter(
-    (asset) =>
-      asset.type === "field" &&
-      !isSitePaused(asset) &&
-      residence &&
-      canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
-  );
   const hasUnsownSpringField = season === "Spring" && localFields.some((f) => !f.state?.sown);
   const hasSownAutumnField = season === "Autumn" && localFields.some((f) => f.state?.sown);
   const builderEntry = byOcc.get("Builder");
@@ -677,6 +691,7 @@ export function chooseHybridAutoOccupation(state, person, options = {}) {
   if ((needsSpringSowingGuard || hasSownAutumnField) && farmerEntry?.free > 0) {
     return {
       occupation: "Farmer",
+      reasonCode: WORK_PLAN_REASON_CODES.FOOD_GUARD,
       reason: isLowFood
         ? "Low food safety guard"
         : season === "Spring"
@@ -689,14 +704,22 @@ export function chooseHybridAutoOccupation(state, person, options = {}) {
     for (const foodOcc of ["Farmer", "Fisher", "Herder"]) {
       const candidate = byOcc.get(foodOcc);
       if (candidate && candidate.free > 0) {
-        return { occupation: foodOcc, reason: "Low food safety guard" };
+        return {
+          occupation: foodOcc,
+          reasonCode: WORK_PLAN_REASON_CODES.FOOD_GUARD,
+          reason: "Low food safety guard"
+        };
       }
     }
   }
 
   // Tier 2: Active construction projects
   if (hasBuildCompetition) {
-    return { occupation: "Builder", reason: "Active construction project" };
+    return {
+      occupation: "Builder",
+      reasonCode: WORK_PLAN_REASON_CODES.CONSTRUCTION_PRIORITY,
+      reason: "Active construction project"
+    };
   }
 
   // Tier 3: Balanced crowding fill across open sites
@@ -711,47 +734,618 @@ export function chooseHybridAutoOccupation(state, person, options = {}) {
       const prioB = rankB === -1 ? OCCUPATION_AUTO_PRIORITY.length : rankB;
       return prioA - prioB;
     });
-    return { occupation: sorted[0].occupation, reason: "Balanced local demand" };
+    return {
+      occupation: sorted[0].occupation,
+      reasonCode: WORK_PLAN_REASON_CODES.BALANCED_DEMAND,
+      reason: "Balanced local demand"
+    };
   }
 
-  return { occupation: null, reason: "Waiting — all local sites staffed" };
+  return {
+    occupation: null,
+    reasonCode: WORK_PLAN_REASON_CODES.AUTO_WAITING,
+    reason: "Waiting — all local sites staffed"
+  };
 }
 
-export function resolveAutoOccupations(state, { mutate = true, returnDetails = false } = {}) {
+export function chooseHybridAutoOccupation(state, person, options = {}) {
+  if (!person || !canWork(person)) {
+    return { occupation: "Unassigned", reasonCode: WORK_PLAN_REASON_CODES.AUTO_WAITING, reason: "Below working age" };
+  }
+
+  const allowBuilder = options.allowBuilder !== false;
+  const entries = getLocalOccupationDemand(state, person.residenceId, {
+    allowBuilder,
+    excludePersonId: person.id,
+    effectiveOccupations: options.effectiveOccupations ?? null
+  });
+  const residence = (state.residences ?? []).find((r) => r.id === person.residenceId);
+  const localFields = (state.assets ?? []).filter(
+    (asset) =>
+      asset.type === "field" &&
+      !isSitePaused(asset) &&
+      residence &&
+      canResidenceWorkCoords(state, residence, asset.coords, { etxeRadiusKm: ETXE_WORK_RADIUS_KM })
+  );
+
+  return pickHybridAutoRole(state, entries, localFields, { allowBuilder });
+}
+
+function buildSettlementDemandEntries(settlementAssets, settlementProjects, workers, excludePersonId, effectiveOccupations, allProjects) {
+  const entries = [];
+  const countedWorkers = workers.filter((w) => w.id !== excludePersonId);
+
+  for (const [occupation, assetTypes] of ASSET_DEMAND_OCCUPATIONS) {
+    const demand = settlementAssets.filter(
+      (asset) => assetTypes.includes(asset.type) && !isSitePaused(asset)
+    ).length;
+    let occupied = 0;
+    for (const worker of countedWorkers) {
+      if (effectiveOccupations.get(worker.id) === occupation) occupied += 1;
+    }
+    entries.push({
+      occupation,
+      demand,
+      occupied,
+      free: Math.max(0, demand - occupied),
+      ratio: demand > 0 ? occupied / demand : Infinity,
+      openRatio: demand > 0 ? (demand - occupied) / demand : -Infinity
+    });
+  }
+
+  const builderDemand = settlementProjects
+    .filter(
+      (project) =>
+        !isSitePaused(project) &&
+        !(
+          project.dependsOnProjectId &&
+          allProjects.some((other) => other.id === project.dependsOnProjectId)
+        )
+    )
+    .reduce((sum, project) => sum + Math.max(1, project.workRequired - project.progress), 0);
+
+  let builderOccupied = 0;
+  for (const worker of countedWorkers) {
+    if (effectiveOccupations.get(worker.id) === "Builder") builderOccupied += 1;
+  }
+  entries.push({
+    occupation: "Builder",
+    demand: builderDemand,
+    occupied: builderOccupied,
+    free: Math.max(0, builderDemand - builderOccupied),
+    ratio: builderDemand > 0 ? builderOccupied / builderDemand : Infinity,
+    openRatio: builderDemand > 0 ? (builderDemand - builderOccupied) / builderDemand : -Infinity
+  });
+
+  return entries;
+}
+
+export function buildSettlementWorkPlan(state, centerId, options = {}) {
+  if (!state || !centerId) return null;
+  const assignments =
+    options.assignments ??
+    resolveSettlementAssignments(state, {
+      etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+      isRoadConnected: isResidenceConnectedToCoords
+    });
+
+  let settlement = assignments.settlementsByCenterId.get(centerId) ?? null;
+  if (!settlement && !options.strictCenter) {
+    const assignedCenterId = assignments.residenceAssignments.get(centerId)?.centerId;
+    if (assignedCenterId) {
+      settlement = assignments.settlementsByCenterId.get(assignedCenterId) ?? null;
+    }
+  }
+  if (!settlement) return null;
+
+  const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
+  const allProjects = state.projects ?? [];
+  const workers = getLivingPeople(state).filter(
+    (person) => canWork(person) && settlement.memberResidenceIds.has(person.residenceId)
+  );
+  const settlementAssets = settlement.worksites.filter((asset) => isPausableAsset(asset));
+  const settlementProjects = [...settlement.projects];
+
   const effectiveOccupations = new Map();
   const autoReasons = new Map();
-  const livingWorkers = getLivingPeople(state).filter((person) => canWork(person));
+  const autoReasonCodes = new Map();
 
-  for (const person of livingWorkers) {
+  for (const person of workers) {
     if (person.occupation !== "Auto" && person.occupation !== "Unassigned") {
       effectiveOccupations.set(person.id, person.occupation);
-      if (mutate) delete person.autoReason;
     }
   }
 
-  for (const person of livingWorkers) {
+  const localFields = settlementAssets.filter((asset) => asset.type === "field" && !isSitePaused(asset));
+  for (const person of workers) {
     if (person.occupation !== "Auto") continue;
-    const picked = chooseHybridAutoOccupation(state, person, {
-      allowBuilder: true,
-      effectiveOccupations
-    });
+    const entries = buildSettlementDemandEntries(
+      settlementAssets,
+      settlementProjects,
+      workers,
+      person.id,
+      effectiveOccupations,
+      allProjects
+    );
+    const picked = pickHybridAutoRole(state, entries, localFields, { allowBuilder: true });
     autoReasons.set(person.id, picked.reason);
+    autoReasonCodes.set(person.id, picked.reasonCode);
     if (picked.occupation && picked.occupation !== "Auto" && picked.occupation !== "Unassigned") {
       effectiveOccupations.set(person.id, picked.occupation);
-      if (mutate) {
-        person.autoOccupation = picked.occupation;
-        person.autoReason = picked.reason;
+    }
+  }
+
+  // Build per-occupation pools: manual workers first, then Auto workers (preserving state.people order).
+  const pools = new Map();
+  for (const person of workers) {
+    if (person.occupation === "Unassigned" || person.occupation === "Auto") continue;
+    if (!pools.has(person.occupation)) pools.set(person.occupation, []);
+    pools.get(person.occupation).push(person);
+  }
+  for (const person of workers) {
+    if (person.occupation !== "Auto") continue;
+    const resolved = effectiveOccupations.get(person.id);
+    if (!resolved || resolved === "Unassigned" || resolved === "Auto") continue;
+    if (!pools.has(resolved)) pools.set(resolved, []);
+    pools.get(resolved).push(person);
+  }
+
+  const usedWorkerIds = new Set();
+  const slots = [];
+  const siteAssignments = new Map();
+  const assignedAssetWorkers = new Map();
+  const assignedProjectWorkers = new Map();
+
+  const takeFromPool = (occupation, targetCoords, { isProject = false, skipReachCheck = false } = {}) => {
+    const available = pools.get(occupation) ?? [];
+    let bestIndex = -1;
+    let bestDistance = Infinity;
+    for (let i = 0; i < available.length; i += 1) {
+      const candidate = available[i];
+      if (usedWorkerIds.has(candidate.id)) continue;
+      const home = residenceById.get(candidate.residenceId);
+      if (!home) continue;
+      if (
+        !skipReachCheck &&
+        !canResidenceWorkCoords(state, home, targetCoords, {
+          etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+          isRoadConnected: isProject ? isResidenceConnectedToCoords : null,
+          assignments
+        })
+      ) {
+        continue;
       }
-    } else if (mutate) {
-      person.autoOccupation = null;
-      person.autoReason = picked.reason;
+      const dist = haversineKm(home.coords, targetCoords);
+      if (dist < bestDistance - 1e-9) {
+        bestDistance = dist;
+        bestIndex = i;
+      }
+    }
+    if (bestIndex < 0) return null;
+    return available.splice(bestIndex, 1)[0];
+  };
+
+  // Pre-plan mines together so #115 ironMine vs mine resource-need weighting stays intact.
+  const activeSettlementMines = settlementAssets.filter(
+    (asset) => (asset.type === "mine" || asset.type === "ironMine") && !isSitePaused(asset)
+  );
+  const minePlan = planMineAssignments(state, pools.get("Miner") ?? [], {
+    eligibleAssets: activeSettlementMines
+  });
+  const reservedMineWorkerIds = new Set();
+  for (const [assetId, worker] of minePlan.assignedSites.entries()) {
+    if (!usedWorkerIds.has(worker.id)) {
+      reservedMineWorkerIds.add(worker.id);
+    }
+  }
+  if (reservedMineWorkerIds.size > 0) {
+    pools.set(
+      "Miner",
+      (pools.get("Miner") ?? []).filter((person) => !reservedMineWorkerIds.has(person.id))
+    );
+  }
+
+  for (const asset of settlementAssets) {
+    const occ = ASSET_OCCUPATION_BY_TYPE[asset.type];
+    if (!occ) continue;
+
+    if (isSitePaused(asset)) {
+      slots.push({
+        targetType: "asset",
+        targetId: asset.id,
+        targetName: asset.name,
+        assetType: asset.type,
+        occupation: occ,
+        status: "paused",
+        workerId: null,
+        workerName: null,
+        source: null,
+        reasonCode: WORK_PLAN_REASON_CODES.SITE_PAUSED,
+        reason: "Work paused"
+      });
+      continue;
+    }
+
+    let worker = null;
+    if (asset.type === "mine" || asset.type === "ironMine") {
+      const planned = minePlan.assignedSites.get(asset.id) ?? null;
+      if (planned && !usedWorkerIds.has(planned.id)) {
+        worker = planned;
+      }
+    } else {
+      worker = takeFromPool(occ, asset.coords);
+    }
+
+    if (worker) {
+      usedWorkerIds.add(worker.id);
+      assignedAssetWorkers.set(asset.id, worker);
+      const isManual = worker.occupation !== "Auto";
+      const source = isManual ? "manual" : "auto";
+      let reasonCode;
+      let reason;
+      if (asset.type === "ironMine") {
+        reasonCode = isManual ? WORK_PLAN_REASON_CODES.MANUAL_LOCK : WORK_PLAN_REASON_CODES.IRON_NEED;
+        reason = isManual ? "Locked Miner · iron mine need" : "Iron need weighting";
+      } else if (asset.type === "mine") {
+        reasonCode = isManual ? WORK_PLAN_REASON_CODES.MANUAL_LOCK : WORK_PLAN_REASON_CODES.STONE_NEED;
+        reason = isManual ? "Locked Miner · stone mine need" : "Stone need weighting";
+      } else if (isManual) {
+        reasonCode = WORK_PLAN_REASON_CODES.MANUAL_LOCK;
+        reason = `Locked · ${occ}`;
+      } else {
+        reasonCode = autoReasonCodes.get(worker.id) ?? WORK_PLAN_REASON_CODES.BALANCED_DEMAND;
+        reason = autoReasons.get(worker.id) ?? "Balanced local demand";
+      }
+
+      siteAssignments.set(worker.id, {
+        targetType: "asset",
+        targetId: asset.id,
+        targetName: asset.name,
+        assetType: asset.type,
+        occupation: occ,
+        source,
+        reasonCode,
+        reason
+      });
+      slots.push({
+        targetType: "asset",
+        targetId: asset.id,
+        targetName: asset.name,
+        assetType: asset.type,
+        occupation: occ,
+        status: "filled",
+        workerId: worker.id,
+        workerName: `${worker.givenName} ${worker.surname}`,
+        source,
+        reasonCode,
+        reason
+      });
+    } else {
+      slots.push({
+        targetType: "asset",
+        targetId: asset.id,
+        targetName: asset.name,
+        assetType: asset.type,
+        occupation: occ,
+        status: "vacant",
+        workerId: null,
+        workerName: null,
+        source: null,
+        reasonCode: WORK_PLAN_REASON_CODES.VACANT_NO_LABOR,
+        reason: `No available ${occ}`
+      });
+    }
+  }
+
+  const simulatedCompletedProjectIds = new Set();
+  for (const project of settlementProjects) {
+    if (isSitePaused(project)) {
+      slots.push({
+        targetType: "project",
+        targetId: project.id,
+        targetName: project.name,
+        assetType: project.type,
+        occupation: "Builder",
+        status: "paused",
+        workerId: null,
+        workerName: null,
+        source: null,
+        reasonCode: WORK_PLAN_REASON_CODES.SITE_PAUSED,
+        reason: "Construction paused"
+      });
+      continue;
+    }
+
+    const blockedByDependency = Boolean(
+      project.dependsOnProjectId &&
+        allProjects.some((other) => other.id === project.dependsOnProjectId) &&
+        !simulatedCompletedProjectIds.has(project.dependsOnProjectId)
+    );
+    if (blockedByDependency) {
+      slots.push({
+        targetType: "project",
+        targetId: project.id,
+        targetName: project.name,
+        assetType: project.type,
+        occupation: "Builder",
+        status: "blocked",
+        workerId: null,
+        workerName: null,
+        source: null,
+        reasonCode: WORK_PLAN_REASON_CODES.PROJECT_BLOCKED,
+        reason: "Waiting on prerequisite project"
+      });
+      continue;
+    }
+
+    const remaining = Math.max(1, project.workRequired - project.progress);
+    const canSkipReachCheck = Boolean(
+      project.dependsOnProjectId && simulatedCompletedProjectIds.has(project.dependsOnProjectId)
+    );
+    const assigned = [];
+    while (assigned.length < remaining) {
+      const builder = takeFromPool("Builder", project.coords, {
+        isProject: true,
+        skipReachCheck: canSkipReachCheck
+      });
+      if (!builder) break;
+      usedWorkerIds.add(builder.id);
+      assigned.push(builder);
+      const isManual = builder.occupation !== "Auto";
+      const source = isManual ? "manual" : "auto";
+      const reasonCode = isManual
+        ? WORK_PLAN_REASON_CODES.MANUAL_LOCK
+        : (autoReasonCodes.get(builder.id) ?? WORK_PLAN_REASON_CODES.CONSTRUCTION_PRIORITY);
+      const reason = isManual
+        ? "Locked · Builder"
+        : (autoReasons.get(builder.id) ?? "Active construction project");
+      siteAssignments.set(builder.id, {
+        targetType: "project",
+        targetId: project.id,
+        targetName: project.name,
+        assetType: project.type,
+        occupation: "Builder",
+        source,
+        reasonCode,
+        reason
+      });
+      slots.push({
+        targetType: "project",
+        targetId: project.id,
+        targetName: project.name,
+        assetType: project.type,
+        occupation: "Builder",
+        status: "filled",
+        workerId: builder.id,
+        workerName: `${builder.givenName} ${builder.surname}`,
+        source,
+        reasonCode,
+        reason
+      });
+    }
+    if (assigned.length > 0) {
+      assignedProjectWorkers.set(project.id, assigned);
+    }
+    for (let u = assigned.length; u < remaining; u += 1) {
+      slots.push({
+        targetType: "project",
+        targetId: project.id,
+        targetName: project.name,
+        assetType: project.type,
+        occupation: "Builder",
+        status: "vacant",
+        workerId: null,
+        workerName: null,
+        source: null,
+        reasonCode: WORK_PLAN_REASON_CODES.VACANT_NO_LABOR,
+        reason: "No available Builder"
+      });
+    }
+    if (assigned.length >= remaining) {
+      simulatedCompletedProjectIds.add(project.id);
+    }
+  }
+
+  const nonSiteRoles = new Set(["Clerk", "Merchant", "Soldier", "Churchman"]);
+  const workerPlans = [];
+  for (const person of workers) {
+    const assigned = siteAssignments.get(person.id);
+    if (assigned) {
+      workerPlans.push({
+        personId: person.id,
+        personName: `${person.givenName} ${person.surname}`,
+        residenceId: person.residenceId,
+        declaredOccupation: person.occupation,
+        effectiveOccupation: assigned.occupation,
+        status: "assigned",
+        targetType: assigned.targetType,
+        targetId: assigned.targetId,
+        targetName: assigned.targetName,
+        source: assigned.source,
+        reasonCode: assigned.reasonCode,
+        reason: assigned.reason
+      });
+    } else if (person.occupation === "Unassigned") {
+      workerPlans.push({
+        personId: person.id,
+        personName: `${person.givenName} ${person.surname}`,
+        residenceId: person.residenceId,
+        declaredOccupation: "Unassigned",
+        effectiveOccupation: null,
+        status: "idle",
+        targetType: null,
+        targetId: null,
+        targetName: null,
+        source: "manual",
+        reasonCode: WORK_PLAN_REASON_CODES.MANUAL_UNASSIGNED,
+        reason: "Locked · Idle"
+      });
+    } else if (person.occupation === "Auto") {
+      workerPlans.push({
+        personId: person.id,
+        personName: `${person.givenName} ${person.surname}`,
+        residenceId: person.residenceId,
+        declaredOccupation: "Auto",
+        effectiveOccupation: effectiveOccupations.get(person.id) ?? null,
+        status: "waiting",
+        targetType: null,
+        targetId: null,
+        targetName: null,
+        source: "auto",
+        reasonCode: autoReasonCodes.get(person.id) ?? WORK_PLAN_REASON_CODES.AUTO_WAITING,
+        reason: autoReasons.get(person.id) ?? "Waiting — all local sites staffed"
+      });
+    } else if (nonSiteRoles.has(person.occupation)) {
+      workerPlans.push({
+        personId: person.id,
+        personName: `${person.givenName} ${person.surname}`,
+        residenceId: person.residenceId,
+        declaredOccupation: person.occupation,
+        effectiveOccupation: person.occupation,
+        status: "role",
+        targetType: null,
+        targetId: null,
+        targetName: null,
+        source: "manual",
+        reasonCode: WORK_PLAN_REASON_CODES.MANUAL_NON_SITE_ROLE,
+        reason: `Locked · ${person.occupation}`
+      });
+    } else {
+      const pausedNote = getPausedSiteNoteForOccupation(state, person.residenceId, person.occupation);
+      workerPlans.push({
+        personId: person.id,
+        personName: `${person.givenName} ${person.surname}`,
+        residenceId: person.residenceId,
+        declaredOccupation: person.occupation,
+        effectiveOccupation: person.occupation,
+        status: "waiting",
+        targetType: null,
+        targetId: null,
+        targetName: null,
+        source: "manual",
+        reasonCode: pausedNote
+          ? WORK_PLAN_REASON_CODES.MANUAL_SITE_PAUSED
+          : WORK_PLAN_REASON_CODES.MANUAL_NO_OPEN_SITE,
+        reason: pausedNote ?? `Locked · ${person.occupation} (no open site)`
+      });
+    }
+  }
+
+  const summary = {
+    totalWorkers: workers.length,
+    assignedCount: slots.filter((s) => s.status === "filled").length,
+    vacantCount: slots.filter((s) => s.status === "vacant").length,
+    pausedCount: slots.filter((s) => s.status === "paused").length,
+    blockedCount: slots.filter((s) => s.status === "blocked").length,
+    waitingCount: workerPlans.filter((w) => w.status === "waiting" || w.status === "idle").length
+  };
+
+  return {
+    centerId: settlement.centerId,
+    center: settlement.center,
+    tier: settlement.tier,
+    radiusKm: settlement.radiusKm,
+    memberResidences: settlement.memberResidences,
+    memberEtxeak: settlement.memberEtxeak,
+    worksites: settlementAssets,
+    projects: settlementProjects,
+    season: getCurrentSeason(state),
+    year: state.date.year,
+    effectiveOccupations,
+    autoReasons,
+    autoReasonCodes,
+    siteAssignments,
+    assignedAssetWorkers,
+    assignedProjectWorkers,
+    slots,
+    workerPlans,
+    summary
+  };
+}
+
+export function buildFamilyWorkPlan(state, options = {}) {
+  const assignments =
+    options.assignments ??
+    resolveSettlementAssignments(state, {
+      etxeRadiusKm: ETXE_WORK_RADIUS_KM,
+      isRoadConnected: isResidenceConnectedToCoords
+    });
+
+  const plansByCenterId = new Map();
+  const plans = [];
+  const effectiveOccupations = new Map();
+  const autoReasons = new Map();
+  const autoReasonCodes = new Map();
+  const siteAssignments = new Map();
+  const assignedAssetWorkers = new Map();
+  const assignedProjectWorkers = new Map();
+  const assignedSites = new Map();
+
+  for (const center of assignments.centers) {
+    const plan = buildSettlementWorkPlan(state, center.centerId, {
+      assignments,
+      strictCenter: true
+    });
+    if (!plan) continue;
+    plansByCenterId.set(center.centerId, plan);
+    plans.push(plan);
+
+    for (const [k, v] of plan.effectiveOccupations.entries()) effectiveOccupations.set(k, v);
+    for (const [k, v] of plan.autoReasons.entries()) autoReasons.set(k, v);
+    for (const [k, v] of plan.autoReasonCodes.entries()) autoReasonCodes.set(k, v);
+    for (const [k, v] of plan.siteAssignments.entries()) siteAssignments.set(k, v);
+    for (const [assetId, worker] of plan.assignedAssetWorkers.entries()) {
+      assignedAssetWorkers.set(assetId, worker);
+      assignedSites.set(assetId, worker.id);
+    }
+    for (const [projectId, builders] of plan.assignedProjectWorkers.entries()) {
+      assignedProjectWorkers.set(projectId, builders);
+    }
+  }
+
+  return {
+    assignments,
+    plansByCenterId,
+    plans,
+    effectiveOccupations,
+    autoReasons,
+    autoReasonCodes,
+    siteAssignments,
+    assignedAssetWorkers,
+    assignedProjectWorkers,
+    assignedSites
+  };
+}
+
+export function resolveAutoOccupations(state, { mutate = true, returnDetails = false } = {}) {
+  const plan = buildFamilyWorkPlan(state);
+  const livingWorkers = getLivingPeople(state).filter((person) => canWork(person));
+
+  if (mutate) {
+    for (const person of livingWorkers) {
+      if (person.occupation !== "Auto") {
+        if (person.occupation !== "Unassigned") delete person.autoReason;
+        continue;
+      }
+      const picked = plan.effectiveOccupations.get(person.id);
+      if (picked && picked !== "Auto" && picked !== "Unassigned") {
+        person.autoOccupation = picked;
+      } else {
+        person.autoOccupation = null;
+      }
+      person.autoReason =
+        plan.autoReasons.get(person.id) ?? "Waiting — all local sites staffed";
     }
   }
 
   if (returnDetails) {
-    return { effectiveOccupations, autoReasons };
+    return {
+      effectiveOccupations: plan.effectiveOccupations,
+      autoReasons: plan.autoReasons,
+      autoReasonCodes: plan.autoReasonCodes
+    };
   }
-  return effectiveOccupations;
+  return plan.effectiveOccupations;
 }
 
 export function planMineAssignments(state, minerPool = [], options = {}) {
@@ -859,36 +1453,16 @@ export function planMineAssignments(state, minerPool = [], options = {}) {
 }
 
 export function previewAutoOccupationDetails(state) {
-  const effectiveOccupations = new Map();
-  const autoReasons = new Map();
-  const livingWorkers = getLivingPeople(state).filter((person) => canWork(person));
-
-  for (const person of livingWorkers) {
-    if (person.occupation !== "Auto" && person.occupation !== "Unassigned") {
-      effectiveOccupations.set(person.id, person.occupation);
-    }
-  }
-
-  for (const person of livingWorkers) {
-    if (person.occupation !== "Auto") continue;
-    const picked = chooseHybridAutoOccupation(state, person, {
-      allowBuilder: true,
-      effectiveOccupations
-    });
-    autoReasons.set(person.id, picked.reason);
-    if (picked.occupation && picked.occupation !== "Auto" && picked.occupation !== "Unassigned") {
-      effectiveOccupations.set(person.id, picked.occupation);
-    }
-  }
-
-  const minerPool = livingWorkers.filter((person) => effectiveOccupations.get(person.id) === "Miner");
-  const { assignedSites: assignedMineSites, siteAssignments } = planMineAssignments(state, minerPool);
-  const assignedSites = new Map();
-  for (const [assetId, person] of assignedMineSites.entries()) {
-    assignedSites.set(assetId, person.id);
-  }
-
-  return { effectiveOccupations, autoReasons, siteAssignments, assignedSites };
+  const plan = buildFamilyWorkPlan(state);
+  return {
+    effectiveOccupations: plan.effectiveOccupations,
+    autoReasons: plan.autoReasons,
+    autoReasonCodes: plan.autoReasonCodes,
+    siteAssignments: plan.siteAssignments,
+    assignedSites: plan.assignedSites,
+    plansByCenterId: plan.plansByCenterId,
+    assignments: plan.assignments
+  };
 }
 
 export function previewAutoOccupations(state) {
@@ -1223,9 +1797,21 @@ export function advanceSeason(state, options = {}) {
   const activities = [];
   const before = captureHudResources(state);
 
-  const effectiveOccupations = resolveAutoOccupations(state);
-  resolveProduction(state, messages, activities, effectiveOccupations);
-  resolveProjects(state, messages, activities, effectiveOccupations);
+  const workPlan = buildFamilyWorkPlan(state);
+  for (const person of getLivingPeople(state)) {
+    if (!canWork(person)) continue;
+    if (person.occupation !== "Auto") {
+      if (person.occupation !== "Unassigned") delete person.autoReason;
+      continue;
+    }
+    const picked = workPlan.effectiveOccupations.get(person.id);
+    person.autoOccupation =
+      picked && picked !== "Auto" && picked !== "Unassigned" ? picked : null;
+    person.autoReason =
+      workPlan.autoReasons.get(person.id) ?? "Waiting — all local sites staffed";
+  }
+  resolveProduction(state, messages, activities, workPlan);
+  resolveProjects(state, messages, activities, workPlan);
   resolveConsumption(state, messages);
 
   const hadShortage = (state.foodSecurity?.shortageSeasonsThisYear ?? 0) > 0;
@@ -1666,30 +2252,22 @@ function uniqueAssetName(state, baseName, seq) {
   return `${baseName} #${seq - 1}`;
 }
 
-function resolveProduction(state, messages, activities, effectiveOccupations = null) {
+function resolveProduction(state, messages, activities, workPlan = null) {
   const season = getCurrentSeason(state);
-  const pools = createWorkerPools(state, effectiveOccupations);
-  const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
-  const minePlan = planMineAssignments(state, pools.get("Miner") ?? []);
-  const assignedMinerIds = new Set([...minePlan.assignedSites.values()].map((person) => person.id));
-  if (assignedMinerIds.size > 0) {
-    pools.set(
-      "Miner",
-      (pools.get("Miner") ?? []).filter((person) => !assignedMinerIds.has(person.id))
-    );
-  }
+  const plan = workPlan ?? buildFamilyWorkPlan(state);
   let workedPastures = 0;
 
   for (const asset of state.assets) {
     if (asset.type === "field") {
-      resolveField(state, asset, season, pools, messages, activities, residenceById);
+      const worker = isSitePaused(asset) ? null : (plan.assignedAssetWorkers.get(asset.id) ?? null);
+      resolveField(state, asset, season, worker, messages, activities);
       continue;
     }
     if (isSitePaused(asset)) {
       continue;
     }
     if (asset.type === "forest") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Forestry", residenceById);
+      const worker = plan.assignedAssetWorkers.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Forestry");
@@ -1698,7 +2276,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} wood${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "pasture") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Herder", residenceById);
+      const worker = plan.assignedAssetWorkers.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         workedPastures += 1;
@@ -1712,7 +2290,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         }
       }
     } else if (asset.type === "mine") {
-      const worker = minePlan.assignedSites.get(asset.id) ?? null;
+      const worker = plan.assignedAssetWorkers.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Miner");
@@ -1721,7 +2299,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} stone${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "ironMine") {
-      const worker = minePlan.assignedSites.get(asset.id) ?? null;
+      const worker = plan.assignedAssetWorkers.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Miner");
@@ -1730,7 +2308,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} iron${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "fishery") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Fisher", residenceById);
+      const worker = plan.assignedAssetWorkers.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         const toolBonus = useToolBonus(state, "Fisher");
@@ -1739,7 +2317,7 @@ function resolveProduction(state, messages, activities, effectiveOccupations = n
         messages.push(`${asset.name}: +${amount} food from fishing${toolBonus ? " (+1 tool)" : ""}.`);
       }
     } else if (asset.type === "smithy") {
-      const worker = takeWorkerNear(state, pools, asset.coords, "Smith", residenceById);
+      const worker = plan.assignedAssetWorkers.get(asset.id) ?? null;
       if (worker) {
         recordActivity(activities, asset, worker);
         const maxCraft = hasHiriPolicy(state, "ironworks-ordinance", asset.coords) ? 2 : 1;
@@ -1789,11 +2367,11 @@ function resolveAnnualLivestockAging(state, messages) {
   }
 }
 
-function resolveField(state, asset, season, pools, messages, activities, residenceById = null) {
+function resolveField(state, asset, season, worker, messages, activities) {
   const paused = isSitePaused(asset);
-  const worker = paused ? null : takeWorkerNear(state, pools, asset.coords, "Farmer", residenceById);
-  const worked = Boolean(worker);
-  if (worker) recordActivity(activities, asset, worker);
+  const effectiveWorker = paused ? null : worker;
+  const worked = Boolean(effectiveWorker);
+  if (effectiveWorker) recordActivity(activities, asset, effectiveWorker);
 
   if (season === "Spring") {
     asset.state.sown = false;
@@ -1940,15 +2518,13 @@ function takeBuilderForProject(state, pools, coords, residenceById = null) {
   return available.splice(bestIndex, 1)[0];
 }
 
-function resolveProjects(state, messages, activities, effectiveOccupations = null) {
+function resolveProjects(state, messages, activities, workPlan = null) {
   if (state.projects.length === 0) {
     restoreIdleBuilders(state, messages);
     return;
   }
 
-  const builderPools = createWorkerPools(state, effectiveOccupations);
-  if ((builderPools.get("Builder")?.length ?? 0) <= 0) return;
-  const residenceById = new Map((state.residences ?? []).map((entry) => [entry.id, entry]));
+  const plan = workPlan ?? buildFamilyWorkPlan(state);
 
   for (const project of [...state.projects]) {
     if (isSitePaused(project)) {
@@ -1960,15 +2536,7 @@ function resolveProjects(state, messages, activities, effectiveOccupations = nul
     ) {
       continue;
     }
-    const remaining = project.workRequired - project.progress;
-    const appliedBuilders = [];
-
-    while (appliedBuilders.length < remaining) {
-      const builder = takeBuilderForProject(state, builderPools, project.coords, residenceById);
-      if (!builder) break;
-      appliedBuilders.push(builder);
-    }
-
+    const appliedBuilders = plan.assignedProjectWorkers.get(project.id) ?? [];
     if (appliedBuilders.length === 0) continue;
 
     const applied = appliedBuilders.length;
