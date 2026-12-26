@@ -98,7 +98,7 @@ export function advanceNeighborsSeason(state, allScenarios = []) {
   const ordered = [...state.neighbors].sort((a, b) => a.scenarioId.localeCompare(b.scenarioId));
   for (const neighbor of ordered) {
     decideNeighborSeason(neighbor, allScenarios);
-    advanceSeason(neighbor, { advanceNeighbors: false });
+    advanceSeason(neighbor, { advanceNeighbors: false, runClerks: false });
   }
 }
 

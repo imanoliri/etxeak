@@ -4995,3 +4995,225 @@ iframe[title="Powered by Netlify"] {
   background: #f6dcda;
   color: #8c2627;
 }
+
+/* Urban/village households & Clerk automation (#119 Slices 2–4) */
+.urban-household-list,
+.clerk-goals-list,
+.clerk-report-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.urban-household-card,
+.goal-card {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(23, 38, 31, 0.14);
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 0.78rem;
+}
+
+.urban-household-card.is-needs_succession {
+  background: #fdf2f0;
+  border-color: rgba(158, 42, 43, 0.3);
+}
+
+.urban-household-card.is-awaiting_spouse {
+  background: #fff9ee;
+  border-color: rgba(185, 137, 61, 0.36);
+}
+
+.urban-household-top,
+.goal-card-top,
+.clerk-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.urban-hh-blocker {
+  color: #8c2627;
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.urban-hh-action {
+  justify-self: start;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+}
+
+.clerk-toggle-btn {
+  min-width: 58px;
+  padding: 5px 12px;
+  font-size: 0.76rem;
+}
+
+.clerk-policy-grid,
+.clerk-subsection {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.clerk-subsection h4 {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #17261f;
+}
+
+.clerk-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.priority-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.priority-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e9f2eb;
+  border: 1px solid rgba(45, 95, 62, 0.25);
+  font-size: 0.71rem;
+  max-width: 100%;
+}
+
+.priority-chip-btn {
+  border: 0;
+  background: transparent;
+  color: #1f4d32;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 3px;
+}
+
+.clerk-inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.clerk-goal-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 58px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.clerk-goal-qty {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(23, 38, 31, 0.24);
+  background: #ffffff;
+  color: #17261f;
+  font-size: 0.82rem;
+}
+
+.goal-mode-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.goal-mode-badge.is-production {
+  background: #e3f0e5;
+  color: #1f4d32;
+}
+
+.goal-mode-badge.is-stockpile {
+  background: #e7eef6;
+  color: #204464;
+}
+
+.goal-card.is-blocked {
+  border-color: rgba(158, 42, 43, 0.34);
+  background: #fdf2f0;
+}
+
+.goal-card.is-completed {
+  border-color: rgba(45, 95, 62, 0.35);
+  background: #f0f8f2;
+}
+
+.goal-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(23, 38, 31, 0.12);
+  overflow: hidden;
+}
+
+.goal-progress-bar > span {
+  display: block;
+  height: 100%;
+  background: #2d5f3e;
+  border-radius: 999px;
+}
+
+.goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.goal-btn {
+  padding: 3px 8px;
+  font-size: 0.72rem;
+}
+
+.goal-edit-qty {
+  width: 56px;
+  padding: 3px 6px;
+  font-size: 0.72rem;
+  border-radius: 7px;
+  border: 1px solid rgba(23, 38, 31, 0.24);
+  background: #ffffff;
+  color: #17261f;
+}
+
+.clerk-report-line {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(23, 38, 31, 0.05);
+}
+
+.clerk-report-line.is-action {
+  background: #eaf4ec;
+  color: #1c4a2e;
+}
+
+.clerk-report-line.is-reserve {
+  background: #fff6e6;
+  color: #7c4a08;
+}
+
+.clerk-report-line.is-blocked {
+  background: #fdf2f0;
+  color: #8c2627;
+}
+
+@media (max-width: 520px) {
+  .clerk-goal-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

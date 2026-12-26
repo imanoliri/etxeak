@@ -29,6 +29,14 @@ import {
   HERRI_RADIUS_KM,
   HIRI_RADIUS_KM
 } from "./settlements.js";
+import {
+  CLERK_GOAL_METRICS,
+  CLERK_PRIORITY_KINDS,
+  CLERK_RESERVE_PRESETS,
+  evaluateSettlementGoals,
+  getSettlementActiveClerks,
+  getSettlementReserveFloor
+} from "./clerk.js";
 import { isResidenceConnectedToCoords } from "./roads.js";
 import {
   EXPEDITION_ROUTES,
@@ -843,6 +851,25 @@ export function openFamilyPanel(state, handlers, options = {}) {
       managingInfo && managingInfo.centerId !== residence.id
         ? `<span class="muted">Managed by <strong>${escapeSvgText(managingInfo.center.name)}</strong> (${managingInfo.tier}${managingInfo.isOverride ? " · manual override" : ""})</span>`
         : "";
+    const rosterTier = getResidenceTier(residence);
+    const rosterRadiusLine =
+      rosterTier === "hiri"
+        ? "5.5 km dispatch"
+        : rosterTier === "herri"
+          ? "3.0 km unified"
+          : `${ETXE_WORK_RADIUS_KM} km work radius`;
+    const hubSummaryLine =
+      rosterTier === "hiri"
+        ? (() => {
+            const hs = getHiriSummary(state, residence);
+            return `<span class="muted">Urban households: <strong>${hs.householdsUsed}/${hs.householdCap}</strong> · Clerk automation: <strong>${residence.clerk?.enabled ? "On" : "Off"}</strong></span>`;
+          })()
+        : rosterTier === "herri"
+          ? (() => {
+              const hs = getHerriSummary(state, residence);
+              return `<span class="muted">Hub households: <strong>${hs.householdsUsed}/${hs.householdCap}</strong> · Clerk automation: <strong>${residence.clerk?.enabled ? "On" : "Off"}</strong></span>`;
+            })()
+          : "";
     selectedRosterHtml = `
       <div class="etxe-roster-card">
         <div class="etxe-roster-hero">
@@ -852,7 +879,8 @@ export function openFamilyPanel(state, handlers, options = {}) {
               <strong>${residence.name}</strong>
               <span>${opened ? `${population}/${capacity} residents` : "Unopened"}</span>
             </div>
-            <span class="muted">Founded ${residence.foundedYear}${inheritable ? ` · ${inheritanceShortReason ?? "Needs heir"}` : ""} · ${ETXE_WORK_RADIUS_KM} km work radius</span>
+            <span class="muted">Founded ${residence.foundedYear}${inheritable ? ` · ${inheritanceShortReason ?? "Needs heir"}` : ""} · ${rosterRadiusLine}</span>
+            ${hubSummaryLine}
             ${managedByLine}
             ${armsLine ? `<span class="etxe-heraldry-summary">${escapeSvgText(armsLine)}</span>` : ""}
             ${selectedOutlook && opened ? `<span class="muted">${selectedOutlook.summary}</span>` : ""}
@@ -1417,12 +1445,31 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   const tier = getResidenceTier(residence);
   const herriSummary = tier === "herri" ? getHerriSummary(state, residence) : null;
   const hiriSummary = tier === "hiri" ? getHiriSummary(state, residence) : null;
-  const isInheritFlow = Boolean(residence.opened && options.inheritanceFlow && isEtxeInheritable(state, residence));
+  const urbanFlow =
+    residence.opened && (options.urbanFlow === "urban_marriage" || options.urbanFlow === "urban_inherit")
+      ? options.urbanFlow
+      : null;
+  const targetUrbanHh =
+    urbanFlow && options.householdId
+      ? (residence.households ?? []).find((hh) => hh.id === options.householdId) ?? null
+      : null;
+  const isInheritFlow = Boolean(
+    residence.opened &&
+    ((options.inheritanceFlow && isEtxeInheritable(state, residence)) || urbanFlow === "urban_inherit")
+  );
   const tierLabel = tier === "hiri" ? "HIRI" : tier === "herri" ? "HERRI" : "ETXE";
-  els.panelKicker.textContent = isInheritFlow ? `INHERIT ${tierLabel}` : residence.opened ? tierLabel : `OPEN ${tierLabel}`;
-  els.panelTitle.textContent = residence.name;
+  els.panelKicker.textContent = urbanFlow === "urban_inherit"
+    ? "INHERIT HOUSEHOLD"
+    : urbanFlow === "urban_marriage"
+      ? "FORM HOUSEHOLD"
+      : isInheritFlow
+        ? `INHERIT ${tierLabel}`
+        : residence.opened
+          ? tierLabel
+          : `OPEN ${tierLabel}`;
+  els.panelTitle.textContent = targetUrbanHh ? targetUrbanHh.name : residence.name;
 
-  if (!residence.opened || isInheritFlow) {
+  if (!residence.opened || isInheritFlow || Boolean(urbanFlow)) {
     const targetShieldSvg = renderShieldSvg(residence.heraldry, {
       width: 46,
       height: 55,
@@ -1439,26 +1486,28 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       showBuildRadii: !residence.opened,
       ariaLabel: `Location of ${residence.name}`
     });
-    const eligible = isInheritFlow ? getEligibleEtxeHeirs(state, residence.id) : getEligibleEtxeFounders(state);
+    const eligible = isInheritFlow
+      ? getEligibleEtxeHeirs(state, residence.id)
+      : getEligibleEtxeFounders(state);
     if (!eligible.length) {
       els.panelContent.innerHTML = `
         <section class="panel-section">
           <div class="etxe-heraldry-card">
             ${targetShieldSvg}
             <div class="etxe-capacity-card is-stacked">
-              <strong>${isInheritFlow ? `${residence.name} · needs heir` : "Built · not yet opened"}</strong>
-              <span>${isInheritFlow ? "Choose an heir and wife so the household can continue." : "Choose a founding couple so people can move in."}</span>
-              <small>Capacity: ${capacity} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+              <strong>${urbanFlow ? `${targetUrbanHh?.name ?? residence.name} · ${urbanFlow === "urban_inherit" ? "needs heir" : "awaiting spouse"}` : isInheritFlow ? `${residence.name} · needs heir` : "Built · not yet opened"}</strong>
+              <span>${urbanFlow === "urban_marriage" ? "Choose a wife to form a birth-capable household." : isInheritFlow ? "Choose an heir and wife so the household can continue." : "Choose a founding couple so people can move in."}</span>
+              <small>Capacity: ${capacity} · Work radius: ${hiriSummary ? `${hiriSummary.radiusKm} km` : herriSummary ? `${herriSummary.radiusKm} km` : `${ETXE_WORK_RADIUS_KM} km`}</small>
             </div>
           </div>
           <div class="inline-minimap-box" data-focus-minimap="true" role="button" tabindex="0" title="Click to center camera on ${escapeSvgText(residence.name)}">
             ${inlineMapSvg}
-            <span class="inline-minimap-hint">${isInheritFlow ? `Camera & minimap centered on ${escapeSvgText(residence.name)}` : `Showing site of ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
+            <span class="inline-minimap-hint">${isInheritFlow || urbanFlow ? `Camera & minimap centered on ${escapeSvgText(residence.name)}` : `Showing site of ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
           </div>
         </section>
         <section class="panel-section">
           <p class="muted">No eligible unmarried working-age man is available yet.</p>
-          ${isInheritFlow ? `<button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to etxe</button>` : ""}
+          ${isInheritFlow || urbanFlow ? `<button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to ${escapeSvgText(residence.name)}</button>` : ""}
         </section>
       `;
       els.panelContent.querySelector("[data-focus-minimap]")?.addEventListener("click", () => {
@@ -1476,7 +1525,8 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       : eligible[0].id;
     const selectedMan = eligible.find((person) => person.id === selectedManId) ?? eligible[0];
     const marriageOptions = getMarriageOptions(state, options.partnerScenarios ?? []);
-    const nextGen = (residence.generation ?? 1) + 1;
+    const nextGen = ((targetUrbanHh?.generation ?? residence.generation) ?? 1) + 1;
+    const targetName = targetUrbanHh?.name ?? residence.name;
 
     const founderHtml =
       eligible.length === 1
@@ -1501,8 +1551,10 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
             : "0 trade yrs";
         const newEtxeName = `${selectedMan.surname} ${candidate.surname}`;
         const previewLine = isInheritFlow
-          ? `Inherits <strong>${residence.name}</strong> (Gen ${nextGen}) · ${discountText}${affordable ? "" : " · Need more stores"}`
-          : `New etxe: <strong>${newEtxeName}</strong> · ${discountText}${affordable ? "" : " · Need more stores"}`;
+          ? `Inherits <strong>${escapeSvgText(targetName)}</strong> (Gen ${nextGen}) · ${discountText}${affordable ? "" : " · Need more stores"}`
+          : urbanFlow === "urban_marriage"
+            ? `Household: <strong>${escapeSvgText(newEtxeName)}</strong> · ${discountText}${affordable ? "" : " · Need more stores"}`
+            : `New etxe: <strong>${escapeSvgText(newEtxeName)}</strong> · ${discountText}${affordable ? "" : " · Need more stores"}`;
         const partnerShieldHtml = renderShieldSvg(resolvePartnerHeraldry(partner), {
           width: 32,
           height: 38,
@@ -1524,19 +1576,19 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       .join("");
 
     els.panelContent.innerHTML = `
-      ${isInheritFlow ? `<div class="marriage-back-row"><button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to etxe</button><span class="muted">Gen ${nextGen} succession</span></div>` : ""}
+      ${isInheritFlow || urbanFlow ? `<div class="marriage-back-row"><button type="button" class="ghost-btn" data-cancel-inheritance="${residence.id}">← Back to ${escapeSvgText(residence.name)}</button><span class="muted">${urbanFlow === "urban_marriage" ? "Urban household marriage" : `Gen ${nextGen} succession`}</span></div>` : ""}
       <section class="panel-section">
         <div class="etxe-heraldry-card">
           ${targetShieldSvg}
           <div class="etxe-capacity-card is-stacked">
-            <strong>${isInheritFlow ? `${residence.name} · Needs heir` : "Built · not yet opened"}</strong>
-            <span>${isInheritFlow ? "Select an inheriting man and a wife to continue this etxe." : "Choose a founding couple so people can move in."}</span>
-            <small>Capacity: ${sortedResidentsForCap(residents.length, capacity)} · Work radius: ${ETXE_WORK_RADIUS_KM} km</small>
+            <strong>${urbanFlow === "urban_marriage" ? `${escapeSvgText(targetName)} · Awaiting spouse` : isInheritFlow ? `${escapeSvgText(targetName)} · Needs heir` : "Built · not yet opened"}</strong>
+            <span>${urbanFlow === "urban_marriage" ? `Select a wife to form a birth-capable household in ${escapeSvgText(residence.name)}.` : isInheritFlow ? "Select an inheriting man and a wife to continue this household." : "Choose a founding couple so people can move in."}</span>
+            <small>Capacity: ${sortedResidentsForCap(residents.length, capacity)} · Work radius: ${hiriSummary ? `${hiriSummary.radiusKm} km` : herriSummary ? `${herriSummary.radiusKm} km` : `${ETXE_WORK_RADIUS_KM} km`}</small>
           </div>
         </div>
         <div class="inline-minimap-box" data-focus-minimap="true" role="button" tabindex="0" title="Click to center camera on ${escapeSvgText(residence.name)}">
           ${inlineMapSvg}
-          <span class="inline-minimap-hint">${isInheritFlow ? `House location: ${escapeSvgText(residence.name)}` : `New house location: ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
+          <span class="inline-minimap-hint">${isInheritFlow || urbanFlow ? `Location: ${escapeSvgText(residence.name)}` : `New house location: ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
         </div>
       </section>
       <section class="panel-section">
@@ -1736,10 +1788,167 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   const herriSectionHtml = herriSummary
     ? `<section class="panel-section">
         <h3>Herri district (${herriSummary.radiusKm} km)</h3>
-        <p class="muted">Manages ${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} households deterministically (overlapping houses assigned elsewhere are excluded).</p>
+        <p class="muted">Manages ${herriSummary.unifiedEtxeak.length + 1}/${herriSummary.householdCap} linked etxeak · Real households inside hub: <strong>${herriSummary.householdsUsed}/${herriSummary.householdCap}</strong> · Clerks: <strong>${herriSummary.clerks}</strong></p>
         ${herriSummary.unifiedEtxeak.length ? herriSummary.unifiedEtxeak.map((member) => `<div class="asset-row"><strong>${escapeSvgText(member.name)}</strong><span class="muted">👥 ${getResidencePopulation(state, member.id)}/${getResidenceCapacity(member)}</span></div>`).join("") : '<p class="muted">No member etxeak assigned within 3.0 km yet.</p>'}
       </section>`
     : "";
+
+  const hubSummary = hiriSummary ?? herriSummary;
+  const urbanHouseholdsHtml = hubSummary
+    ? `<section class="panel-section">
+        <h3>${tier === "hiri" ? "Urban" : "Village"} households (${hubSummary.householdsUsed}/${hubSummary.householdCap})</h3>
+        <p class="muted">Real named household records · <strong>${hubSummary.activeCouplesCount}</strong> active couple${hubSummary.activeCouplesCount === 1 ? "" : "s"} · <strong>${hubSummary.awaitingSpouseCount}</strong> awaiting spouse · <strong>${hubSummary.needsSuccessionCount}</strong> needing succession</p>
+        ${hubSummary.households?.length
+          ? `<div class="urban-household-list">${hubSummary.households
+              .map((hh) => {
+                const statusLabel =
+                  hh.status === "active_couple"
+                    ? "Active couple"
+                    : hh.status === "awaiting_spouse"
+                      ? "Awaiting spouse"
+                      : hh.status === "needs_succession"
+                        ? "Needs succession"
+                        : "Vacant";
+                const canMarry = hh.status === "awaiting_spouse";
+                const canInherit = hh.status === "needs_succession" || (hh.status === "vacant" && hh.inheritable);
+                return `<div class="urban-household-card is-${escapeSvgText(hh.status)}">
+                  <div class="urban-household-top">
+                    <strong>${escapeSvgText(hh.name)} <small class="muted">Gen ${hh.generation}</small></strong>
+                    <span class="work-plan-pill is-${hh.status === "active_couple" ? "filled" : hh.status === "needs_succession" ? "vacant" : "paused"}">${escapeSvgText(statusLabel)}</span>
+                  </div>
+                  <span class="work-plan-meta">👥 ${hh.members.length} resident${hh.members.length === 1 ? "" : "s"}${hh.heads.length ? ` · Heads: ${hh.heads.map((h) => escapeSvgText(`${h.givenName} ${h.surname}`)).join(" & ")}` : ""}</span>
+                  ${hh.blocker ? `<span class="urban-hh-blocker">${escapeSvgText(hh.blocker)}</span>` : ""}
+                  ${canMarry ? `<button type="button" class="ghost-btn urban-hh-action" data-urban-marry="${escapeSvgText(hh.id)}">Marry &amp; form couple</button>` : ""}
+                  ${canInherit ? `<button type="button" class="ghost-btn urban-hh-action" data-urban-inherit="${escapeSvgText(hh.id)}">Arrange succession</button>` : ""}
+                </div>`;
+              })
+              .join("")}</div>`
+          : `<p class="muted">No residents in ${escapeSvgText(residence.name)} yet. Arrivals form real named households automatically.</p>`}
+      </section>`
+    : "";
+
+  let clerkSectionHtml = "";
+  if (tier === "herri" || tier === "hiri") {
+    const clerkUnlocked = isOccupationUnlocked(state, "Clerk");
+    const clerkCfg = residence.clerk ?? {
+      enabled: false,
+      policy: { reservePreset: "balanced", conserveOnlyHeir: true },
+      priorities: [],
+      goals: [],
+      lastReport: null
+    };
+    const activeClerks = clerkUnlocked ? getSettlementActiveClerks(state, residence.id) : [];
+    const reserveFloor = getSettlementReserveFloor(state, residence);
+    const evaluatedGoals = clerkCfg.goals?.length ? evaluateSettlementGoals(state, residence.id, { mutate: false }) : [];
+    const report = clerkCfg.lastReport;
+    const statusLine = !clerkUnlocked
+      ? "Clerks unlock in Era 3 (1260+). Basic shared work stays active."
+      : activeClerks.length === 0
+        ? "No Clerk assigned — proposal-only mode active until a Clerk lives in this settlement."
+        : `Active Clerk: ${escapeSvgText(`${activeClerks[0].givenName} ${activeClerks[0].surname}`)}`;
+
+    const prioritiesHtml = clerkCfg.priorities?.length
+      ? `<div class="priority-chips">${clerkCfg.priorities
+          .map(
+            (prio) => `<span class="priority-chip">
+              <span>${escapeSvgText(prio.label)} · end of ${prio.expiresYear}</span>
+              <button type="button" class="priority-chip-btn" data-extend-priority="${escapeSvgText(prio.id)}" title="Extend by 1 year">+1y</button>
+              <button type="button" class="priority-chip-btn" data-remove-priority="${escapeSvgText(prio.id)}" aria-label="Remove priority">×</button>
+            </span>`
+          )
+          .join("")}</div>`
+      : '<p class="muted">Automatic mode — reassesses food, succession, housing, and shortages every season.</p>';
+
+    const goalsHtml = evaluatedGoals.length
+      ? `<div class="clerk-goals-list">${evaluatedGoals
+          .map((goal, idx) => {
+            const pct = Math.min(100, Math.round(((goal.progress ?? 0) / Math.max(1, goal.target)) * 100));
+            const modeLabel = goal.mode === "stockpile" ? "Stockpile" : "Production";
+            return `<div class="goal-card is-${escapeSvgText(goal.status)}${goal.paused ? " is-paused" : ""}">
+              <div class="goal-card-top">
+                <strong>${escapeSvgText(goal.label)}</strong>
+                <span class="goal-mode-badge is-${escapeSvgText(goal.mode)}">${modeLabel}</span>
+              </div>
+              <div class="goal-progress-bar" aria-label="${goal.progress}/${goal.target}">
+                <span style="width:${pct}%"></span>
+              </div>
+              <span class="work-plan-meta">${goal.progress}/${goal.target}${goal.status === "completed" ? " · Completed" : ` · Next: ${escapeSvgText(goal.nextStep ?? "")}`}</span>
+              ${goal.blocker ? `<span class="urban-hh-blocker">Blocked: ${escapeSvgText(goal.blocker)}</span>` : ""}
+              <div class="goal-actions">
+                <input type="number" class="goal-edit-qty" min="1" max="999" value="${goal.target}" data-goal-edit="${escapeSvgText(goal.id)}" aria-label="Edit goal quantity" title="Edit target quantity" />
+                <button type="button" class="ghost-btn goal-btn" data-goal-move="${escapeSvgText(goal.id)}" data-goal-delta="-1" ${idx === 0 ? "disabled" : ""} aria-label="Move goal up">↑</button>
+                <button type="button" class="ghost-btn goal-btn" data-goal-move="${escapeSvgText(goal.id)}" data-goal-delta="1" ${idx === evaluatedGoals.length - 1 ? "disabled" : ""} aria-label="Move goal down">↓</button>
+                <button type="button" class="ghost-btn goal-btn" data-goal-pause="${escapeSvgText(goal.id)}">${goal.paused ? "Resume" : "Pause"}</button>
+                <button type="button" class="ghost-btn goal-btn" data-goal-remove="${escapeSvgText(goal.id)}">Remove</button>
+              </div>
+            </div>`;
+          })
+          .join("")}</div>`
+      : '<p class="muted">No local goals set. Add a target like "Mine 12 iron" or "Craft 8 tools" anytime.</p>';
+
+    const reportHtml = report
+      ? `<div class="clerk-report-list">
+          <small class="muted">Last report (${escapeSvgText(report.season)} ${report.year}): ${report.actions?.length ?? 0} done · ${report.reservations?.length ?? 0} reserved · ${report.blocked?.length ?? 0} blocked</small>
+          ${(report.actions ?? []).slice(0, 4).map((a) => `<div class="clerk-report-line is-action">✓ ${escapeSvgText(a.text)}</div>`).join("")}
+          ${(report.reservations ?? []).slice(0, 3).map((r) => `<div class="clerk-report-line is-reserve">⏸ ${escapeSvgText(r.personName)}: ${escapeSvgText(r.reason)}</div>`).join("")}
+          ${(report.blocked ?? []).slice(0, 4).map((b) => `<div class="clerk-report-line is-blocked">! ${escapeSvgText(b.target)}: ${escapeSvgText(b.reason)}</div>`).join("")}
+        </div>`
+      : "";
+
+    clerkSectionHtml = `<section class="panel-section clerk-section">
+      <div class="clerk-header-row">
+        <h3>Clerk automation</h3>
+        <button type="button" class="${clerkCfg.enabled ? "primary" : "ghost-btn"} clerk-toggle-btn" data-toggle-clerk="${clerkCfg.enabled ? "off" : "on"}" aria-pressed="${clerkCfg.enabled ? "true" : "false"}">${clerkCfg.enabled ? "On" : "Off"}</button>
+      </div>
+      <p class="muted">${statusLine}</p>
+      <div class="clerk-policy-grid">
+        <label class="center-override-label">
+          <span>Reserve floor</span>
+          <select class="center-override-select" data-clerk-reserve="${escapeSvgText(residence.id)}">
+            ${Object.values(CLERK_RESERVE_PRESETS)
+              .map(
+                (preset) =>
+                  `<option value="${preset.id}" ${(clerkCfg.policy?.reservePreset ?? "balanced") === preset.id ? "selected" : ""}>${escapeSvgText(preset.label)}</option>`
+              )
+              .join("")}
+          </select>
+        </label>
+        <small class="muted">Floor now: Food ${reserveFloor.food} · Wood ${reserveFloor.wood} · Stone ${reserveFloor.stone} · Animals ${reserveFloor.livestock}</small>
+        <label class="clerk-checkbox-row">
+          <input type="checkbox" data-clerk-conserve="${escapeSvgText(residence.id)}" ${clerkCfg.policy?.conserveOnlyHeir !== false ? "checked" : ""} />
+          <span>Conserve last eligible heir for urgent succession</span>
+        </label>
+      </div>
+      <div class="clerk-subsection">
+        <h4>Temporary priorities</h4>
+        ${prioritiesHtml}
+        <div class="clerk-inline-form">
+          <select class="center-override-select" id="clerk-priority-kind">
+            ${Object.values(CLERK_PRIORITY_KINDS)
+              .map((p) => `<option value="${p.id}">${escapeSvgText(p.label)}</option>`)
+              .join("")}
+          </select>
+          <button type="button" class="ghost-btn" data-add-priority="${escapeSvgText(residence.id)}">Add</button>
+        </div>
+      </div>
+      <div class="clerk-subsection">
+        <h4>Local goals</h4>
+        ${goalsHtml}
+        <div class="clerk-goal-form">
+          <select class="center-override-select" id="clerk-goal-mode" aria-label="Goal mode">
+            <option value="production">Production</option>
+            <option value="stockpile">Stockpile</option>
+          </select>
+          <select class="center-override-select" id="clerk-goal-metric" aria-label="Goal target">
+            ${CLERK_GOAL_METRICS.map((m) => `<option value="${m}">${escapeSvgText(m)}</option>`).join("")}
+          </select>
+          <input class="clerk-goal-qty" id="clerk-goal-qty" type="number" min="1" max="999" value="8" aria-label="Goal quantity" />
+          <button type="button" class="ghost-btn" data-add-goal="${escapeSvgText(residence.id)}">Add</button>
+        </div>
+      </div>
+      ${reportHtml}
+    </section>`;
+  }
 
   const hiriSectionHtml = hiriSummary
     ? `<section class="panel-section">
@@ -1784,6 +1993,8 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
       </div>
     </section>
     ${managingSectionHtml}
+    ${clerkSectionHtml}
+    ${urbanHouseholdsHtml}
     ${hiriSectionHtml}
     ${herriSectionHtml}
     ${memberWorksHtml}
@@ -1838,6 +2049,86 @@ export function openResidencePanel(state, residenceId, handlers = {}, options = 
   els.panelContent.querySelectorAll("[data-hiri-policy]").forEach((button) => {
     button.addEventListener("click", () => {
       handlers.onToggleHiriPolicy?.(residence.id, button.dataset.hiriPolicy);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-urban-marry]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onOpenUrbanMarriage?.(residence.id, button.dataset.urbanMarry);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-urban-inherit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onOpenUrbanInheritance?.(residence.id, button.dataset.urbanInherit);
+    });
+  });
+
+  els.panelContent.querySelector("[data-toggle-clerk]")?.addEventListener("click", (event) => {
+    const nextEnabled = event.currentTarget.dataset.toggleClerk === "on";
+    handlers.onToggleClerkDelegation?.(residence.id, nextEnabled);
+  });
+
+  els.panelContent.querySelector("[data-clerk-reserve]")?.addEventListener("change", (event) => {
+    handlers.onUpdateClerkPolicy?.(residence.id, { reservePreset: event.target.value });
+  });
+
+  els.panelContent.querySelector("[data-clerk-conserve]")?.addEventListener("change", (event) => {
+    handlers.onUpdateClerkPolicy?.(residence.id, { conserveOnlyHeir: event.target.checked });
+  });
+
+  els.panelContent.querySelector("[data-add-priority]")?.addEventListener("click", () => {
+    const kind = els.panelContent.querySelector("#clerk-priority-kind")?.value;
+    if (kind) handlers.onAddClerkPriority?.(residence.id, kind);
+  });
+
+  els.panelContent.querySelectorAll("[data-extend-priority]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onExtendClerkPriority?.(residence.id, button.dataset.extendPriority);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-remove-priority]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onRemoveClerkPriority?.(residence.id, button.dataset.removePriority);
+    });
+  });
+
+  els.panelContent.querySelector("[data-add-goal]")?.addEventListener("click", () => {
+    const mode = els.panelContent.querySelector("#clerk-goal-mode")?.value ?? "production";
+    const metric = els.panelContent.querySelector("#clerk-goal-metric")?.value ?? "iron";
+    const qty = Number(els.panelContent.querySelector("#clerk-goal-qty")?.value ?? 8);
+    handlers.onAddClerkGoal?.(residence.id, { mode, metric, target: qty });
+  });
+
+  els.panelContent.querySelectorAll("[data-goal-edit]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const nextTarget = Number(input.value);
+      if (Number.isFinite(nextTarget) && nextTarget >= 1) {
+        handlers.onUpdateClerkGoal?.(residence.id, input.dataset.goalEdit, { target: nextTarget });
+      }
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-goal-move]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onReorderClerkGoal?.(
+        residence.id,
+        button.dataset.goalMove,
+        Number(button.dataset.goalDelta ?? 0)
+      );
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-goal-pause]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onToggleClerkGoalPaused?.(residence.id, button.dataset.goalPause);
+    });
+  });
+
+  els.panelContent.querySelectorAll("[data-goal-remove]").forEach((button) => {
+    button.addEventListener("click", () => {
+      handlers.onRemoveClerkGoal?.(residence.id, button.dataset.goalRemove);
     });
   });
 
@@ -2287,13 +2578,18 @@ export function openMarriagePanel(
     paymentQuotes[0]?.resource ??
     "food";
 
-  const isInheritMode = options.mode === "inherit";
-  const nextGen = (residence.generation ?? 1) + 1;
+  const isInheritMode = options.mode === "inherit" || options.mode === "urban_inherit";
+  const isUrbanMode = options.mode === "urban_marriage" || options.mode === "urban_inherit";
+  const targetHh = isUrbanMode && options.householdId
+    ? (residence.households ?? []).find((hh) => hh.id === options.householdId) ?? null
+    : null;
+  const targetLabel = targetHh?.name ?? residence.name;
+  const nextGen = ((targetHh?.generation ?? residence.generation) ?? 1) + 1;
   const newEtxeName = `${man.surname} ${candidate.surname}`;
   const slotsNeeded = man.residenceId === residence.id ? 1 : 2;
-  const relocationPlan = isInheritMode
-    ? planSuccessionRelocations(state, residence.id, man.id, slotsNeeded)
-    : { ok: true, overflow: 0, moves: [], reason: "" };
+  const relocationPlan = !isInheritMode || isUrbanMode
+    ? { ok: true, overflow: 0, moves: [], reason: "" }
+    : planSuccessionRelocations(state, residence.id, man.id, slotsNeeded);
   const relocationHtml = !isInheritMode || (relocationPlan.overflow === 0 && relocationPlan.ok)
     ? ""
     : relocationPlan.ok
@@ -2313,8 +2609,14 @@ export function openMarriagePanel(
           <h3>Space & relocation</h3>
           <p class="muted" id="succession-relocation-error">${relocationPlan.reason}</p>
         </section>`;
-  els.panelKicker.textContent = isInheritMode ? "INHERIT ETXE" : "OPEN ETXE";
-  els.panelTitle.textContent = residence.name;
+  els.panelKicker.textContent = options.mode === "urban_inherit"
+    ? "INHERIT HOUSEHOLD"
+    : options.mode === "urban_marriage"
+      ? "FORM HOUSEHOLD"
+      : isInheritMode
+        ? "INHERIT ETXE"
+        : "OPEN ETXE";
+  els.panelTitle.textContent = isUrbanMode ? (targetHh?.name ?? residence.name) : residence.name;
 
   const paymentCardsHtml = paymentQuotes
     .map((quote) => {
@@ -2370,15 +2672,15 @@ export function openMarriagePanel(
           <span class="shield-plus" aria-hidden="true">+</span>
           <div class="shield-chip-item">${partnerShieldHtml}<span>${escapeSvgText(partnerScenario.familyName)}</span></div>
         </div>
-        <span class="marriage-etxe-kicker">${isInheritMode ? `INHERITING ETXE (GEN ${nextGen})` : "NEW ETXE NAME"}</span>
-        <strong>${isInheritMode ? residence.name : newEtxeName}</strong>
+        <span class="marriage-etxe-kicker">${isInheritMode ? `INHERITING ${isUrbanMode ? "HOUSEHOLD" : "ETXE"} (GEN ${nextGen})` : isUrbanMode ? "HOUSEHOLD NAME" : "NEW ETXE NAME"}</span>
+        <strong>${isInheritMode ? escapeSvgText(targetLabel) : escapeSvgText(newEtxeName)}</strong>
         <span class="marriage-couple-pair">${man.givenName} ${man.surname} (${man.age} · ${man.occupation}) + ${candidate.givenName} ${candidate.surname} (${candidate.age})</span>
         <span class="marriage-couple-origin">From ${partnerScenario.familyName} · ${partnerScenario.placeName} · ${distanceKm.toFixed(1)} km</span>
         <span class="marriage-discount-line">Required value ${requiredValue} · Base 10 − ${tradeYears} trade yr${tradeYears === 1 ? "" : "s"} (min 3)</span>
       </div>
       <div class="inline-minimap-box" data-focus-marriage-minimap="true" role="button" tabindex="0" title="Click to recenter camera on ${escapeSvgText(residence.name)}">
         ${inlineMapSvg}
-        <span class="inline-minimap-hint">${isInheritMode ? `Inheriting ${escapeSvgText(residence.name)}` : `Opening ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
+        <span class="inline-minimap-hint">${isInheritMode ? `Inheriting ${escapeSvgText(targetLabel)}` : isUrbanMode ? `Forming ${escapeSvgText(newEtxeName)} in ${escapeSvgText(residence.name)}` : `Opening ${escapeSvgText(residence.name)}`} · Tap to recenter</span>
       </div>
     </section>
     ${relocationHtml}
@@ -2405,8 +2707,10 @@ export function openMarriagePanel(
     } else if (activeQuote && activeQuote.ok && activeQuote.affordable) {
       confirm.disabled = false;
       confirm.textContent = isInheritMode
-        ? `Inherit ${residence.name} · ${activeQuote.icon}${activeQuote.amount}`
-        : `Open ${newEtxeName} · ${activeQuote.icon}${activeQuote.amount}`;
+        ? `Inherit ${targetLabel} · ${activeQuote.icon}${activeQuote.amount}`
+        : isUrbanMode
+          ? `Form ${newEtxeName} · ${activeQuote.icon}${activeQuote.amount}`
+          : `Open ${newEtxeName} · ${activeQuote.icon}${activeQuote.amount}`;
     } else {
       confirm.disabled = true;
       confirm.textContent = `Not enough stores for value ${requiredValue}`;

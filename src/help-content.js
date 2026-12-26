@@ -94,13 +94,25 @@ export const HELP_TOPICS = Object.freeze([
     id: "eras-settlements",
     category: "Eras & Sea",
     title: "Era Unlocks, Herri & Hiri",
-    keywords: ["era", "herri", "hiri", "iron", "burdinola", "tools", "port", "charter", "policy", "unlock"],
+    keywords: ["era", "herri", "hiri", "iron", "burdinola", "tools", "port", "charter", "policy", "unlock", "household"],
     whatItDoes:
-      "Calendar eras unlock systems without tech trees: Era 1 (1140) Iron & Burdinola Tools; Era 2 (1200) Herri villages (3.0 km unified reach) & Ports; Era 3 (1260) Chartered Hiri towns (5.5 km, 16 households, Gold & Policies); Era 4 (1350) Shipyards & Monuments.",
+      "Calendar eras unlock systems without tech trees: Era 1 (1140) Iron & Burdinola Tools; Era 2 (1200) Herri villages (3.0 km unified reach) & Ports; Era 3 (1260) Chartered Hiri towns (5.5 km, 16 real named households, Gold, Clerks & Policies); Era 4 (1350) Shipyards & Monuments.",
     whyItMatters:
-      "Upgrading from isolated 1.5 km etxeak to a Herri and chartered Hiri pools workers across valleys and enables Port Charter, Market Fair, and Ironworks Ordinance policies.",
+      "Upgrading from isolated 1.5 km etxeak to a Herri and chartered Hiri pools workers across valleys, forms real birth-capable urban households from arrivals, and enables Port Charter, Market Fair, and Ironworks Ordinance policies.",
     nextStep:
       "Open Eras · Sea / Voyages to track upcoming year milestones, build a Herri after 1200, and enact Port Charter in a Hiri after 1260."
+  },
+  {
+    id: "clerk-automation",
+    category: "Dynasty",
+    title: "Clerk Automation, Priorities & Goals",
+    keywords: ["clerk", "delegation", "automation", "priority", "goal", "production", "stockpile", "reserve", "succession", "marriage"],
+    whatItDoes:
+      "An assigned Era 3 Clerk inside a delegated Herri or Hiri executes routine local successions, opens ready etxeak, marries waiting migrant households, starts worthwhile local builds, and steers Auto workers toward your temporary priorities and monotonic production goals.",
+    whyItMatters:
+      "Keeps large settlements growing without click-through fatigue while preserving your reserve floor (Balanced 2× food + basics or Conservative 3×), conserving a sole eligible heir for urgent succession, and keeping independent neighbors untouched.",
+    nextStep:
+      "Assign a Clerk inside an opened Herri/Hiri, toggle Clerk automation On, optionally add a year-scoped priority or a production goal like Mine 12 iron, and review the seasonal Clerk report."
   },
   {
     id: "voyages-defense",
