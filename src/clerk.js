@@ -3,7 +3,7 @@
 // Zero DOM or Leaflet dependencies.
 
 import { isFeatureUnlocked, isOccupationUnlocked } from "./eras.js";
-import { evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite } from "./geography.js";
+import { evaluateAllMineralDeposits, evaluateAllPortSites, evaluateBuildSite, getDepositEpochKey } from "./geography.js";
 import { fnv1a32 } from "./heraldry.js";
 import { recordChronicleEvent } from "./chronicles.js";
 import {
@@ -118,7 +118,9 @@ export function ensureClerkConfig(residence) {
       enabled: false,
       policy: {
         reservePreset: "balanced",
-        conserveOnlyHeir: true
+        conserveOnlyHeir: true,
+        maxRuralEtxeak: null,
+        maxFoodSites: null
       },
       priorities: [],
       goals: [],
@@ -132,12 +134,25 @@ export function ensureClerkConfig(residence) {
   const c = residence.clerk;
   c.enabled = Boolean(c.enabled);
   if (!c.policy || typeof c.policy !== "object") {
-    c.policy = { reservePreset: "balanced", conserveOnlyHeir: true };
+    c.policy = {
+      reservePreset: "balanced",
+      conserveOnlyHeir: true,
+      maxRuralEtxeak: null,
+      maxFoodSites: null
+    };
   }
   if (!CLERK_RESERVE_PRESETS[c.policy.reservePreset]) {
     c.policy.reservePreset = "balanced";
   }
   c.policy.conserveOnlyHeir = c.policy.conserveOnlyHeir !== false;
+  c.policy.maxRuralEtxeak =
+    Number.isInteger(c.policy.maxRuralEtxeak) && c.policy.maxRuralEtxeak > 0
+      ? c.policy.maxRuralEtxeak
+      : null;
+  c.policy.maxFoodSites =
+    Number.isInteger(c.policy.maxFoodSites) && c.policy.maxFoodSites > 0
+      ? c.policy.maxFoodSites
+      : null;
   c.priorities = Array.isArray(c.priorities) ? c.priorities : [];
   c.goals = Array.isArray(c.goals) ? c.goals : [];
   c.marriageHistory = Array.isArray(c.marriageHistory) ? c.marriageHistory : [];
@@ -241,6 +256,18 @@ export function updateSettlementClerkPolicy(state, centerId, patch = {}) {
   }
   if (patch.conserveOnlyHeir !== undefined) {
     cfg.policy.conserveOnlyHeir = Boolean(patch.conserveOnlyHeir);
+  }
+  if (patch.maxRuralEtxeak !== undefined) {
+    cfg.policy.maxRuralEtxeak =
+      Number.isInteger(patch.maxRuralEtxeak) && patch.maxRuralEtxeak > 0
+        ? patch.maxRuralEtxeak
+        : null;
+  }
+  if (patch.maxFoodSites !== undefined) {
+    cfg.policy.maxFoodSites =
+      Number.isInteger(patch.maxFoodSites) && patch.maxFoodSites > 0
+        ? patch.maxFoodSites
+        : null;
   }
   return {
     ok: true,
@@ -919,6 +946,38 @@ function isFarEnoughFromExisting(state, coords, reservedCoords = []) {
   return true;
 }
 
+const buildSiteCandidateCache = new Map();
+const MAX_BUILD_SITE_CACHE = 4096;
+
+function getEraEpoch(year = 1260) {
+  if (year >= 1350) return 4;
+  if (year >= 1260) return 3;
+  if (year >= 1200) return 2;
+  if (year >= 1140) return 1;
+  return 0;
+}
+
+function getCachedBuildCandidates(originCoords, type, year) {
+  const key = `${Number(originCoords[0]).toFixed(5)},${Number(originCoords[1]).toFixed(5)}|${type}|${getDepositEpochKey(year)}|${getEraEpoch(year)}`;
+  const cached = buildSiteCandidateCache.get(key);
+  if (cached) return cached;
+  const list = [];
+  for (const ringKm of CANDIDATE_RINGS_KM) {
+    for (let i = 0; i < CANDIDATE_BEARINGS; i += 1) {
+      const bearing = (Math.PI * 2 * i) / CANDIDATE_BEARINGS;
+      const coords = destinationCoordsForOffset(originCoords, ringKm, bearing);
+      if (evaluateBuildSite(type, coords, year).valid) {
+        list.push(coords);
+      }
+    }
+  }
+  if (buildSiteCandidateCache.size >= MAX_BUILD_SITE_CACHE) {
+    buildSiteCandidateCache.clear();
+  }
+  buildSiteCandidateCache.set(key, list);
+  return list;
+}
+
 function findLegalSiteForBuild(state, settlement, type, reservedCoords = []) {
   const year = state.date?.year ?? 1260;
 
@@ -946,15 +1005,10 @@ function findLegalSiteForBuild(state, settlement, type, reservedCoords = []) {
   }
 
   for (const originRes of settlement.memberResidences) {
-    for (const ringKm of CANDIDATE_RINGS_KM) {
-      for (let i = 0; i < CANDIDATE_BEARINGS; i += 1) {
-        const bearing = (Math.PI * 2 * i) / CANDIDATE_BEARINGS;
-        const coords = destinationCoordsForOffset(originRes.coords, ringKm, bearing);
-        if (!isFarEnoughFromExisting(state, coords, reservedCoords)) continue;
-        if (evaluateBuildSite(type, coords, year).valid) {
-          return coords;
-        }
-      }
+    const candidates = getCachedBuildCandidates(originRes.coords, type, year);
+    for (const coords of candidates) {
+      if (!isFarEnoughFromExisting(state, coords, reservedCoords)) continue;
+      return coords;
     }
   }
   return null;
@@ -1017,8 +1071,12 @@ function decideNextBuildCandidate(state, settlement, { reserveFloor, reservedPer
   const foodSitesCount = assets.filter((a) => a.type === "field" || a.type === "fishery").length;
   const hasIdleField = assets.some((a) => a.type === "field" && isSitePaused(a));
 
+  const maxFoodSites = cfg.policy.maxFoodSites;
+  const underFoodSiteCap = maxFoodSites === null || foodSitesCount < maxFoodSites;
+
   // 1. Food safety first
   if (
+    underFoodSiteCap &&
     !hasIdleField &&
     !activeTypes.has("field") &&
     (food < reserveFloor.food || population > foodSitesCount * 3 + 2 || prioKinds.has("secure_food"))
@@ -1116,7 +1174,11 @@ function decideNextBuildCandidate(state, settlement, { reserveFloor, reservedPer
     goals.some((g) => g.metric === "households" && g.status === "active" && !g.paused);
   const unreservedFounders = getEligibleEtxeFounders(state).filter((p) => !reservedPersonIds.has(p.id));
 
+  const maxRuralEtxeak = cfg.policy.maxRuralEtxeak;
+  const underEtxeCap = maxRuralEtxeak === null || memberEtxeak.length < maxRuralEtxeak;
+
   if (
+    underEtxeCap &&
     !hasUnopenedEtxe &&
     !activeTypes.has("etxe") &&
     unreservedFounders.length > 0 &&

@@ -115,6 +115,18 @@ export const HELP_TOPICS = Object.freeze([
       "Assign a Clerk inside an opened Herri/Hiri, toggle Clerk automation On, optionally add a year-scoped priority or a production goal like Mine 12 iron, and review the seasonal Clerk report."
   },
   {
+    id: "century-simulator",
+    category: "Eras & Sea",
+    title: "100-Year Simulator & Clerk Scenarios",
+    keywords: ["100", "century", "simulator", "replay", "timeline", "cohort", "iron", "idle", "disappear", "backfire", "scenario"],
+    whatItDoes:
+      "Runs fast seeded 100-year simulations of Etxeak's real Era 3 village engine comparing five Clerk strategies, traces why households disappear or iron mines sit idle, and launches three curated Era 3 scenarios.",
+    whyItMatters:
+      "Shows how short-term wins (such as locking miners and smiths for an early Iron Fever boom) can backfire decades later under food/wood pressure and heir exhaustion, while conservative reserve floors can idle mines.",
+    nextStep:
+      "Open 100y Sim from the top bar (or setup screen) to scrub trajectories, jump between turning points, run a 100–300 village cohort, or jump straight into a playable scenario."
+  },
+  {
     id: "voyages-defense",
     category: "Eras & Sea",
     title: "Ocean Voyages & Militia Defense",

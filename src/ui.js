@@ -134,6 +134,9 @@ const els = {
   audioButton: document.querySelector("#audio-button"),
   audioPopover: document.querySelector("#audio-popover"),
   guideButton: document.querySelector("#guide-button"),
+  centuryButton: document.querySelector("#century-button"),
+  setupCenturyButton: document.querySelector("#setup-century-button"),
+  clerkScenarioList: document.querySelector("#clerk-scenario-list"),
   shortcutsButton: document.querySelector("#shortcuts-button"),
   setupGuideButton: document.querySelector("#setup-guide-button"),
   setupAudioButton: document.querySelector("#setup-audio-button"),
@@ -299,6 +302,8 @@ export function bindStaticActions(handlers) {
   els.audioButton?.addEventListener("click", (e) => handlers.onToggleAudioPopover?.(e.currentTarget));
   els.setupAudioButton?.addEventListener("click", (e) => handlers.onToggleAudioPopover?.(e.currentTarget));
   els.guideButton?.addEventListener("click", (e) => handlers.onOpenGuide?.(e.currentTarget));
+  els.centuryButton?.addEventListener("click", () => handlers.onOpenCentury?.());
+  els.setupCenturyButton?.addEventListener("click", () => handlers.onOpenCentury?.());
   els.setupGuideButton?.addEventListener("click", (e) => handlers.onOpenGuide?.(e.currentTarget));
   els.shortcutsButton?.addEventListener("click", (e) => handlers.onOpenShortcuts?.(e.currentTarget));
   els.urgentSummaryToggle?.addEventListener("click", () => handlers.onToggleUrgentTray?.());
@@ -385,6 +390,38 @@ export function renderScenarioSelection(scenarios, onChoose) {
     card.addEventListener("click", () => onChoose(scenario.id));
     els.scenarioList.append(card);
   });
+}
+
+export function renderClerkScenarioSelection(clerkScenarios, baseScenarios, { onPlay, onInspect } = {}) {
+  if (!els.clerkScenarioList) return;
+  els.clerkScenarioList.innerHTML = "";
+
+  for (const sc of clerkScenarios ?? []) {
+    const base = (baseScenarios ?? []).find((entry) => entry.id === sc.baseScenarioId) ?? baseScenarios?.[0];
+    const card = document.createElement("div");
+    card.className = "clerk-scenario-card";
+    const crestHtml = base
+      ? renderShieldSvg(createFoundingHeraldry(base), { width: 32, height: 38, compact: true })
+      : "";
+    const badgeCls = sc.highlightType === "backfire" ? "is-backfire" : "is-neutral";
+    card.innerHTML = `
+      <div class="scenario-card-top">
+        ${crestHtml}
+        <div class="scenario-card-titles">
+          <span class="century-badge ${badgeCls}">${escapeAttr(sc.badge)}</span>
+          <h4>${escapeAttr(sc.title)}</h4>
+        </div>
+      </div>
+      <p>${escapeAttr(sc.shortSummary ?? sc.description)}</p>
+      <div class="clerk-scenario-actions">
+        <button type="button" class="primary" data-play-clerk="${escapeAttr(sc.id)}">Play (1260)</button>
+        <button type="button" data-replay-clerk="${escapeAttr(sc.id)}">100y Replay</button>
+      </div>
+    `;
+    card.querySelector("[data-play-clerk]")?.addEventListener("click", () => onPlay?.(sc.id));
+    card.querySelector("[data-replay-clerk]")?.addEventListener("click", () => onInspect?.(sc.id));
+    els.clerkScenarioList.append(card);
+  }
 }
 
 export function updateSetupAutosaveUI(autosaveInfo = {}) {

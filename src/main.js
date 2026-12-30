@@ -1,4 +1,7 @@
 import { STARTING_SCENARIOS } from "./scenarios.js";
+import { CLERK_CHALLENGE_SCENARIOS, createClerkScenarioGame, getClerkScenarioById } from "./century-scenarios.js";
+import { createEra3VillageState } from "./century-sim.js";
+import { createCenturyViewerController } from "./century-viewer.js";
 import { getOtherFamiliesForDisplay } from "./families-view.js";
 import { getPartnerFamily } from "./neighbors.js";
 import { getResidenceTier, setResidenceCenterOverride, toggleHiriPolicy } from "./settlements.js";
@@ -117,6 +120,7 @@ import {
   renderAudioPopover,
   renderHud,
   renderHudMinimap,
+  renderClerkScenarioSelection,
   renderScenarioSelection,
   renderSeasonTimer,
   setActiveDockAction,
@@ -186,6 +190,15 @@ let lastMinimapHoverAt = 0;
 
 const soundscape = new EtxeakSoundscape({ baseUrl: "." });
 const helpController = createHelpController();
+const centuryViewer = createCenturyViewerController({
+  overlayEl: document.querySelector("#century-overlay"),
+  contentEl: document.querySelector("#century-content"),
+  closeBtnEl: document.querySelector("#close-century"),
+  scenarios: CLERK_CHALLENGE_SCENARIOS,
+  onPlayScenario: (scenarioId) => startClerkScenario(scenarioId),
+  onPlayCustom: (opts) => startCustomCenturyVillage(opts),
+  onClose: () => syncDockHighlight()
+});
 
 function renderAudioUi() {
   renderAudioPopover(
@@ -486,12 +499,16 @@ function openChronicleView(personId = "all") {
 }
 
 const shortcuts = createShortcutManager({
-  isModalOpen: () => helpController.isOpen() || chronicleOpen,
+  isModalOpen: () => helpController.isOpen() || chronicleOpen || centuryViewer.isOpen(),
   isMapFocused: () => document.activeElement?.id === "map",
   onPanMap: (dx, dy) => mapContext?.map?.panBy([dx, dy]),
   onZoomMap: (delta) => (delta > 0 ? mapContext?.map?.zoomIn() : mapContext?.map?.zoomOut()),
   onEscape: () => {
     if (helpController.handleEscape()) return true;
+    if (centuryViewer.isOpen()) {
+      centuryViewer.close();
+      return true;
+    }
     if (audioPopoverOpen) {
       audioPopoverOpen = false;
       renderAudioUi();
@@ -624,6 +641,9 @@ bindStaticActions({
   onOpenGuide: (triggerEl) => {
     helpController.openGuide({ triggerEl });
   },
+  onOpenCentury: () => {
+    centuryViewer.open();
+  },
   onOpenShortcuts: (triggerEl) => {
     shortcuts.openModal(triggerEl);
   },
@@ -738,6 +758,10 @@ function initApp() {
   updateShortcutHints(shortcuts.getPrefs());
   updateAudioButtonState(soundscape.getSnapshot(), audioPopoverOpen);
   renderScenarioSelection(STARTING_SCENARIOS, startScenario);
+  renderClerkScenarioSelection(CLERK_CHALLENGE_SCENARIOS, STARTING_SCENARIOS, {
+    onPlay: startClerkScenario,
+    onInspect: (scenarioId) => centuryViewer.open({ tab: "replay", scenarioId })
+  });
   const initialAutosave = loadAutosave();
   if (initialAutosave.ok) {
     autosaveStatus = { ok: true, savedAt: initialAutosave.summary?.exportedAt ?? null };
@@ -759,6 +783,84 @@ function initApp() {
   renderTimer();
 }
 
+function launchPreparedGame(nextState, focusCoords, toastMessage) {
+  state = nextState;
+  lastSeasonSummary = null;
+  commerceMode = false;
+  pendingEtxeOpening = null;
+  selectedFamilyEtxeId = state.residences[0]?.id ?? null;
+  clearOpenPanelFlags();
+  mobileUrgentExpanded = false;
+  chainPlacementActive = false;
+  setChainPlacementActive(false);
+  chronicleOpen = false;
+  chronicleFilters = { personId: "all", categoryGroup: "all" };
+  closeChronicleModal();
+  centuryViewer.close();
+  hasUnsavedChanges = true;
+  autoplayPaused = false;
+  setCommerceActive(false);
+  clearCommercePartners(mapContext);
+  clearScenarioPreviews(mapContext);
+  startGameUI(state);
+  soundscape.setScene({
+    season: getCurrentSeason(state),
+    place: resolvePlaceType(state),
+    activeWorkKinds: [],
+    paused: autoplayPaused
+  });
+  updateShortcutHints(shortcuts.getPrefs());
+  updateAudioButtonState(soundscape.getSnapshot(), audioPopoverOpen);
+  if (focusCoords) focusOn(mapContext, focusCoords, 13);
+  refreshMap();
+  resetAutoplayCountdown();
+  persistAutosave();
+  if (toastMessage) showToast(toastMessage);
+}
+
+function startClerkScenario(scenarioId) {
+  const sc = getClerkScenarioById(scenarioId);
+  if (!sc) return;
+
+  const existingAutosave = inspectAutosave();
+  if (existingAutosave.hasSave) {
+    const confirmed = window.confirm(
+      `Start Era 3 scenario "${sc.title}"? This will replace your autosaved game (${existingAutosave.label}).`
+    );
+    if (!confirmed) {
+      showToast("Kept your autosaved game intact.");
+      return;
+    }
+  }
+
+  const nextState = createClerkScenarioGame(scenarioId, { includeNeighbors: true, includeFinds: true });
+  if (!nextState) return;
+  launchPreparedGame(nextState, nextState.residences?.[0]?.coords, `${sc.title} begins in Spring ${nextState.date.year}.`);
+}
+
+function startCustomCenturyVillage({ baseScenarioId, seed, strategyId } = {}) {
+  const existingAutosave = inspectAutosave();
+  if (existingAutosave.hasSave) {
+    const confirmed = window.confirm(
+      `Start this custom Era 3 simulation? This will replace your autosaved game (${existingAutosave.label}).`
+    );
+    if (!confirmed) {
+      showToast("Kept your autosaved game intact.");
+      return;
+    }
+  }
+
+  const nextState = createEra3VillageState({
+    baseScenarioId,
+    seed,
+    strategyId,
+    includeNeighbors: true,
+    includeFinds: true,
+    scenarios: STARTING_SCENARIOS
+  });
+  launchPreparedGame(nextState, nextState.residences?.[0]?.coords, `${nextState.familyName} (seed ${seed}) begins in Spring ${nextState.date.year}.`);
+}
+
 function startScenario(scenarioId) {
   const scenario = STARTING_SCENARIOS.find((entry) => entry.id === scenarioId);
   if (!scenario) return;
@@ -774,37 +876,7 @@ function startScenario(scenarioId) {
     }
   }
 
-  state = createGame(scenario);
-  lastSeasonSummary = null;
-  commerceMode = false;
-  pendingEtxeOpening = null;
-  selectedFamilyEtxeId = state.residences[0]?.id ?? null;
-  clearOpenPanelFlags();
-  mobileUrgentExpanded = false;
-  chainPlacementActive = false;
-  setChainPlacementActive(false);
-  chronicleOpen = false;
-  chronicleFilters = { personId: "all", categoryGroup: "all" };
-  closeChronicleModal();
-  hasUnsavedChanges = true;
-  autoplayPaused = false;
-  setCommerceActive(false);
-  clearCommercePartners(mapContext);
-  clearScenarioPreviews(mapContext);
-  startGameUI(state);
-  soundscape.setScene({
-    season: getCurrentSeason(state),
-    place: resolvePlaceType(state),
-    activeWorkKinds: [],
-    paused: autoplayPaused
-  });
-  updateShortcutHints(shortcuts.getPrefs());
-  updateAudioButtonState(soundscape.getSnapshot(), audioPopoverOpen);
-  focusOn(mapContext, scenario.center, 13);
-  refreshMap();
-  resetAutoplayCountdown();
-  persistAutosave();
-  showToast(`${scenario.familyName} begins in Spring 1100.`);
+  launchPreparedGame(createGame(scenario), scenario.center, `${scenario.familyName} begins in Spring 1100.`);
 }
 
 function refresh() {

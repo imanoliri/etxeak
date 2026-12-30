@@ -231,7 +231,7 @@ export function createGame(scenario, options = {}) {
     assets: clone(scenario.assets),
     roads: [],
     projects: [],
-    finds: generateInitialFinds(scenario),
+    finds: options.includeFinds === false ? [] : generateInitialFinds(scenario),
     history: [],
     counters: {
       person: scenario.people.length + 1,
@@ -884,21 +884,64 @@ export function buildSettlementWorkPlan(state, centerId, options = {}) {
 
   const localFields = settlementAssets.filter((asset) => asset.type === "field" && !isSitePaused(asset));
   const steering = getSettlementWorkPlanSteering(state, settlement);
+
+  // Precompute demand and initial occupied counts once (O(N + A) instead of O(N^2 + N*A)).
+  const demandByOccupation = new Map();
+  for (const [occupation, assetTypes] of ASSET_DEMAND_OCCUPATIONS) {
+    let demand = 0;
+    for (const asset of settlementAssets) {
+      if (assetTypes.includes(asset.type) && !isSitePaused(asset)) demand += 1;
+    }
+    demandByOccupation.set(occupation, demand);
+  }
+  let builderDemand = 0;
+  for (const project of settlementProjects) {
+    if (isSitePaused(project)) continue;
+    if (
+      project.dependsOnProjectId &&
+      allProjects.some((other) => other.id === project.dependsOnProjectId)
+    ) {
+      continue;
+    }
+    builderDemand += Math.max(1, project.workRequired - project.progress);
+  }
+  demandByOccupation.set("Builder", builderDemand);
+
+  const occupiedByOccupation = new Map();
+  for (const occ of effectiveOccupations.values()) {
+    occupiedByOccupation.set(occ, (occupiedByOccupation.get(occ) ?? 0) + 1);
+  }
+
   for (const person of workers) {
     if (person.occupation !== "Auto") continue;
-    const entries = buildSettlementDemandEntries(
-      settlementAssets,
-      settlementProjects,
-      workers,
-      person.id,
-      effectiveOccupations,
-      allProjects
-    );
+    const entries = [];
+    for (const [occupation] of ASSET_DEMAND_OCCUPATIONS) {
+      const demand = demandByOccupation.get(occupation) ?? 0;
+      const occupied = occupiedByOccupation.get(occupation) ?? 0;
+      entries.push({
+        occupation,
+        demand,
+        occupied,
+        free: Math.max(0, demand - occupied),
+        ratio: demand > 0 ? occupied / demand : Infinity,
+        openRatio: demand > 0 ? (demand - occupied) / demand : -Infinity
+      });
+    }
+    const bOccupied = occupiedByOccupation.get("Builder") ?? 0;
+    entries.push({
+      occupation: "Builder",
+      demand: builderDemand,
+      occupied: bOccupied,
+      free: Math.max(0, builderDemand - bOccupied),
+      ratio: builderDemand > 0 ? bOccupied / builderDemand : Infinity,
+      openRatio: builderDemand > 0 ? (builderDemand - bOccupied) / builderDemand : -Infinity
+    });
     const picked = pickHybridAutoRole(state, entries, localFields, { allowBuilder: true, steering });
     autoReasons.set(person.id, picked.reason);
     autoReasonCodes.set(person.id, picked.reasonCode);
     if (picked.occupation && picked.occupation !== "Auto" && picked.occupation !== "Unassigned") {
       effectiveOccupations.set(person.id, picked.occupation);
+      occupiedByOccupation.set(picked.occupation, (occupiedByOccupation.get(picked.occupation) ?? 0) + 1);
     }
   }
 
@@ -1943,8 +1986,9 @@ export function advanceSeason(state, options = {}) {
       });
     }
   });
+  let clerkResults = [];
   if (options.runClerks !== false) {
-    const clerkResults = runSettlementClerks(state, {
+    clerkResults = runSettlementClerks(state, {
       partnerScenarios: options.scenarios ?? STARTING_SCENARIOS,
       messages
     });
@@ -1952,7 +1996,9 @@ export function advanceSeason(state, options = {}) {
       syncWorkersAfterStructureChange(state);
     }
   }
-  syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
+  if (!options.skipProposals) {
+    syncHouseholdProposals(state, options.scenarios ?? STARTING_SCENARIOS);
+  }
 
   if (options.advanceNeighbors !== false && Array.isArray(state.neighbors)) {
     advanceNeighborsSeason(state, options.scenarios ?? STARTING_SCENARIOS);
@@ -1973,9 +2019,17 @@ export function advanceSeason(state, options = {}) {
     invasionBattle: invasionResult.battle
   };
 
-  state.history.push(
-    ...messages.map((text) => ({ year: completedYear, season: completedSeason, text }))
-  );
+  if (options.returnDiagnostics) {
+    summary.workPlan = workPlan;
+    summary.clerkResults = clerkResults;
+    summary.productionByCenter = productionByCenter;
+  }
+
+  if (options.recordHistory !== false) {
+    state.history.push(
+      ...messages.map((text) => ({ year: completedYear, season: completedSeason, text }))
+    );
+  }
 
   return summary;
 }
