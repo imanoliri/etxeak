@@ -95,6 +95,7 @@
 
         <div class="hud-utility-cluster">
           <button id="hud-clock-help" class="help-info-btn is-inline-compact" type="button" data-help-topic="season-clock" aria-label="Help: Season and Era Clock">ⓘ</button>
+          <button id="century-button" class="hud-util-btn" type="button" aria-label="Open 100-Year Simulator and Replay Viewer" title="100-Year Village Simulator &amp; Replay Viewer">100y Sim</button>
           <button id="audio-button" class="hud-util-btn" type="button" aria-label="Soundscape and audio controls" aria-expanded="false" title="Soundscape &amp; music controls (M mutes)">🔊</button>
           <button id="guide-button" class="hud-util-btn" type="button" aria-label="Open In-Game Guide" title="In-Game Guide (G)">Guide</button>
           <button id="shortcuts-button" class="hud-util-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard Shortcuts (? or F1)">?</button>
@@ -189,6 +190,13 @@
           Guide one Basque house from <strong>Era 0 (1100)</strong> across <strong>Iron &amp; Tools (1140)</strong>, <strong>Herriak &amp; Ports (1200)</strong>, <strong>Chartered Hiriak &amp; Defense (1260)</strong>, and <strong>Oceanic Voyages (1350+)</strong>. Neighboring families evolve alongside you for trade and marriage.
         </p>
         <div id="scenario-list" class="scenario-list"></div>
+        <section id="clerk-scenario-section" class="clerk-scenarios-block">
+          <div class="clerk-scenarios-head">
+            <h3>Era 3 Clerk Scenarios (1260 · from 300-village study)</h3>
+            <button id="setup-century-button" type="button">100-Year Simulator &amp; Replay</button>
+          </div>
+          <div id="clerk-scenario-list" class="clerk-scenario-list"></div>
+        </section>
         <div class="setup-save-row">
           <button id="setup-resume-button" class="primary is-hidden" type="button">Resume saved game</button>
           <button id="setup-load-save-button" type="button">Load save</button>
@@ -230,6 +238,19 @@
           <button id="close-chronicle" class="icon-button" type="button" aria-label="Close chronicle">×</button>
         </div>
         <div id="chronicle-content" class="chronicle-content"></div>
+      </div>
+    </section>
+
+    <section id="century-overlay" class="chronicle-overlay century-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="century-title">
+      <div class="chronicle-card century-card">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">100-YEAR SIMULATOR · ERA 3 CLERKS</p>
+            <h2 id="century-title">Village Simulator &amp; Replay Viewer</h2>
+          </div>
+          <button id="close-century" class="icon-button" type="button" aria-label="Close 100-year simulator">×</button>
+        </div>
+        <div id="century-content" class="century-content"></div>
       </div>
     </section>
 

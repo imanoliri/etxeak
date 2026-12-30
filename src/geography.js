@@ -282,7 +282,18 @@ function nearestZone(coords) {
 }
 
 const geographyCache = new Map();
-const MAX_GEOGRAPHY_CACHE = 4096;
+const MAX_GEOGRAPHY_CACHE = 8192;
+
+export function getDepositEpochKey(year = 1100) {
+  let mask = 0;
+  for (let i = 0; i < MINERAL_DEPOSITS.length; i += 1) {
+    const entry = MINERAL_DEPOSITS[i];
+    if (year >= entry.activeFromYear && year <= entry.activeToYear) {
+      mask |= 1 << i;
+    }
+  }
+  return String(mask);
+}
 
 export function getGeographyAt(coords, year = 1100) {
   if (!insideBounds(coords)) {
@@ -301,7 +312,7 @@ export function getGeographyAt(coords, year = 1100) {
     };
   }
 
-  const cacheKey = `${Number(coords[0]).toFixed(5)},${Number(coords[1]).toFixed(5)}|${year}`;
+  const cacheKey = `${Number(coords[0]).toFixed(5)},${Number(coords[1]).toFixed(5)}|${getDepositEpochKey(year)}`;
   const cached = geographyCache.get(cacheKey);
   if (cached) return cached;
 
